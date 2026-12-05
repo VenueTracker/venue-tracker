@@ -621,9 +621,15 @@ function acceptedFriends(){return friends.filter(f=>f.status==="accepted")}
 function crewFieldHtml(preIds){
   const fr=acceptedFriends();
   if(!fr.length)return `<div class="crew-field" data-crew><small class="pfhint">Noch keine Freunde – tippe oben auf deinen Namen, um Kollegen hinzuzufügen.</small></div>`;
-  const pre=preIds||getTourCrew();
-  return `<div class="crew-field" data-crew>${fr.map(f=>`<button type="button" class="cchip ${pre.includes(f.other_id)?"on":""}" data-cw="${f.other_id}" data-cn="${esc(f.username)}">${esc(f.username)}</button>`).join("")}</div>`;
+  // Niemand wird automatisch markiert. Auf Tour gibt es nur einen Knopf, um die Kollegen vom letzten Eintrag zu übernehmen.
+  const pre=preIds||[];
+  const last=preIds?[]:getTourCrew().filter(id=>fr.some(f=>f.other_id===id));
+  const lastNames=last.map(id=>fr.find(f=>f.other_id===id).username);
+  return `<div class="crew-field" data-crew>${fr.map(f=>`<button type="button" class="cchip ${pre.includes(f.other_id)?"on":""}" data-cw="${f.other_id}" data-cn="${esc(f.username)}">${esc(f.username)}</button>`).join("")}</div>
+    ${last.length?`<button type="button" class="crewlast" data-crewlast="${esc(last.join(","))}">↺ Wie beim letzten Tour-Eintrag: ${esc(lastNames.join(", "))}</button>`:""}`;
 }
+document.addEventListener("click",e=>{const b=e.target.closest("[data-crewlast]");if(!b)return;const ids=b.dataset.crewlast.split(",");
+  const box=b.previousElementSibling;if(box)box.querySelectorAll(".cchip").forEach(c=>{if(ids.includes(c.dataset.cw))c.classList.add("on")});b.remove()});
 function readCrew(container){return [...container.querySelectorAll("[data-crew] .cchip.on")].map(b=>({id:b.dataset.cw,name:b.dataset.cn}))}
 document.addEventListener("click",e=>{const b=e.target.closest(".cchip");if(b)b.classList.toggle("on")});
 function friendName(id,fallback){const f=friends.find(x=>x.other_id===id);return f?f.username:fallback||"?"}
