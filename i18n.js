@@ -230,6 +230,7 @@ const ONBOARD_EN=[
  {i:"camera",t:"Almost done!",d:"Quickly fill in your <b>profile</b> – picture, trade and qualifications. The full guide is always available in the settings."}
 ];
 const CHANGELOG_EN={
+ "0.9.16":["Keyboard: Tab jumps from field to field (Shift+Tab back), focus stays in the open window"],
  "0.9.15":["Map search: entering a country (also UK, USA, England …) lists all its venues alphabetically"],
  "0.9.14":["Tour import: a newly created venue can be picked directly for the following dates – or applied to all dates in that city with one tap"],
  "0.9.13":["Tour import recognises more date formats: US dates (MM/DD/YY), ISO, “Dec 5, 2026”, “5th December” – with a day/month switch"],

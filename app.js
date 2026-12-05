@@ -136,7 +136,7 @@ function otherVenues(){
 }
 function otherMarker(c){
   const z=map.getZoom(),size=z>=DETAIL_ZOOM?14:9;
-  const m=L.marker([c.lat,c.lng],{icon:L.divIcon({className:"vt-ico",html:`<div class="vt-other" style="width:${size}px;height:${size}px"></div>`,iconSize:[size,size],iconAnchor:[size/2,size/2]})});
+  const m=L.marker([c.lat,c.lng],{keyboard:false,icon:L.divIcon({className:"vt-ico",html:`<div class="vt-other" style="width:${size}px;height:${size}px"></div>`,iconSize:[size,size],iconAnchor:[size/2,size/2]})});
   m.bindTooltip(esc(c.name),{permanent:z>=14,direction:"right",offset:[size/2,0],className:"vt-label small other"});
   m.on("click",()=>{if(!pickCb)openOtherVenue(c)});
   return m;
@@ -263,7 +263,7 @@ function cityMarker(g,label){
   const color=groupColor(g), mixed=g.venues.length&&g.places.length;
   const size=Math.round(Math.min(14+Math.sqrt(n)*5,36));
   const html=`<div class="vt-dot" style="width:${size}px;height:${size}px;background:${color};box-shadow:0 0 14px ${color};border-color:${mixed?"#c9a7ff":"rgba(255,255,255,.95)"}">${n>1?`<b>${n}</b>`:""}</div>`;
-  const m=L.marker([g.lat,g.lng],{icon:L.divIcon({className:"vt-ico",html,iconSize:[size,size],iconAnchor:[size/2,size/2]}),riseOnHover:true});
+  const m=L.marker([g.lat,g.lng],{icon:L.divIcon({className:"vt-ico",html,iconSize:[size,size],iconAnchor:[size/2,size/2]}),riseOnHover:true,keyboard:false});
   // Städtenamen erst beim Reinzoomen dauerhaft zeigen (sonst zu unruhig) – vorher nur beim Antippen/Hovern
   const showLabel=tourFilter||map.getZoom()>=LABEL_ZOOM;
   m.bindTooltip(esc(label),{permanent:!!showLabel,direction:"right",offset:[size/2,0],className:"vt-label"});
@@ -273,7 +273,7 @@ function cityMarker(g,label){
 function itemMarker(it,kind,pos){
   const c=kind==="venue"?{icon:ic("arena"),color:VENUE_COLOR}:(CATS[it.cat]||CATS.sonstiges);
   const html=`<div class="vt-pin" style="background:${c.color};box-shadow:0 0 12px ${c.color}">${c.icon}</div>`;
-  const m=L.marker(pos,{icon:L.divIcon({className:"vt-ico",html,iconSize:[30,30],iconAnchor:[15,15]}),riseOnHover:true});
+  const m=L.marker(pos,{icon:L.divIcon({className:"vt-ico",html,iconSize:[30,30],iconAnchor:[15,15]}),riseOnHover:true,keyboard:false});
   m.bindTooltip(esc(it.name),{permanent:map.getZoom()>=14,direction:"right",offset:[15,0],className:"vt-label small"});
   m.on("click",()=>{if(pickCb)return; kind==="venue"?openVenueDetail(it.id):openPlaceDetail(it.id)});
   return m;
@@ -487,6 +487,21 @@ let sheetMode=null;
 function openSheet(title,html,mode){sheetMode=mode||"form";$("#sheetTitle").textContent=title;$("#sheetBody").innerHTML=html;$("#sheet").classList.add("on");$("#scrim").classList.add("on");$("#sheetBody").scrollTop=0}
 function closeSheet(){$("#sheet").classList.remove("on");$("#scrim").classList.remove("on");currentCity=null;sheetMode=null}
 $("#sheetClose").onclick=()=>closeSheet();
+/* Tab / Shift+Tab: von Eingabefeld zu Eingabefeld springen (Hilfsknöpfe, Vorschläge, Chips werden übersprungen),
+   am Ende zu den Speichern-Knöpfen, dann wieder nach oben – Fokus bleibt im offenen Fenster */
+document.addEventListener("keydown",e=>{
+  if(e.key!=="Tab"||e.altKey||e.ctrlKey||e.metaKey)return;
+  const box=e.target.closest&&e.target.closest("#sheet.on, #dialog.on, #auth, .authcard, #trackPop.on");
+  const au=$("#auth"),authOpen=au&&au.classList.contains("on")&&au.getClientRects().length>0;
+  const scope=authOpen?au:(box||($("#sheet").classList.contains("on")?$("#sheet"):null));if(!scope)return;
+  const vis=el=>el.getClientRects().length>0&&!el.disabled&&!el.closest("[hidden]");
+  const list=[...scope.querySelectorAll('input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=file]), select, textarea, .formbtns button, .formbtns a, button[type=submit]')].filter(vis);
+  if(!list.length)return;
+  let i=list.indexOf(e.target);
+  if(i<0){if(!scope.contains(e.target)||!/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)){e.preventDefault();list[e.shiftKey?list.length-1:0].focus();}return}
+  e.preventDefault();i=(i+(e.shiftKey?-1:1)+list.length)%list.length;const el=list[i];el.focus();
+  if(el.select&&el.tagName==="INPUT"&&!/date|number/.test(el.type))try{el.select()}catch(_){}
+});
 $("#scrim").onclick=()=>{if(!$("#dialog").classList.contains("on"))closeSheet()};
 
 /* ---------- Ort-Darstellung ---------- */
@@ -1673,8 +1688,9 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if
 document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle("on",b.dataset.lang===LANG));
 
 /* ---------- Version & Neuigkeiten ---------- */
-const APP_VERSION="0.9.15";
+const APP_VERSION="0.9.16";
 const CHANGELOG=[
+ {v:"0.9.16",d:"05.12.2026",items:["Tastatur: mit Tab von Feld zu Feld springen (Shift+Tab zurück), der Fokus bleibt im offenen Fenster"]},
  {v:"0.9.15",d:"05.12.2026",items:["Kartensuche: Land eingeben (auch UK, USA, England …) zeigt alle Venues des Landes alphabetisch"]},
  {v:"0.9.14",d:"05.12.2026",items:["Tour-Import: eine neu angelegte Halle kann bei den Folgeterminen direkt ausgewählt werden – oder mit einem Tipp für alle Termine in der Stadt übernommen"]},
  {v:"0.9.13",d:"05.12.2026",items:["Tour-Import erkennt mehr Datumsformate: US-Datum (MM/TT/JJ), ISO, „Dec 5, 2026“, „5th December“ – mit Umschalter Tag/Monat"]},
