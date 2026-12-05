@@ -1,5 +1,5 @@
 // Venue Tracker – Offline-Unterstützung
-const V="vt-v4";
+const V="vt-v5";
 const CORE=["./","./index.html","./style.css","./app.js","./gazetteer.js","./config.js","./manifest.webmanifest","./icons/icon-192.png","./icons/icon-512.png",
   "https://unpkg.com/leaflet@1.9.4/dist/leaflet.css","https://unpkg.com/leaflet@1.9.4/dist/leaflet.js",
   "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js",
@@ -16,6 +16,6 @@ self.addEventListener("fetch",e=>{
       try{const r=await fetch(e.request);if(r.ok){c.put(e.request,r.clone());trimTiles()}return r}catch(_){return hit||Response.error()}}));return;
   }
   // App-Dateien: erst Netz, sonst Cache
-  e.respondWith(fetch(e.request).then(r=>{if(r.ok&&(u.origin===location.origin||CORE.includes(e.request.url))){const cl=r.clone();caches.open(V).then(c=>c.put(e.request,cl))}return r})
+  e.respondWith(fetch(e.request,u.origin===location.origin?{cache:"no-cache"}:{}).then(r=>{if(r.ok&&(u.origin===location.origin||CORE.includes(e.request.url))){const cl=r.clone();caches.open(V).then(c=>c.put(e.request,cl))}return r})
     .catch(()=>caches.match(e.request).then(h=>h||caches.match("./index.html"))));
 });
