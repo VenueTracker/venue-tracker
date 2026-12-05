@@ -166,7 +166,8 @@ document.querySelectorAll("nav.tabs button").forEach(b=>b.onclick=()=>setTab(b.d
 function setTab(t){tab=t;document.querySelectorAll("nav.tabs button").forEach(b=>b.classList.toggle("active",b.dataset.tab===t));
   document.querySelectorAll(".view").forEach(v=>v.classList.toggle("active",v.id==="view-"+t));
   $("#fab").classList.toggle("venue",!SHOW_PLACES||t==="venues");
-  if(t==="map"&&map)setTimeout(()=>map.invalidateSize(),30);}
+  if(t==="map"&&map)setTimeout(()=>map.invalidateSize(),30);
+  if(t==="friends")loadFeed();}
 $("#fab").onclick=()=>{ if(!SHOW_PLACES||tab==="venues")trackHere(); else openPlaceForm(); };
 
 
@@ -1007,6 +1008,36 @@ document.addEventListener("click",e=>{const el=e.target.closest("[data-friend]")
 // neue Anfragen auch ohne Neuladen bemerken
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&state.user)loadFriends()});
 setInterval(()=>{if(state.user&&!document.hidden)loadFriends()},60000);
+
+/* ---------- Freunde unterwegs ---------- */
+const FEED_DAYS=10;
+let feed=[];
+function dayLabel(d){const t=today();const y=new Date(Date.now()-864e5);const ys=y.getFullYear()+"-"+String(y.getMonth()+1).padStart(2,"0")+"-"+String(y.getDate()).padStart(2,"0");
+  if(d===t)return "Heute";if(d===ys)return "Gestern";
+  const dt=new Date(d+"T12:00:00");return dt.toLocaleDateString("de-DE",{weekday:"long",day:"2-digit",month:"2-digit"})}
+async function loadFeed(){
+  const el=$("#feed");if(!el||!state.user)return;
+  if(!feed.length)el.innerHTML=`<div class="fempty">Lade …</div>`;
+  if(!friends.length)await loadFriends();
+  if(!acceptedFriends().length){el.innerHTML=`<div class="empty"><b>Noch keine Freunde</b>Tippe oben auf deinen Namen, such nach Kollegen und schick ihnen eine Anfrage. Danach siehst du hier, wo sie unterwegs sind.</div>`;return}
+  const {data,error}=await sb.rpc("friend_activity",{days:FEED_DAYS});
+  if(error){console.warn(error);el.innerHTML=`<div class="empty">${/function|schema cache/i.test(error.message)?"„Freunde unterwegs“ ist in der Datenbank noch nicht eingerichtet.":"Konnte nicht geladen werden – bist du offline?"}</div>`;return}
+  feed=data||[];renderFeed();
+}
+function renderFeed(){
+  const el=$("#feed");if(!el)return;
+  if(!feed.length){el.innerHTML=`<div class="empty"><b>Gerade ruhig</b>In den letzten ${FEED_DAYS} Tagen hat keiner deiner Freunde einen Einsatz eingetragen.</div>`;return}
+  const byDay=new Map();feed.forEach(a=>{const d=a.gig_date;if(!byDay.has(d))byDay.set(d,[]);byDay.get(d).push(a)});
+  el.innerHTML=[...byDay.entries()].map(([d,list])=>`<div class="secttl">${esc(dayLabel(d))}</div>`+list.map((a,i)=>{
+    const ix=feed.indexOf(a);const isToday=d===today();
+    return `<div class="fcard" data-feed="${ix}"><span class="fav">${esc((a.username||"?").slice(0,1).toUpperCase())}</span>
+      <div class="fbody"><div class="ft"><b>${esc(a.username)}</b> ${isToday?"ist heute":"war"} ${isToday?"in":"in"} <b>${esc(a.venue_name||"?")}</b></div>
+      <div class="fm">${esc([a.city,a.country].filter(Boolean).join(", "))}</div>
+      <div class="ftags">${a.production?`<span class="ftg">${a.kind==="tour"?"🎟":"🎤"} ${esc(a.production)}</span>`:""}${a.with_me?`<span class="ftg me">👥 mit dir</span>`:""}</div></div>
+      ${a.lat!=null?`<span class="fgo">🗺</span>`:""}</div>`}).join("")).join("");
+}
+document.addEventListener("click",e=>{const c=e.target.closest("[data-feed]");if(!c)return;const a=feed[+c.dataset.feed];if(!a||a.lat==null)return;
+  setTab("map");setTimeout(()=>{flyTo({lat:a.lat,lng:a.lng},15)},80)});
 
 async function onSession(session){
   if(session&&session.user){
