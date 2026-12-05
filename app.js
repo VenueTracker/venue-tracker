@@ -820,6 +820,8 @@ document.addEventListener("click",async e=>{
   else if(act==="quickNew"){openVenueForm(null,null,null,{_gdate:addDays(today(),-1),_kind:"single"})}
   else if(act==="impParse"){parseImport()}
   else if(act==="impBack"){openImport()}
+  else if(act==="impFlip"){const flip=impFmtUsed==="mdy"?"dmy":"mdy";const y=new Date().getFullYear();
+    importRows.forEach(r=>{if(r.skip)return;const d=parseDateIn(r.line,+r.date.slice(0,4)||y,flip);if(d)r.date=d.date});impFmtUsed=flip;impFmt=flip;renderImport()}
   else if(act==="impSave"){saveImport()}
   else if(act==="editProfile"){openProfileEdit()}
   else if(act==="backProfile"){openProfile(state.user.id)}
@@ -1154,16 +1156,45 @@ document.addEventListener("click",e=>{if(e.target.closest('[data-act="crewCancel
 /* ---------- Mehrere Termine auf einmal (Text einfügen) ---------- */
 const MONTHS={jan:1,januar:1,january:1,feb:2,februar:2,february:2,mar:3,mrz:3,maerz:3,marz:3,march:3,apr:4,april:4,mai:5,may:5,jun:6,juni:6,june:6,jul:7,juli:7,july:7,aug:8,august:8,sep:9,sept:9,september:9,okt:10,oct:10,oktober:10,october:10,nov:11,november:11,dez:12,dec:12,dezember:12,december:12};
 const WEEKDAYS=/\b(mo|di|mi|do|fr|sa|so|mon|tue|wed|thu|fri|sat|sun|montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonntag|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b\.?/gi;
-function parseDateIn(line,defYear){
+/* Datum erkennen – deutsch, ISO, englisch und US (MM/DD/YY).
+   fmt: "dmy" (31.12. / 31/12), "mdy" (US: 12/31) – nur für Zahlen-Daten mit / oder - relevant */
+function parseDateIn(line,defYear,fmt){
   const pad=n=>String(n).padStart(2,"0");const fy=y=>{y=+y;return y<100?2000+y:y};
-  let m=line.match(/\b(\d{4})-(\d{1,2})-(\d{1,2})\b/);if(m)return {date:`${m[1]}-${pad(m[2])}-${pad(m[3])}`,raw:m[0]};
-  m=line.match(/\b(\d{1,2})[.\/](\d{1,2})[.\/](\d{2,4})\b/);if(m)return {date:`${fy(m[3])}-${pad(m[2])}-${pad(m[1])}`,raw:m[0]};
-  m=line.match(/\b(\d{1,2})\.\s?([A-Za-zäÄ]{3,9})\.?\s*(\d{4})?/);
-  if(m){const mo=MONTHS[norm(m[2]).replace(/[^a-z]/g,"")];if(mo)return {date:`${m[3]||defYear}-${pad(mo)}-${pad(m[1])}`,raw:m[0]}}
-  m=line.match(/\b(\d{1,2})\s+([A-Za-zäÄ]{3,9})\.?\s*(\d{4})?/);
-  if(m){const mo=MONTHS[norm(m[2]).replace(/[^a-z]/g,"")];if(mo)return {date:`${m[3]||defYear}-${pad(mo)}-${pad(m[1])}`,raw:m[0]}}
-  m=line.match(/\b(\d{1,2})\.(\d{1,2})\.(?!\d)/);if(m)return {date:`${defYear}-${pad(m[2])}-${pad(m[1])}`,raw:m[0]};
+  const ok=(y,mo,d)=>{y=+y;mo=+mo;d=+d;if(mo<1||mo>12||d<1||d>31)return null;const dt=new Date(Date.UTC(y,mo-1,d));return dt.getUTCMonth()===mo-1?`${y}-${pad(mo)}-${pad(d)}`:null};
+  const mon=s=>MONTHS[norm(s).replace(/[^a-z]/g,"")];
+  const L=line.replace(/(\d)(st|nd|rd|th)\b/gi,"$1"); // 5th → 5
+  let m,d;
+  // ISO 2026-12-05 / 2026/12/05 / 2026.12.05
+  if((m=L.match(/\b(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})\b/))&&(d=ok(m[1],m[2],m[3])))return {date:d,raw:m[0],src:L};
+  // 05.12.2026 / 5.12.26 (Punkt = immer Tag.Monat)
+  if((m=L.match(/\b(\d{1,2})\.(\d{1,2})\.(\d{2,4})\b/))&&(d=ok(fy(m[3]),m[2],m[1])))return {date:d,raw:m[0],src:L};
+  // 12/05/2026, 12-05-26, 12/05 – Reihenfolge nach fmt, eindeutige Fälle (Wert >12) immer richtig
+  m=L.match(/\b(\d{1,2})([\/-])(\d{1,2})(?:\2(\d{2,4}))?\b(?![\/-]\d)/);
+  if(m&&(m[4]!==undefined||m[2]==="/")){m=[m[0],m[1],m[3],m[4]];
+    const a1=+m[1],a2=+m[2],y=m[3]?fy(m[3]):defYear;let mdy=fmt==="mdy";
+    if(a1>12&&a2<=12)mdy=false;else if(a2>12&&a1<=12)mdy=true;
+    d=mdy?ok(y,a1,a2):ok(y,a2,a1);if(d)return {date:d,raw:m[0],src:L};
+  }
+  // 5. Dezember 2026 / 5 Dec 2026 / 5 December, 2026
+  if((m=L.match(/\b(\d{1,2})\.?\s*([A-Za-zÄäéû]{3,10})\.?,?\s*(\d{4}|'?\d{2}(?![\d:.]))?(?![\d:])/))&&mon(m[2])&&(d=ok(m[3]?fy(m[3].replace("'","")):defYear,mon(m[2]),m[1])))return {date:d,raw:m[0],src:L};
+  // Dec 5, 2026 / December 5 2026 / Dec. 5 / Sat, Dec 5
+  if((m=L.match(/\b([A-Za-zÄäéû]{3,10})\.?\s+(\d{1,2})(?!\d|:|\.\d)(?:,?\s*(\d{4}|'\d{2}))?/))&&mon(m[1])&&(d=ok(m[3]?fy(m[3].replace("'","")):defYear,mon(m[1]),m[2])))return {date:d,raw:m[0],src:L};
+  // 5.12. (ohne Jahr)
+  if((m=L.match(/\b(\d{1,2})\.(\d{1,2})\.(?!\d)/))&&(d=ok(defYear,m[2],m[1])))return {date:d,raw:m[0],src:L};
   return null;
+}
+// Bei Schrägstrich-Daten das Format für den ganzen Text bestimmen: eindeutige Zeilen entscheiden, sonst Hinweise auf US-Tourpläne
+function detectDateFmt(lines){
+  let dmy=0,mdy=0;
+  for(const l of lines){const m=l.match(/\b(\d{1,2})[\/-](\d{1,2})(?:[\/-](\d{2,4}))?\b/);if(!m)continue;
+    if(+m[1]>12&&+m[2]<=12)dmy++;else if(+m[2]>12&&+m[1]<=12)mdy++}
+  if(dmy||mdy)return dmy>=mdy?"dmy":"mdy";
+  const txt=lines.join(" ");
+  const slash=/\b\d{1,2}\/\d{1,2}(\/\d{2,4})?\b/.test(txt);
+  if(!slash)return "dmy";
+  const us=/\b(USA|US|Canada|[A-Z]{2}\s*$)|,\s*(AL|AK|AZ|AR|CA|CO|CT|DE|FL|GA|HI|ID|IL|IN|IA|KS|KY|LA|ME|MD|MA|MI|MN|MS|MO|MT|NE|NV|NH|NJ|NM|NY|NC|ND|OH|OK|OR|PA|RI|SC|SD|TN|TX|UT|VT|VA|WA|WV|WI|WY|ON|QC|BC|AB)\b/m;
+  // UK, Europa: Tag/Monat – nur bei Hinweisen auf USA/Kanada Monat/Tag
+  return us.test(lines.join("\n"))?"mdy":"dmy";
 }
 function importPool(){
   const own=state.venues.filter(v=>v.lat!=null).map(v=>({kind:"own",v,name:v.name,city:v.city,country:v.country,al:venueAliases(v.name,v.city)}));
@@ -1190,17 +1221,23 @@ function guessNew(rest){
   return {name:name||"",city,country};
 }
 let importRows=[];
+let impText="",impFmt="auto";
 function openImport(){
   openSheet("Mehrere Termine eintragen",`<p class="hint">Kopiere Tourdaten (z. B. von der Tour-Webseite, aus einer Mail oder dem Tourplan) hier hinein – <b>eine Zeile pro Termin</b>, mit Datum, Stadt und Halle in beliebiger Reihenfolge.</p>
-    <textarea class="in" id="impLines" style="min-height:150px;font-size:13.5px" placeholder="15.03.2025 Hamburg – Barclays Arena&#10;16.03.2025 Berlin, Uber Arena&#10;Sa 18. März 2025 München Olympiahalle"></textarea>
-    <div class="row" style="margin-top:8px"><div><label class="f">Jahr, falls nicht angegeben</label><input class="in" id="impYear" type="number" value="${new Date().getFullYear()}"></div></div>
+    <textarea class="in" id="impLines" style="min-height:150px;font-size:13.5px" placeholder="15.03.2025 Hamburg – Barclays Arena&#10;16.03.2025 Berlin, Uber Arena&#10;Sa 18. März 2025 München Olympiahalle&#10;03/21/26 Glasgow – OVO Hydro&#10;Mar 22, 2026 Cardiff Utilita Arena">${esc(impText)}</textarea>
+    <div class="row" style="margin-top:8px"><div><label class="f">Jahr, falls nicht angegeben</label><input class="in" id="impYear" type="number" value="${new Date().getFullYear()}"></div>
+      <div><label class="f">Datumsformat</label><select class="in" id="impFmt"><option value="auto" ${impFmt==="auto"?"selected":""}>Automatisch</option><option value="dmy" ${impFmt==="dmy"?"selected":""}>TT.MM. / TT/MM (DE)</option><option value="mdy" ${impFmt==="mdy"?"selected":""}>MM/TT/JJ (US)</option></select></div></div>
+    <small class="pfhint">Erkannt werden z. B. 05.12.2026 · 5.12. · 2026-12-05 · 12/05/26 · 5. Dez. · Dec 5, 2026 · 5th December</small>
     <div class="formbtns"><button class="btn v" data-act="impParse">Termine erkennen</button></div>`,"import");
 }
+let impFmtUsed="dmy";
 function parseImport(){
-  const lines=$("#impLines").value.split(/\n/).map(x=>x.trim()).filter(Boolean);const y=+$("#impYear").value||new Date().getFullYear();
+  impText=$("#impLines").value;impFmt=($("#impFmt")||{value:"auto"}).value;
+  const lines=impText.split(/\n/).map(x=>x.trim()).filter(Boolean);const y=+$("#impYear").value||new Date().getFullYear();
+  const fmt=impFmt==="auto"?detectDateFmt(lines):impFmt;impFmtUsed=fmt;
   const pool=importPool();
-  importRows=lines.map(line=>{const d=parseDateIn(line,y);if(!d)return {line,skip:true};
-    let rest=line.replace(d.raw," ").replace(WEEKDAYS," ").replace(/\b(\d{1,2}[:.]\d{2})\s*(uhr|h)?\b/gi," ").replace(/\s+/g," ").trim();
+  importRows=lines.map(line=>{const d=parseDateIn(line,y,fmt);if(!d)return {line,skip:true};
+    let rest=(d.src||line).replace(d.raw," ").replace(WEEKDAYS," ").replace(/\b(\d{1,2}[:.]\d{2})\s*(uhr|h)?\b/gi," ").replace(/\s+/g," ").trim();
     rest=rest.replace(/^[\s–—\-|,:;]+|[\s–—\-|,:;]+$/g,"");
     const cands=matchLine(rest,pool);const best=cands[0];
     const sure=best&&best.nameHit;
@@ -1227,7 +1264,9 @@ function renderImport(){
       ${r.find?`<div class="impfind">${r.find}</div>`:""}
       <small class="impline">${esc(r.line)}${r.unsure&&r.sel!==-1?" – bitte Halle prüfen":""}</small></div></div>`}).join("");
   $("#sheetTitle").textContent=`${ok.length} Termine erkannt`;
+  const slashy=ok.some(r=>/\b\d{1,2}[\/-]\d{1,2}\b/.test(r.line)&&!/\b\d{4}[\/-]/.test(r.line));
   $("#sheetBody").innerHTML=`${skipped?`<div class="trk-warn">${skipped} Zeile${skipped>1?"n":""} ohne erkennbares Datum übersprungen.</div>`:""}
+    ${slashy?`<div class="impfmt">Datum gelesen als <b>${impFmtUsed==="mdy"?"Monat/Tag (US)":"Tag/Monat"}</b> <button type="button" class="btn sm" data-act="impFlip">Andersrum lesen</button></div>`:""}
     <label class="f">Produktion / Tour für alle *</label><input class="in" id="impProd" list="prodList" placeholder="z. B. Eisbrecher – Kaltfront 2025" value="${esc(impOpts.prod)}">
     <div class="seg" id="impKind" style="margin-top:6px"><button type="button" data-ik="tour" class="${impOpts.kind==="tour"?"on":""}">${ic("ticket")} Tour</button><button type="button" data-ik="single" class="${impOpts.kind==="single"?"on":""}">${ic("mic")} Einzeljobs</button></div>
     ${acceptedFriends().length?`<label class="f">${ic("users")} Mit dabei (für alle)</label>${crewFieldHtml(impOpts.crew)}`:""}
@@ -1577,8 +1616,9 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if
 document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle("on",b.dataset.lang===LANG));
 
 /* ---------- Version & Neuigkeiten ---------- */
-const APP_VERSION="0.9.12";
+const APP_VERSION="0.9.13";
 const CHANGELOG=[
+ {v:"0.9.13",d:"05.12.2026",items:["Tour-Import erkennt mehr Datumsformate: US-Datum (MM/TT/JJ), ISO, „Dec 5, 2026“, „5th December“ – mit Umschalter Tag/Monat"]},
  {v:"0.9.12",d:"05.12.2026",items:["Touren nachträglich bearbeiten: „+ Show“ fügt auch beendeten Touren weitere Shows hinzu"]},
  {v:"0.9.11",d:"05.12.2026",items:["Einzelnen Einsatz bearbeiten: Datum, Halle, Produktion und Notiz ändern (Stift-Symbol in der Tour und bei der Venue)"]},
  {v:"0.9.10",d:"05.12.2026",items:["Einsatz nachtragen: Hallen, die die App noch nicht kennt (z. B. Cardiff, Glasgow), werden jetzt online gefunden"]},
