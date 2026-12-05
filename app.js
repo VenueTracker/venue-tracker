@@ -1064,11 +1064,21 @@ function noteHtml(n,i){
     txt+=`<small class="nsub">${d.date?fmtDate(d.date):""}${d.production?` · ${esc(d.production)}`:""}</small>`}
   else if(n.type==="friend_request"){txt=`${who} möchte mit dir befreundet sein.`;btn=`<button class="btn sm v" data-act="openFriends">Ansehen</button>`}
   else if(n.type==="friend_accepted"){txt=`${who} hat deine Freundschaftsanfrage angenommen.`}
-  return `<div class="note ${n.read_at?"":"new"}"><span class="fav">${esc((n.username||"?").slice(0,1).toUpperCase())}</span><div class="nbody"><div>${txt}</div><small class="nt">${timeAgo(n.created_at)}</small></div>${btn?`<div class="nbtn">${btn}</div>`:""}</div>`;
+  return `<div class="note ${n.read_at?"":"new"}"><span class="fav">${esc((n.username||"?").slice(0,1).toUpperCase())}</span><div class="nbody"><div>${txt}</div><small class="nt">${timeAgo(n.created_at)}</small></div>${btn?`<div class="nbtn">${btn}</div>`:""}<button class="ndel" data-note-del="${n.id}" aria-label="Benachrichtigung löschen">✕</button></div>`;
 }
+function notesHtml(){return notes.length?notes.map(noteHtml).join("")+(notes.length>1?`<div class="formbtns"><button class="btn" data-note-clear>Alle löschen</button></div>`:""):`<div class="empty"><b>Alles ruhig</b>Hier erscheint es, wenn dich ein Freund als „mit dabei“ einträgt oder dir eine Anfrage schickt.</div>`}
+document.addEventListener("click",async e=>{
+  const d=e.target.closest("[data-note-del]"),all=e.target.closest("[data-note-clear]");if(!d&&!all)return;
+  const ids=d?[+d.dataset.noteDel]:notes.map(n=>n.id);
+  if(all&&!await confirmDlg("Alle Benachrichtigungen löschen?","Alle löschen"))return;
+  const {error}=await sb.from("notifications").delete().in("id",ids);
+  if(error){toast("Löschen fehlgeschlagen");return}
+  notes=notes.filter(n=>!ids.includes(n.id));renderBell();
+  if(sheetMode==="notes")$("#sheetBody").innerHTML=notesHtml();
+});
 async function openNotes(){
   await loadNotes();
-  openSheet("Benachrichtigungen",notes.length?notes.map(noteHtml).join(""):`<div class="empty"><b>Alles ruhig</b>Hier erscheint es, wenn dich ein Freund als „mit dabei“ einträgt oder dir eine Anfrage schickt.</div>`,"notes");
+  openSheet("Benachrichtigungen",notesHtml(),"notes");
   const unread=notes.filter(x=>!x.read_at).map(x=>x.id);
   if(unread.length){await sb.from("notifications").update({read_at:new Date().toISOString()}).in("id",unread);notes=notes.map(x=>({...x,read_at:x.read_at||new Date().toISOString()}));renderBell()}
 }

@@ -384,3 +384,7 @@ nav.tabs button.active b{color:#c9a7ff}
 .trk-k .ic{width:15px;height:15px}
 /* Lupe in Suchfeldern */
 .search,#fq{padding-left:38px !important;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%237d8fa1' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E") !important;background-repeat:no-repeat !important;background-position:12px 50% !important;background-size:17px 17px !important}
+
+.note{position:relative}
+.ndel{flex:none;align-self:flex-start;border:0;background:none;color:#7d8fa1;font-size:15px;line-height:1;padding:4px 2px 4px 6px;margin:-2px -2px 0 0;cursor:pointer}
+.ndel:hover{color:#e9eff5}
