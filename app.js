@@ -973,6 +973,9 @@ document.addEventListener("click",async e=>{const b=e.target.closest("[data-fr]"
   await loadFriends();if($("#fbox"))$("#fbox").innerHTML=friendsHtml();if($("#fq")&&$("#fq").value.trim())searchUsers();
 });
 $("#uname").onclick=()=>openFriends();
+// neue Anfragen auch ohne Neuladen bemerken
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&state.user)loadFriends()});
+setInterval(()=>{if(state.user&&!document.hidden)loadFriends()},60000);
 
 async function onSession(session){
   if(session&&session.user){
