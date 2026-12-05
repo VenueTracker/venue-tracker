@@ -650,3 +650,5 @@ header .verbadge{margin-right:auto}
 
 .improw.linked{border-color:rgba(111,209,154,.35)}
 .impok{display:block;color:#6fd19a;font-size:12px;margin-top:6px}
+
+.impnew [data-irall]{width:100%;white-space:normal;justify-content:center;text-align:center;height:auto;min-height:36px;line-height:1.3;padding:8px 10px}
