@@ -134,15 +134,35 @@ $("#fab").onclick=()=>{ if(tab==="venues")openVenueForm(); else openPlaceForm();
 
 
 /* ---------- Karte (Leaflet + OpenStreetMap/CARTO) ---------- */
+let streetLayer=null, atlasLayer=null, mapStyle="atlas";
+async function loadAtlas(){
+  try{
+    const topo=await (await fetch("https://cdn.jsdelivr.net/npm/world-atlas@2/countries-50m.json")).json();
+    const geo=topojson.feature(topo,topo.objects.countries);
+    atlasLayer=L.geoJSON(geo,{interactive:false,pane:"atlas",renderer:L.canvas({padding:.5,pane:"atlas"}),
+      style:{fillColor:"#1d2e41",fillOpacity:1,color:"#3b5168",weight:.8,opacity:1}});
+    if(mapStyle==="atlas"&&map)atlasLayer.addTo(map).bringToBack();
+  }catch(e){console.warn("Atlas-Karte nicht geladen",e);if(mapStyle==="atlas")setMapStyle("streets")}
+}
+function setMapStyle(st){
+  mapStyle=st;lsSet("vt-mapstyle",st);
+  if(!map)return;
+  if(st==="streets"){if(atlasLayer)atlasLayer.remove();streetLayer.addTo(map);map.getContainer().classList.remove("atlas")}
+  else{streetLayer.remove();if(atlasLayer)atlasLayer.addTo(map).bringToBack();map.getContainer().classList.add("atlas")}
+  const b=document.getElementById("styleBtn");if(b){b.textContent=st==="streets"?"🌍":"🛣";b.title=st==="streets"?"Atlas-Ansicht":"Straßenkarte"}
+}
 let map=null, layerCities=null, layerItems=null, layerRoute=null, meMarker=null, pickCb=null;
 const DETAIL_ZOOM=11;
 function initMap(){
   if(!window.L){$("#mapFallback").style.display="flex";return}
   map=L.map("map",{zoomControl:false,attributionControl:true,worldCopyJump:true,minZoom:2,maxZoom:19}).setView([50.5,10.5],6);
-  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{
-    maxZoom:19,
+  map.createPane("atlas");map.getPane("atlas").style.zIndex=250;
+  streetLayer=L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{
+    maxZoom:19,className:"vt-streets",
     attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-  }).addTo(map);
+  });
+  loadAtlas();
+  setMapStyle(lsGet("vt-mapstyle","atlas"));
   L.control.zoom({position:"bottomright"}).addTo(map);
   layerRoute=L.layerGroup().addTo(map);
   layerCities=L.layerGroup().addTo(map);
@@ -238,6 +258,7 @@ async function reverseGeocode(lat,lng){
 /* ---------- In der Nähe ---------- */
 function distKm(a,b){const R=6371,dLat=(b.lat-a.lat)*Math.PI/180,dLng=(b.lng-a.lng)*Math.PI/180;
   const s=Math.sin(dLat/2)**2+Math.cos(a.lat*Math.PI/180)*Math.cos(b.lat*Math.PI/180)*Math.sin(dLng/2)**2;return 2*R*Math.asin(Math.sqrt(s))}
+$("#styleBtn").onclick=()=>{setMapStyle(mapStyle==="atlas"?"streets":"atlas");toast(mapStyle==="atlas"?"Atlas-Ansicht":"Straßenkarte")};
 $("#nearBtn").onclick=()=>{
   if(!navigator.geolocation){toast("Standort wird nicht unterstützt");return}
   toast("Suche deinen Standort …");

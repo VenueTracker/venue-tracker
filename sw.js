@@ -1,8 +1,9 @@
 // Venue Tracker – Offline-Unterstützung
-const V="vt-v2";
+const V="vt-v3";
 const CORE=["./","./index.html","./style.css","./app.js","./gazetteer.js","./config.js","./manifest.webmanifest","./icons/icon-192.png","./icons/icon-512.png",
   "https://unpkg.com/leaflet@1.9.4/dist/leaflet.css","https://unpkg.com/leaflet@1.9.4/dist/leaflet.js",
-  "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"];
+  "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js",
+  "https://cdn.jsdelivr.net/npm/topojson-client@3/dist/topojson-client.min.js","https://cdn.jsdelivr.net/npm/world-atlas@2/countries-50m.json"];
 self.addEventListener("install",e=>{e.waitUntil(caches.open(V).then(c=>Promise.allSettled(CORE.map(u=>c.add(u)))).then(()=>self.skipWaiting()))});
 self.addEventListener("activate",e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==V&&k!=="vt-tiles").map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
 async function trimTiles(){const c=await caches.open("vt-tiles");const ks=await c.keys();for(let i=0;i<ks.length-800;i++)await c.delete(ks[i])}

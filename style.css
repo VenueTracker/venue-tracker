@@ -160,7 +160,9 @@ textarea.in{min-height:90px;resize:vertical}
 /* ---------- Venue Tracker App ---------- */
 header .hbtn{border:0;background:var(--card);border:1px solid var(--line);width:36px;height:36px;border-radius:50%;font-size:17px;display:flex;align-items:center;justify-content:center;flex:none}
 #map{background:#0b131c;z-index:0}
-.leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.82) contrast(.92) saturate(.55)}
+.vt-streets{filter:invert(1) hue-rotate(180deg) brightness(.82) contrast(.92) saturate(.55)}
+#map.atlas{background:radial-gradient(ellipse at 50% 35%,#13212e 0%,#0b131c 70%)}
+#map.atlas .leaflet-atlas-pane canvas{filter:drop-shadow(0 0 6px rgba(0,0,0,.45))}
 .leaflet-container{font-family:"DM Sans",system-ui,sans-serif;background:#0b131c}
 .leaflet-control-attribution{background:rgba(11,19,28,.7)!important;color:#7f93a8!important;font-size:10px!important}
 .leaflet-control-attribution a{color:#a9b8c7!important}

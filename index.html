@@ -28,7 +28,7 @@
     <section class="view active" id="view-map">
       <div id="map"></div>
       <div class="map-fallback" id="mapFallback">Die Karte konnte nicht geladen werden (offline?).<br>Deine Listen unter „Orte“ und „Venues“ funktionieren trotzdem.</div>
-      <div class="mapsearch" id="mapSearch"><input class="search" id="qMap" list="cityList" placeholder="🔍 Stadt oder Adresse suchen …" autocomplete="off"><button class="mapbtn" id="nearBtn" aria-label="In der Nähe">📍</button></div>
+      <div class="mapsearch" id="mapSearch"><input class="search" id="qMap" list="cityList" placeholder="🔍 Stadt oder Adresse suchen …" autocomplete="off"><button class="mapbtn" id="styleBtn" aria-label="Kartenstil">🛣</button><button class="mapbtn" id="nearBtn" aria-label="In der Nähe">📍</button></div>
       <div class="tourbar" id="tourbar"><span id="tourbarText"></span><button id="tourbarList">Liste</button><button id="tourbarClose">✕</button></div>
       <div class="legend" id="legend"></div>
       <div class="pickbar" id="pickbar"><span>Tippe genau auf die Stelle – du kannst vorher zoomen</span><button id="pickCancel">Abbrechen</button></div>
@@ -82,6 +82,7 @@
 </div>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/topojson-client@3/dist/topojson-client.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <script src="config.js"></script>
 <script src="gazetteer.js"></script>
