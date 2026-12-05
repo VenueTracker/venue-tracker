@@ -1213,6 +1213,7 @@ $("#settingsBtn").onclick=()=>{
   openSheet("Einstellungen",`
     <div class="cityhead">Angemeldet als <b>${esc(getUsername()||"–")}</b> · ${esc(state.user&&state.user.email||"")}</div>
     <div class="formbtns" style="margin:0 0 10px"><button class="btn" data-act="changeName">Benutzernamen ändern</button><button class="btn v" data-act="openFriends">${ic("users")} Freunde</button></div>
+    <div class="langrow"><span>Sprache</span><div class="seg" id="langSeg"><button type="button" data-lang="de" class="${LANG==="de"?"on":""}" data-noi18n>Deutsch</button><button type="button" data-lang="en" class="${LANG==="en"?"on":""}" data-noi18n>English</button></div></div>
     ${state.user&&state.user.id===ADMIN_ID?`<div class="formbtns" style="margin:0 0 6px"><button class="btn" data-act="fbInbox">${ic("inbox")} Feedback-Postfach</button></div>`:""}
     <div class="formbtns" style="margin:0 0 6px"><button class="btn v" data-act="openHelp">${ic("inbox")} Anleitung</button><button class="btn" data-act="openOnboard">Einführung ansehen</button></div>
     <div class="secttl">Tourdaten eintragen</div>
@@ -1343,9 +1344,14 @@ function openNameSheet(first){
     await setUsernameMeta(u);closeSheet();toast("Hallo "+u+"!");};
 }
 
+/* ---------- Sprache ---------- */
+document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if(!b)return;if(b.dataset.lang!==LANG)setLang(b.dataset.lang)});
+document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle("on",b.dataset.lang===LANG));
+
 /* ---------- Version & Neuigkeiten ---------- */
-const APP_VERSION="0.9.2";
+const APP_VERSION="0.9.3";
 const CHANGELOG=[
+ {v:"0.9.3",d:"05.12.2026",items:["Sprachauswahl: Deutsch und Englisch (Einstellungen)"]},
  {v:"0.9.2",d:"05.12.2026",items:["Kollegen pro Person und Show eintragen: z. B. Fabian die ganze Tour, Simon nur 2 Shows"]},
  {v:"0.9.1",d:"05.12.2026",items:["Kollegen bei einer Tour nur für einzelne Shows eintragen – Häkchen pro Show"]},
  {v:"0.9.0",d:"05.12.2026",items:["Versionsnummer und diese Neuigkeiten-Liste oben neben dem Namen","Feedback-Knopf auf der Karte – mit Text und Screenshot","Instagram-Name im Profil","Produktionen bearbeiten: umbenennen, zusammenlegen, Tour/Einzeljob, löschen","Freunde von Freunden im Profil sehen und anfragen","Anleitung in den Einstellungen und Einführung für neue Nutzer","Gemeinsame Einsätze nach Touren zusammengefasst","„Gerade auf Tour“ im Profil und in der Freundesliste","„Mit dabei“ markiert niemanden mehr automatisch"]},
@@ -1362,7 +1368,7 @@ function renderVerBadge(){const b=$("#verBadge");if(!b)return;b.textContent="Bet
 function openChangelog(){
   lsSet("vt-seen-version",APP_VERSION);renderVerBadge();
   openSheet("Neuigkeiten",`<div class="betanote">${ic("bell")}<div><b>Beta-Phase</b>Der Venue Tracker wird gerade aufgebaut. Es kann noch hier und da haken – über den Feedback-Knopf auf der Karte hilfst du, ihn besser zu machen.</div></div>
-    ${CHANGELOG.map((c,i)=>`<div class="cl ${i===0?"cur":""}"><div class="clh"><b>Version ${c.v}</b>${i===0?`<span class="tag">aktuell</span>`:""}<small>${c.d}</small></div><ul>${c.items.map(x=>`<li>${esc(x)}</li>`).join("")}</ul></div>`).join("")}`,"form");
+    ${CHANGELOG.map((c,i)=>`<div class="cl ${i===0?"cur":""}"><div class="clh"><b>Version ${c.v}</b>${i===0?`<span class="tag">aktuell</span>`:""}<small>${c.d}</small></div><ul data-noi18n>${((LANG==="en"&&CHANGELOG_EN[c.v])||c.items).map(x=>`<li>${esc(x)}</li>`).join("")}</ul></div>`).join("")}`,"form");
 }
 $("#verBadge").onclick=()=>openChangelog();
 renderVerBadge();
@@ -1422,7 +1428,7 @@ const HELP=[
  {i:"globe",t:"Als App installieren",d:"iPhone: in Safari auf <b>Teilen → Zum Home-Bildschirm</b>. Android: im Chrome-Menü <b>App installieren</b>. Die App funktioniert auch offline – Einträge werden gespeichert, sobald du wieder Netz hast."}
 ];
 function openHelp(){
-  openSheet("Anleitung",`<div class="helplist">${HELP.map((h,k)=>`<details class="helpitem" ${k===0?"open":""}><summary><span class="stic">${ic(h.i)}</span><b>${h.t}</b></summary><p>${h.d}</p></details>`).join("")}</div>
+  openSheet("Anleitung",`<div class="helplist" data-noi18n>${(LANG==="en"?HELP_EN:HELP).map((h,k)=>`<details class="helpitem" ${k===0?"open":""}><summary><span class="stic">${ic(h.i)}</span><b>${h.t}</b></summary><p>${h.d}</p></details>`).join("")}</div>
     <div class="formbtns"><button class="btn" data-act="openOnboard">Einführung nochmal ansehen</button></div>`,"help");
 }
 const ONBOARD=[
@@ -1436,9 +1442,9 @@ const ONBOARD=[
 let obStep=0;
 function showOnboarding(){obStep=0;renderOnboarding();$("#onboard").classList.add("on")}
 function renderOnboarding(){
-  const s=ONBOARD[obStep],last=obStep===ONBOARD.length-1;
+  const OB=LANG==="en"?ONBOARD_EN:ONBOARD;const s=OB[obStep],last=obStep===OB.length-1;
   $("#onboard").innerHTML=`<div class="obcard"><button class="obskip" data-ob="skip">Überspringen</button>
-    <div class="obicon">${ic(s.i)}</div><h2>${s.t}</h2><p>${s.d}</p>
+    <div class="obicon">${ic(s.i)}</div><h2 data-noi18n>${s.t}</h2><p data-noi18n>${s.d}</p>
     <div class="obdots">${ONBOARD.map((_,k)=>`<i class="${k===obStep?"on":""}"></i>`).join("")}</div>
     <div class="formbtns">${obStep?`<button class="btn" data-ob="back">Zurück</button>`:""}${last?`<button class="btn" data-ob="profile">Profil ausfüllen</button><button class="btn v" data-ob="done">Los geht's</button>`:`<button class="btn v" data-ob="next">Weiter</button>`}</div></div>`;
 }
@@ -1615,7 +1621,7 @@ const FEED_DAYS=10;
 let feed=[];
 function dayLabel(d){const t=today();const y=new Date(Date.now()-864e5);const ys=y.getFullYear()+"-"+String(y.getMonth()+1).padStart(2,"0")+"-"+String(y.getDate()).padStart(2,"0");
   if(d===t)return "Heute";if(d===ys)return "Gestern";
-  const dt=new Date(d+"T12:00:00");return dt.toLocaleDateString("de-DE",{weekday:"long",day:"2-digit",month:"2-digit"})}
+  const dt=new Date(d+"T12:00:00");return dt.toLocaleDateString(LANG==="en"?"en-GB":"de-DE",{weekday:"long",day:"2-digit",month:"2-digit"})}
 async function loadFeed(){
   const el=$("#feed");if(!el||!state.user)return;
   if(!feed.length)el.innerHTML=`<div class="fempty">Lade …</div>`;

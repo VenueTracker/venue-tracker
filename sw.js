@@ -1,6 +1,6 @@
 // Venue Tracker – Offline-Unterstützung
-const V="vt-v8";
-const CORE=["./","./index.html","./style.css","./app.js","./gazetteer.js","./namefilter.js","./icons.js","./aliases.js","./config.js","./manifest.webmanifest","./icons/icon-192.png","./icons/icon-512.png",
+const V="vt-v9";
+const CORE=["./","./index.html","./style.css","./app.js","./gazetteer.js","./namefilter.js","./icons.js","./aliases.js","./i18n.js","./config.js","./manifest.webmanifest","./icons/icon-192.png","./icons/icon-512.png",
   "https://unpkg.com/leaflet@1.9.4/dist/leaflet.css","https://unpkg.com/leaflet@1.9.4/dist/leaflet.js",
   "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js",
   "https://cdn.jsdelivr.net/npm/topojson-client@3/dist/topojson-client.min.js","https://cdn.jsdelivr.net/npm/world-atlas@2/countries-50m.json"];

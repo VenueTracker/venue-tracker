@@ -1,0 +1,225 @@
+"use strict";
+/* Venue Tracker – Sprache (Deutsch / Englisch)
+   Die App ist auf Deutsch geschrieben. Bei Englisch werden alle sichtbaren Texte beim Anzeigen übersetzt
+   (Textknoten + Platzhalter/Titel), lange Texte (Anleitung, Einführung, Neuigkeiten) gibt es als eigene Fassung. */
+const LANG=(()=>{try{const s=localStorage.getItem("vt-lang");if(s)return JSON.parse(s)}catch(_){}return /^de/i.test(navigator.language||"de")?"de":"en"})();
+document.documentElement.lang=LANG;
+
+const I18N_EN={
+"Venue Tracker":"Venue Tracker","Beta":"Beta","Neuigkeiten":"What's new","Benachrichtigungen":"Notifications","Einstellungen":"Settings",
+"Stadt oder Adresse suchen …":"Search city or address …","Kartenstil":"Map style","In der Nähe":"Nearby","Straßenkarte":"Street map","Atlas-Ansicht":"Atlas view",
+"Feedback":"Feedback","Feedback geben":"Give feedback","Neu":"New","Schließen":"Close",
+"Karte":"Map","Orte":"Places","Venues":"Venues","Venue":"Venue","Freunde unterwegs":"Friends on the road","Kollegen":"Colleagues",
+"Liste":"List","Tippe genau auf die Stelle – du kannst vorher zoomen":"Tap exactly on the spot – you can zoom in first","Abbrechen":"Cancel",
+"Die Karte konnte nicht geladen werden (offline?).":"The map could not be loaded (offline?).","Deine Venue-Liste funktioniert trotzdem.":"Your venue list still works.",
+"Venue, Stadt oder Produktion suchen …":"Search venue, city or production …","Stadt, Name oder Notiz suchen …":"Search city, name or note …",
+"Sortieren:":"Sort:","Meiste Einsätze":"Most gigs","A–Z":"A–Z","Mehrere Termine einfügen":"Paste several dates","Einsatz nachtragen":"Add past gig",
+"Einsätze deiner Freunde der letzten 10 Tage":"Your friends' gigs from the last 10 days",
+"Anmelden":"Log in","Registrieren":"Sign up","Konto erstellen":"Create account","Passwort zurücksetzen":"Reset password","Link senden":"Send link",
+"Benutzername":"Username","E-Mail":"Email","Passwort":"Password","Passwort vergessen":"Forgot password","Noch kein Konto?":"No account yet?","Zurück zur Anmeldung":"Back to login",
+"E-Mail oder Passwort falsch.":"Wrong email or password.","Bitte bestätige zuerst deine E-Mail-Adresse.":"Please confirm your email address first.",
+"Passwort bitte mit mindestens 8 Zeichen":"Password needs at least 8 characters","Der Benutzername ist leider schon vergeben.":"Sorry, this username is already taken.",
+"Fast geschafft! Bestätige deine E-Mail über den Link, den wir dir gerade geschickt haben – danach hier anmelden.":"Almost done! Confirm your email via the link we just sent you – then log in here.",
+"Wir haben dir einen Link zum Zurücksetzen geschickt.":"We sent you a reset link.","Passwort geändert":"Password changed",
+"Der Benutzername braucht mindestens 3 Zeichen.":"The username needs at least 3 characters.","Der Benutzername darf höchstens 20 Zeichen haben.":"The username can have at most 20 characters.",
+"Erlaubt sind Buchstaben, Zahlen, Punkt, Binde- und Unterstrich – keine Leerzeichen.":"Letters, numbers, dot, hyphen and underscore are allowed – no spaces.",
+"Der Benutzername muss mindestens einen Buchstaben enthalten.":"The username must contain at least one letter.",
+"Dieser Benutzername ist nicht erlaubt. Bitte wähle einen anderen.":"This username is not allowed. Please choose another one.",
+/* Venues & Einsätze */
+"Neue Venue":"New venue","Venue bearbeiten":"Edit venue","Nächster Einsatz":"Next gig","Name der Venue *":"Venue name *","z. B. Olympiahalle":"e.g. Olympiahalle",
+"Stadt *":"City *","Land *":"Country *","Stadt":"City","Land":"Country","Adresse":"Address","optional":"optional","Genau finden":"Find exactly","Auf Karte":"On map",
+"Erster Einsatz – Datum":"First gig – date","Produktion / Tour":"Production / tour","Mit dabei":"Crew","Notizen zur Venue":"Venue notes",
+"Ladezone, Catering, Backstage, Parken, Ansprechpartner …":"Loading dock, catering, backstage, parking, contacts …","Löschen":"Delete","Speichern":"Save",
+"Speichern & nächster":"Save & next","Noch kein Kartenpunkt":"No map point yet","✓ Genauer Kartenpunkt":"✓ Exact map point","Ungefähr (Stadtmitte)":"Approximate (city centre)",
+"Name, Stadt und Land sind Pflicht":"Name, city and country are required","Stadt und Land sind Pflicht":"City and country are required",
+"Venue gespeichert":"Venue saved","Venue gespeichert – ohne Einsatz (keine Produktion eingetragen)":"Venue saved – without gig (no production entered)",
+"Venue übernommen":"Venue added","Deine Venue – der Einsatz wird dort eingetragen":"Your venue – the gig will be added there","deine Venue":"your venue",
+"Diesen Einsatz gibt es schon":"This gig already exists","Bitte die Produktion eintragen":"Please enter the production","Gelöscht":"Deleted",
+"+ Einsatz eintragen":"+ Add gig","Bearbeiten":"Edit","↗ Maps":"↗ Maps","Noch keine Einsätze eingetragen.":"No gigs yet.","Einsatz löschen":"Delete gig",
+"Kollegen bearbeiten":"Edit crew","Kollegen hinzufügen":"Add colleagues","Notiz (optional)":"Note (optional)","z. B. Aufbau, Probe, Show":"e.g. load-in, rehearsal, show",
+"Venues":"Venues","Einsätze":"Gigs","Länder":"Countries","Produktionen":"Productions","Noch keine Produktionen.":"No productions yet.",
+"Noch keine Venues":"No venues yet","Nichts gefunden.":"Nothing found.","Nichts gefunden":"Nothing found",
+"Tour auf der Karte zeigen":"Show tour on map","Gute Tour!":"Have a great tour!",
+"Produktion bearbeiten":"Edit production","Name":"Name","Art":"Type","Alle löschen":"Delete all","Produktion gespeichert":"Production saved","Produktionen zusammengelegt":"Productions merged",
+"Einsätze gelöscht":"Gigs deleted","Zusammenlegen":"Merge",
+"Heißt die Produktion schon anders? Gib den Namen einer bestehenden Produktion ein, dann werden beide zusammengelegt.":"Does the production already exist under another name? Enter that name and both will be merged.",
+/* Tour / Einzeljob */
+"Einzeljob":"Single gig","Einzeljobs":"Single gigs","Tour":"Tour","Tour starten":"Start tour","Laufende Tour":"Current tour","Tour vorbei":"Tour over","Tour beenden":"End tour",
+"Name der Tour":"Tour name","Produktion / Veranstaltung":"Production / event","Wird nur für diesen Eintrag gespeichert.":"Only saved for this entry.",
+"Die Tour bleibt bei den nächsten Einträgen drin, bis du „Tour vorbei“ drückst.":"The tour stays in for the next entries until you tap “Tour over”.",
+"Nur dieser Eintrag ist ein Einzeljob, die Tour läuft weiter":"Only this entry is a single gig, the tour continues","Tour beendet":"Tour ended",
+"Ich bin gerade auf Tour …":"I'm on tour right now …","z. B. Let's Dance Tour 2026":"e.g. Arena Tour 2026",
+"Die Tour steht dann bei jedem neuen Eintrag schon drin und deine Freunde sehen in deinem Profil, dass du unterwegs bist.":"The tour will be pre-filled on every new entry and your friends see in your profile that you're on the road.",
+"Du bist gerade auf Tour":"You're on tour right now","Gerade auf Tour":"On tour right now",
+/* Tracken */
+"Venue tracken":"Track venue","Track":"Track","Andere Venue":"Other venue","Oder doch hier?":"Or here?","Suche Venue in deiner Nähe …":"Looking for a venue near you …",
+"Keine Venue in der Nähe gefunden":"No venue found nearby","Einsatz tracken":"Track gig","Datum":"Date","Venue bearbeiten":"Edit venue","✓ Einsatz speichern":"✓ Save gig",
+"Hier war schon ein Kollege – du noch nicht.":"A colleague has been here – you haven't yet.","Hier warst du noch nicht.":"You haven't been here yet.",
+"+ Einsatz hier eintragen":"+ Add gig here","Punkt gesetzt":"Point set","Genau gefunden":"Found exactly","Suche …":"Searching …",
+"Suche deinen Standort …":"Finding your location …","Standort nicht verfügbar":"Location not available","Standort-Zugriff wurde nicht erlaubt":"Location access was not allowed",
+"In der Nähe":"Nearby","Hier warst du noch nicht":"You haven't been here yet","Im Umkreis von 50 km gibt es noch keine Einträge. Leg doch gleich einen an!":"No entries within 50 km yet. Add one now!",
+"Nichts gefunden – setz den Punkt einfach auf der Karte.":"Nothing found – just set the point on the map.","Suche gerade nicht möglich (offline?).":"Search not possible right now (offline?).",
+"Erst Name oder Stadt eingeben":"Enter name or city first","Venue":"Venue",
+/* Mit dabei / Freunde */
+"Noch keine Freunde – tippe oben auf deinen Namen, um Kollegen hinzuzufügen.":"No friends yet – tap your name at the top to add colleagues.",
+"Wer war bei dieser Show dabei?":"Who was at this show?","1. Kollegen wählen":"1. Choose colleague","Nur diese Show":"Only this show","Ganze Tour":"Whole tour",
+"alle":"all","keine":"none","Nichts geändert":"Nothing changed","Bitte mindestens eine Show auswählen":"Please select at least one show",
+"Erst einen Kollegen antippen, dann seine Shows abhaken – dann den nächsten. Zahl am Namen = Shows dabei.":"Tap a colleague first, then tick their shows – then the next one. Number = shows attended.",
+"Noch keine Freunde":"No friends yet","Freunde":"Friends","Freunde einladen":"Invite friends","Benutzer suchen …":"Search users …","Anfragen an dich":"Requests to you",
+"Gesendete Anfragen":"Sent requests","Annehmen":"Accept","Ablehnen":"Decline","Zurückziehen":"Withdraw","Entfernen":"Remove","+ Anfrage":"+ Request","✓ Freund":"✓ Friend",
+"Angefragt":"Requested","fragt dich an":"asked you","Anfrage gesendet":"Request sent","Ihr seid jetzt befreundet":"You're friends now",
+"Es gibt schon eine Anfrage zwischen euch":"There's already a request between you","Noch keine Freunde – such oben nach einem Benutzernamen.":"No friends yet – search for a username above.",
+"Suche nicht möglich.":"Search not possible.","Lade …":"Loading …","Dein Benutzername:":"Your username:",
+"Lade zuerst Kollegen ein – tippe oben auf deinen Namen und dann auf „Freunde einladen“.":"Invite colleagues first – tap your name at the top, then “Invite friends”.",
+"Link kopiert – jetzt einfach verschicken":"Link copied – just send it","Einladung":"Invitation","lädt dich in den Venue Tracker ein":"invites you to Venue Tracker",
+"Ihr seid schon befreundet.":"You're already friends.","Später":"Later","Als Freund hinzufügen":"Add as friend","Ihr seid schon befreundet":"You're already friends",
+"Das ist dein eigener Link":"This is your own link","Der Einladungslink ist ungültig":"The invite link is invalid",
+"Erstell dir ein Konto – danach seid ihr direkt Freunde.":"Create an account – then you're friends right away.","Melde dich an, um die Einladung anzunehmen.":"Log in to accept the invitation.",
+"hat dich eingeladen.":"invited you.","Gemeinsame Einsätze":"Gigs together","Nur Freunde sehen das ganze Profil.":"Only friends can see the full profile.",
+/* Freunde unterwegs */
+"Freunde unterwegs":"Friends on the road","Gerade ruhig":"Quiet right now","Heute":"Today","Gestern":"Yesterday","mit dir":"with you",
+"Tippe oben auf deinen Namen, such nach Kollegen und schick ihnen eine Anfrage. Danach siehst du hier, wo sie unterwegs sind.":"Tap your name at the top, search for colleagues and send them a request. Then you'll see here where they're working.",
+"„Freunde unterwegs“ ist in der Datenbank noch nicht eingerichtet.":"“Friends on the road” isn't set up in the database yet.","Konnte nicht geladen werden – bist du offline?":"Couldn't load – are you offline?",
+/* Benachrichtigungen */
+"Alles ruhig":"All quiet","Hier erscheint es, wenn dich ein Freund als „mit dabei“ einträgt oder dir eine Anfrage schickt.":"You'll see it here when a friend adds you as crew or sends you a request.",
+"Bei mir eintragen":"Add to mine","✓ Bei dir eingetragen":"✓ Added to yours","Ansehen":"View","möchte mit dir befreundet sein.":"wants to be friends.",
+"hat deine Freundschaftsanfrage angenommen.":"accepted your friend request.","Alle Benachrichtigungen löschen?":"Delete all notifications?","Löschen fehlgeschlagen":"Delete failed",
+"gerade eben":"just now","gestern":"yesterday","Benachrichtigung löschen":"Delete notification",
+/* Profil */
+"Mein Profil":"My profile","Profil":"Profile","Profil bearbeiten":"Edit profile","Gewerk":"Trade","Qualifikationen":"Qualifications","Über mich":"About me",
+"Noch nichts eingetragen.":"Nothing entered yet.","Profilbild ändern":"Change profile picture","Profilbild gespeichert":"Profile picture saved","Bild wird hochgeladen …":"Uploading picture …",
+"Andere Qualifikation …":"Other qualification …","Hinzufügen":"Add","Wo kommst du her?":"Where are you from?","z. B. Leipzig":"e.g. Leipzig","Instagram":"Instagram",
+"dein.name":"your.name","z. B. seit 2015 on the road, Schwerpunkt Arenatouren …":"e.g. on the road since 2015, mostly arena tours …","Profil gespeichert":"Profile saved",
+"Bitte keine beleidigenden oder diskriminierenden Begriffe":"Please no offensive or discriminatory terms","Instagram-Name: nur Buchstaben, Zahlen, Punkt und Unterstrich":"Instagram name: only letters, numbers, dot and underscore",
+"Profile sind in der Datenbank noch nicht eingerichtet.":"Profiles aren't set up in the database yet.","Wähle deinen Benutzernamen":"Choose your username","Benutzernamen ändern":"Change username",
+"Neu: Jeder hat jetzt einen Benutzernamen. Er erscheint oben neben den Einstellungen.":"New: everyone now has a username. It appears at the top next to the settings.",
+"3–20 Zeichen: Buchstaben, Zahlen, Punkt, Binde- und Unterstrich.":"3–20 characters: letters, numbers, dot, hyphen and underscore.","z. B. max.licht":"e.g. max.lights",
+"Benutzernamen sind in der Datenbank noch nicht eingerichtet.":"Usernames aren't set up in the database yet.",
+/* Gewerke & Qualifikationen */
+"Licht":"Lighting","Audio":"Audio","Video":"Video","LED":"LED","Rigging":"Rigging","Fly Tech":"Fly Tech","Bühnenbau":"Stage building","Backline":"Backline","FOH":"FOH","Monitor":"Monitor",
+"Stage Management":"Stage management","Produktionsleitung":"Production management","Tourmanagement":"Tour management","Strom / Elektrik":"Power / electrics","Pyro / SFX":"Pyro / SFX",
+"Laser":"Laser","Kamera":"Camera","Transport / Trucking":"Transport / trucking","Catering":"Catering","Security":"Security","Merch":"Merch","Sonstiges":"Other",
+"Fachkraft für Veranstaltungstechnik":"Event technician (certified)","Meister für Veranstaltungstechnik":"Master event technician","Elektrofachkraft":"Qualified electrician",
+"Sachkundiger Traversen":"Truss inspector","Höhenrettung":"Rope rescue","Hubarbeitsbühne / IPAF":"Aerial work platform / IPAF","Staplerschein":"Forklift licence","Erste Hilfe":"First aid",
+"Brandschutzhelfer":"Fire safety officer","Führerschein C/CE":"Truck licence C/CE","Pyrotechnik (Befähigungsschein)":"Pyrotechnics licence","Laserschutzbeauftragter":"Laser safety officer",
+/* Import */
+"Mehrere Termine eintragen":"Add several dates","Jahr, falls nicht angegeben":"Year, if not given","Termine erkennen":"Recognize dates","Produktion / Tour für alle *":"Production / tour for all *",
+"z. B. Eisbrecher – Kaltfront 2025":"e.g. Arena Tour 2025","Termine":"Dates","Zurück":"Back","Speichere …":"Saving …","➕ Neue Venue anlegen …":"➕ Create new venue …","Name der Halle":"Venue name",
+"Bitte die Produktion / Tour eintragen":"Please enter the production / tour","Keine Termine ausgewählt":"No dates selected","Halle übernommen":"Venue selected","online gefunden":"found online","Kollegen":"Colleagues","Verzeichnis":"Directory",
+"Bitte zuerst die Stadt eintragen":"Please enter the city first","Keine Stadt erkannt – bitte „Neue Venue anlegen“ wählen und die Stadt eintragen":"No city recognized – choose “Create new venue” and enter the city",
+/* Einstellungen */
+"Anleitung":"Guide","Einführung ansehen":"Show introduction","Einführung nochmal ansehen":"Show introduction again","Tourdaten eintragen":"Add tour dates",
+"Termine aus Webseite, Mail oder Tourplan einfach als Text einfügen – die App erkennt Datum, Stadt und Halle.":"Simply paste dates from a website, email or tour plan as text – the app recognizes date, city and venue.",
+"Backup-Datei einspielen":"Restore backup file","Datei wählen":"Choose file","Importieren":"Import","Backup":"Backup","Backup herunterladen":"Download backup",
+"Abmelden":"Log out","Feedback-Postfach":"Feedback inbox","Sprache":"Language","Als App installieren":"Install as app",
+"Keine Daten in der Datei gefunden":"No data found in the file","Der Text ist unvollständig oder kein Daten-Text.":"The text is incomplete or not data text.",
+/* Feedback */
+"Was fehlt, was nervt, was ist kaputt? Schreib's uns – gern mit Screenshot.":"What's missing, annoying or broken? Tell us – screenshots welcome.","Deine Nachricht …":"Your message …",
+"Screenshot anhängen (optional)":"Attach screenshot (optional)","Senden":"Send","Sende …":"Sending …","Danke für dein Feedback!":"Thanks for your feedback!","Bitte eine Nachricht schreiben":"Please write a message",
+"Noch kein Feedback.":"No feedback yet.",
+/* Neuigkeiten */
+"Beta-Phase":"Beta phase","aktuell":"current","Version":"Version",
+"Der Venue Tracker wird gerade aufgebaut. Es kann noch hier und da haken – über den Feedback-Knopf auf der Karte hilfst du, ihn besser zu machen.":"Venue Tracker is still being built. Things may glitch here and there – the feedback button on the map helps make it better.",
+/* Einführung */
+"Überspringen":"Skip","Weiter":"Next","Los geht's":"Let's go","Profil ausfüllen":"Fill in profile",
+/* Sonstiges */
+"Server nicht erreichbar – zeige gespeicherte Daten":"Server unreachable – showing saved data","Offline":"Offline","Hat nicht geklappt":"Didn't work",
+"Speichern fehlgeschlagen":"Saving failed","Kategorie":"Category","Anderer Ort …":"Other place …"
+};
+// Teil-Ersetzungen für Texte mit Zahlen oder Namen
+const I18N_RX=[
+ [/^(\d+) Termine erkannt$/,"$1 dates recognized"],[/^(\d+) Einsätze speichern$/,"Save $1 gigs"],[/^Freunde \((\d+)\)$/,"Friends ($1)"],
+ [/^Freunde von (.+) \((\d+)\)$/,"Friends of $1 ($2)"],[/^(\d+) davon kennst du schon\.$/,"You already know $1 of them."],
+ [/^vor (\d+) Min\.$/,"$1 min ago"],[/^vor (\d+) Std\.$/,"$1 h ago"],[/^vor (\d+) Tagen$/,"$1 days ago"],
+ [/^Feedback \((\d+)\)$/,"Feedback ($1)"],[/^Beta (.+)$/,"Beta $1"],[/^Version (.+)$/,"Version $1"],
+ [/^(.+): jetzt (\d+)×$/,"$1: now $2×"],[/^Kollegen bei (\d+) Shows? aktualisiert$/,"Crew updated for $1 show(s)"],
+ [/^(\d+) Einsätze eingetragen(.*)$/,(m,a,b)=>`${a} gigs added`+(b?b.replace(/· (\d+) gab es schon/,"· $1 already existed"):"")],
+ [/^Hallo (.+)!$/,"Hi $1!"],[/^Du und (.+) seid jetzt Freunde$/,"You and $1 are now friends"],
+ [/^In (.+) kennt die App noch keine Halle\.$/,"The app doesn't know a venue in $1 yet."],
+ [/^🔍 Andere Halle in (.+) suchen …$/,"🔍 Search other venue in $1 …"],[/^🔍 Andere Halle suchen …$/,"🔍 Search other venue …"],
+ [/^Online nach „(.*)“ in (.+) suchen$/,"Search online for “$1” in $2"],
+ [/^2\. Bei welchen Shows war$/,"2. Which shows was"],[/^dabei\?$/,"there?"],
+ [/^(\d+)× zusammen gearbeitet ›$/,"worked together $1× ›"],[/^noch keine gemeinsamen Einsätze ›$/,"no gigs together yet ›"],
+ [/^aus (.+)$/,"from $1"],[/^Wird bei deiner Venue „(.+)“ eingetragen\.$/,"Will be added to your venue “$1”."],
+ [/^(.+) – noch keine gemeinsamen Einsätze$/,"$1 – no gigs together yet"]
+];
+// Wortgruppen, die in längeren Texten mit Zahlen/Namen vorkommen
+const I18N_PHRASES=[
+ [/(\d+) m entfernt/g,"$1 m away"],[/(\d+[,.]?\d*) km entfernt/g,"$1 km away"],[/schon (\d+)× gearbeitet/g,"worked here $1×"],[/bisher (\d+)×/g,"so far $1×"],
+ [/· neue Venue/g,"· new venue"],[/(\d+)× zusammen gearbeitet/g,"worked together $1×"],[/(\d+) Touren/g,"$1 tours"],[/(\d+) Tour\b/g,"$1 tour"],
+ [/(\d+) Einzeljobs?/g,(m,n)=>`${n} single gig${n==1?"":"s"}`],[/(\d+) Venues?\b/g,(m,n)=>`${n} venue${n==1?"":"s"}`],[/(\d+) Shows zusammen/g,"$1 shows together"],
+ [/(\d+) Shows/g,"$1 shows"],[/(\d+) Einsätze/g,"$1 gigs"],[/(\d+) Einsatz\b/g,"$1 gig"],[/(\d+) Länder/g,"$1 countries"],[/(\d+) Land\b/g,"$1 country"],[/(\d+) Produktionen/g,"$1 productions"],[/(\d+) Produktion\b/g,"$1 production"],
+ [/(\d+) Orte/g,"$1 places"],[/ist heute in/g,"is at"],[/\bwar in\b/g,"was at"],[/hat dich bei/g,"added you as crew at"],[/als „mit dabei“ eingetragen\./g,""],
+ [/ in (?=[A-ZÄÖÜ])/g," in "],[/auf Tour: /g,"on tour: "],[/Laufende Tour: /g,"Current tour: "],[/Gemeinsam mit/g,"Together with"],
+ [/Offline · (\d+) Änderungen? warten/g,"Offline · $1 change(s) waiting"],[/(\d+) Änderungen? werden gespeichert …/g,"Saving $1 change(s) …"],
+ [/Montag/g,"Monday"],[/Dienstag/g,"Tuesday"],[/Mittwoch/g,"Wednesday"],[/Donnerstag/g,"Thursday"],[/Freitag/g,"Friday"],[/Samstag/g,"Saturday"],[/Sonntag/g,"Sunday"],
+ [/Bitte Halle prüfen|bitte Halle prüfen/g,"please check venue"],[/Für (diesen Tag|heute) ist hier schon ein Einsatz eingetragen\./g,"There's already a gig here for this day."],
+ [/(\d+) Zeilen? ohne erkennbares Datum übersprungen\./g,"$1 line(s) without a recognizable date skipped."],
+ [/Bei (\d+) Zeile\(n\) fehlt Hallenname oder Stadt/g,"$1 line(s) are missing venue name or city"],
+ [/(\d+) gemeinsame Einsätze/g,"$1 gigs together"],[/Sprache/g,"Language"]
+];
+function tr(s){
+  if(LANG!=="en"||!s)return s;
+  const lead=s.match(/^\s*/)[0],trail=s.match(/\s*$/)[0];let t=s.trim();if(!t)return s;
+  if(I18N_EN[t]!==undefined)return lead+I18N_EN[t]+trail;
+  const m=t.match(/^(.*?)([.!?:…]+)$/);if(m&&I18N_EN[m[1]]!==undefined)return lead+I18N_EN[m[1]]+m[2]+trail;
+  for(const [rx,rep] of I18N_RX)if(rx.test(t))return lead+t.replace(rx,rep)+trail;
+  let out=t;for(const [rx,rep] of I18N_PHRASES)out=out.replace(rx,rep);
+  return lead+out+trail;
+}
+function translateTree(root){
+  if(LANG!=="en"||!root)return;
+  const walk=n=>{
+    if(n.nodeType===3){const v=n.nodeValue;if(v&&/[A-Za-zÄÖÜäöü]/.test(v)){const t=tr(v);if(t!==v)n.nodeValue=t}return}
+    if(n.nodeType!==1)return;
+    const tag=n.tagName;if(tag==="SCRIPT"||tag==="STYLE"||tag==="TEXTAREA"||n.classList.contains("leaflet-tile-pane")||n.hasAttribute("data-noi18n"))return;
+    for(const a of ["placeholder","title","aria-label"])if(n.hasAttribute(a)){const v=n.getAttribute(a),t=tr(v);if(t!==v)n.setAttribute(a,t)}
+    for(const c of n.childNodes)walk(c);
+  };
+  walk(root);
+}
+if(LANG==="en"){
+  const start=()=>{translateTree(document.body);
+    new MutationObserver(ms=>{for(const m of ms){if(m.type==="characterData"){const t=tr(m.target.nodeValue);if(t!==m.target.nodeValue)m.target.nodeValue=t}
+      else if(m.type==="attributes"){const v=m.target.getAttribute(m.attributeName),t=tr(v);if(v&&t!==v)m.target.setAttribute(m.attributeName,t)}
+      else m.addedNodes.forEach(translateTree)}})
+      .observe(document.body,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:["placeholder","title","aria-label"]});};
+  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",start);else start();
+}
+function setLang(l){try{localStorage.setItem("vt-lang",JSON.stringify(l))}catch(_){}location.reload()}
+
+/* Lange Texte auf Englisch */
+const HELP_EN=[
+ {i:"mic",t:"Track a venue",d:"Tap the purple <b>+</b> at the bottom right. The app uses your location to find the venue you're in and asks: “Track venue: Olympiahalle”. <b>Track</b> opens the entry page – the date is already today, you just confirm the production. Allow location access once."},
+ {i:"ticket",t:"Tour or single gig",d:"When adding a gig choose <b>Single gig</b> (only for this date) or <b>Start tour</b>. A running tour is pre-filled on every following entry – until you tap <b>Tour over</b>. You can also see your current tour in your profile."},
+ {i:"inbox",t:"Add past dates",d:"In the <b>Venues</b> tab at the top: <b>Paste several dates</b> – copy tour dates from a website, email or tour plan as text, the app recognizes date, city and venue (even old venue names). For single jobs: <b>Add past gig</b> and <b>Save &amp; next</b>."},
+ {i:"map",t:"Map",d:"Purple dots are your venues, the number shows how many are in that city. <b>Grey dots</b> are venues you haven't been to yet – from colleagues or the directory of big venues. Zoom in to see streets and the exact location. At the top: search, map style and “Nearby”."},
+ {i:"mic",t:"Venue list",d:"All your venues by country, sortable by <b>most gigs</b> or <b>A–Z</b>. Expand a venue to see every gig; the people icon lets you add colleagues afterwards – for one show or per person for the whole tour. Under <b>Productions</b> you see every tour and can show it on the map."},
+ {i:"users",t:"Friends & crew",d:"Tap your name at the top → <b>Invite friends</b> sends your personal link, e.g. via WhatsApp. When adding a gig, pick under <b>Crew</b> who was there – your colleague gets a notification and can copy the gig with one tap. Everyone keeps their own list."},
+ {i:"users",t:"Friends on the road",d:"The third tab shows where your friends worked in the last 10 days. Tap to jump to the venue on the map."},
+ {i:"bell",t:"Notifications",d:"The bell at the top shows friend requests and when someone adds you as crew. Delete single notifications with ✕."},
+ {i:"camera",t:"Profile",d:"Tap your name at the top: profile picture, trade, qualifications, hometown, Instagram and “About me”. Friends see your profile, your numbers and your tours together – strangers only name and picture."},
+ {i:"settings",t:"Privacy & data",d:"Others only see the name and location of your venues as a grey dot. Gigs and productions are only visible to confirmed friends – notes to nobody. You can download a backup in the settings."},
+ {i:"globe",t:"Install as an app",d:"iPhone: in Safari tap <b>Share → Add to Home Screen</b>. Android: in the Chrome menu <b>Install app</b>. The app works offline too – entries are saved as soon as you're back online."}
+];
+const ONBOARD_EN=[
+ {i:"mic",t:"Welcome to Venue Tracker",d:"Collect every venue you've worked in – with tour, date and crew. A quick overview in 5 steps."},
+ {i:"pin",t:"A gig in seconds",d:"At the venue, just tap the purple <b>+</b>. The app recognizes the venue by your location – you only confirm."},
+ {i:"ticket",t:"Start a tour",d:"Choose <b>Start tour</b> on your first entry. After that the tour is pre-filled on every entry until you tap <b>Tour over</b>."},
+ {i:"inbox",t:"Add past tours",d:"In the <b>Venues</b> tab → <b>Paste several dates</b>: paste tour dates as text, the app recognizes date, city and venue."},
+ {i:"users",t:"Bring your crew",d:"Tap your name at the top → <b>Invite friends</b>. Under <b>Crew</b> you mark who was with you – and <b>Friends on the road</b> shows where your friends are working."},
+ {i:"camera",t:"Almost done!",d:"Quickly fill in your <b>profile</b> – picture, trade and qualifications. The full guide is always available in the settings."}
+];
+const CHANGELOG_EN={
+ "0.9.2":["Add crew per person and show: e.g. Fabian the whole tour, Simon only 2 shows","Language selection: German and English"],
+ "0.9.1":["Add colleagues for single shows of a tour – one tick per show"],
+ "0.9.0":["Version number and this “What's new” list next to the name","Feedback button on the map – with text and screenshot","Instagram name in the profile","Edit productions: rename, merge, tour/single gig, delete","See friends of friends in profiles and send requests","Guide in the settings and introduction for new users","Gigs together grouped by tour","“On tour right now” in profiles and the friends list","Crew is no longer pre-selected automatically"],
+ "0.8.0":["Paste several dates at once – tour dates as text","Quick entry with “Save & next”","Over 115 venues also found by their old names (e.g. O2 World)","Add colleagues afterwards for one show or the whole tour","Sort venues: most gigs or A–Z","Venue search right in the import"],
+ "0.7.0":["Profiles with picture, trade, qualifications, hometown and “About me”","Friends' profiles with gigs together","Invite links: one tap and you're friends","Fixed a stripe on the atlas map"],
+ "0.6.0":["Directory of 269 big venues across Europe","City names only when zooming in","Notifications with “Add to mine”","Monochrome icons instead of emojis"],
+ "0.5.0":["Usernames","Search friends and friend requests","Crew: mark colleagues on a gig","“Friends on the road” tab","Colleagues' venues as grey dots on the map"],
+ "0.4.0":["Track a venue by location with the +","Running tour pre-filled on every entry","Single gig or tour","Exact address points for all venues"],
+ "0.3.0":["Atlas map like the first version, streets when zooming in","Dark design throughout"],
+ "0.2.0":["Import of existing data and backup download","Detailed error messages on import","Map tiles from OpenStreetMap"],
+ "0.1.0":["First version as a web app: map, venues, tours, login, works offline"]
+};

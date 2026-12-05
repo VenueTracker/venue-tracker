@@ -536,3 +536,10 @@ header .verbadge{margin-right:auto}
 .cchip.person.has{border-color:rgba(181,140,255,.55);color:#e2d4ff}
 .cchip.person.act{background:#7341cc;border-color:#b58cff;color:#fff;box-shadow:0 0 12px rgba(155,107,255,.5)}
 .cchip.person.act::before,.cchip.person::before{content:none}
+
+/* Sprache */
+.langrow{display:flex;align-items:center;gap:12px;margin:0 0 12px}.langrow>span{color:#8fa0b2;font-size:13px;font-weight:600}
+#langSeg,.authlang{display:flex;gap:4px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:3px;flex:1}
+#langSeg button,.authlang button{flex:1;border:0;background:none;color:#9fb0c2;padding:7px 6px;border-radius:9px;font:inherit;font-size:13px;font-weight:600}
+#langSeg button.on,.authlang button.on{background:#7341cc;color:#fff}
+.authlang{max-width:160px;margin:14px auto 0}
