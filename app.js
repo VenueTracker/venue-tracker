@@ -100,7 +100,7 @@ async function loadAll(){
     await flushOutbox();
     const [p,v]=await Promise.all([fetchAll("places"),fetchAll("venues")]);
     state.places=p;state.venues=v;cacheSave();renderAll();countStatus();
-  }catch(e){console.warn(e);setStatus("Server nicht erreichbar – zeige gespeicherte Daten",true)}
+  }catch(e){console.warn(e);setStatus(/permission|denied|42501/i.test((e&&(e.message||e.code))||"")?"Keine Datenbank-Rechte – siehe Chat-Anleitung":"Server nicht erreichbar – zeige gespeicherte Daten",true)}
 }
 
 /* ---------- Import / Export ---------- */
@@ -112,11 +112,11 @@ async function importData(obj){
     for(let i=0;i<arr.length;i+=200){
       const rows=arr.slice(i,i+200).filter(x=>x&&x.id).map(x=>({id:String(x.id),data:x,updated_at:now}));
       const {error}=await sb.from(kind).upsert(rows);
-      if(error){toast("Import-Fehler: "+error.message);return}
+      if(error){const el=document.getElementById("impErr");const m="Import-Fehler: "+(error.message||"")+(error.code?" ("+error.code+")":"")+(error.hint?" – "+error.hint:"");if(el)el.textContent=m;toast(m);return false}
     }
   }
   toast(`Importiert: ${venues.length} Venues, ${places.length} Orte`);
-  await loadAll();
+  await loadAll();return true;
 }
 function exportData(){
   const blob=new Blob([JSON.stringify({exportedAt:new Date().toISOString(),venues:state.venues,places:state.places},null,1)],{type:"application/json"});
@@ -622,6 +622,7 @@ $("#settingsBtn").onclick=()=>{
     <div class="secttl">Daten übernehmen</div>
     <p class="hint">Füge hier die Daten aus deinem alten Tour-Atlas ein (Text kopieren & einfügen) oder wähle eine Backup-Datei.</p>
     <textarea class="in" id="impText" placeholder='{"venues":[…],"places":[…]}' style="min-height:90px;font-family:monospace;font-size:12px"></textarea>
+    <div class="authmsg" id="impErr"></div>
     <div class="formbtns"><label class="btn" style="justify-content:center">📂 Datei wählen<input type="file" id="impFile" accept=".json,application/json" hidden></label><button class="btn primary" id="impGo">Importieren</button></div>
     <div class="secttl">Backup</div>
     <p class="hint">Lädt alle deine Venues und Orte als Datei herunter.</p>
@@ -630,8 +631,11 @@ $("#settingsBtn").onclick=()=>{
     <p class="hint">iPhone: In Safari auf „Teilen“ → „Zum Home-Bildschirm“. Android: Im Chrome-Menü „App installieren“.</p>
     <div class="formbtns"><button class="btn danger" id="logoutGo">Abmelden</button></div>`,"settings");
   $("#impFile").onchange=async ev=>{const f=ev.target.files[0];if(f)$("#impText").value=await f.text()};
-  $("#impGo").onclick=async()=>{let obj;try{obj=JSON.parse($("#impText").value)}catch(_){toast("Das ist kein gültiger Daten-Text");return}
-    $("#impGo").disabled=true;$("#impGo").textContent="Importiere …";await importData(obj);closeSheet()};
+  $("#impGo").onclick=async()=>{let obj;const raw=$("#impText").value.trim();
+    try{obj=JSON.parse(raw)}catch(err){$("#impErr").textContent="Der Text ist unvollständig oder kein Daten-Text ("+raw.length+" Zeichen). Bitte nochmal komplett kopieren.";return}
+    $("#impErr").textContent="";$("#impGo").disabled=true;$("#impGo").textContent="Importiere …";
+    let ok=false;try{ok=await importData(obj)}catch(err){$("#impErr").textContent="Import-Fehler: "+(err.message||err)}
+    $("#impGo").disabled=false;$("#impGo").textContent="Importieren";if(ok)closeSheet()};
   $("#expGo").onclick=exportData;
   $("#logoutGo").onclick=async()=>{await sb.auth.signOut();location.reload()};
 };
