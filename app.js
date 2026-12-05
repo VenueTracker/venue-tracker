@@ -1195,11 +1195,11 @@ async function handleInvite(){
   if(already)lsSet("vt-invite",null);
 }
 document.addEventListener("click",async e=>{const b=e.target.closest("[data-inv]");if(!b)return;const c=lsGet("vt-invite",null);lsSet("vt-invite",null);
-  if(b.dataset.inv==="no"){closeSheet();return}
+  if(b.dataset.inv==="no"){closeSheet();maybeOnboard();return}
   b.disabled=true;const {data,error}=await sb.rpc("accept_invite",{code:c});
   if(error){toast("Hat nicht geklappt: "+error.message);b.disabled=false;return}
   toast(data==="accepted"?`Du und ${inviter?inviter.username:"dein Kollege"} seid jetzt Freunde`:data==="already"?"Ihr seid schon befreundet":data==="self"?"Das ist dein eigener Link":"Der Einladungslink ist ungültig");
-  closeSheet();await loadFriends();
+  closeSheet();await loadFriends();maybeOnboard();
 });
 async function myInviteLink(){
   const {data,error}=await sb.from("profiles").select("invite_code").eq("id",state.user.id).maybeSingle();
