@@ -416,6 +416,17 @@ async function venueAtPoint(me){
   if(!x||!x.name||!isVenueKind(x.category||x.class,x.type))return [];
   const lat=+x.lat,lng=+x.lon;return [{name:x.name,lat,lng,address:nomiAddr(x.address||{}),city:nomiCity(x.address||{}),country:(x.address||{}).country||"",d:distKm(me,{lat,lng})}];
 }
+// 1b) Nominatim-Suche nach Theatern/Stadien im Umkreis (findet z. B. Konzerthäuser, die als "theatre" eingetragen sind)
+async function venuesByPhrase(me,radiusKm){
+  const dl=radiusKm/111,dg=radiusKm/(111*Math.cos(me.lat*Math.PI/180));const vb=[me.lng-dg,me.lat+dl,me.lng+dg,me.lat-dl].join(",");
+  const out=[];
+  for(const q of ["theatre","stadium"]){
+    await new Promise(r=>setTimeout(r,1100)); // Nominatim: max. 1 Anfrage pro Sekunde
+    const d=await fetch(`${NOMI}/search?format=jsonv2&limit=8&bounded=1&addressdetails=1&accept-language=de&viewbox=${vb}&q=${q}`).then(r=>r.json()).catch(()=>[]);
+    d.forEach(x=>{if(!x.name)return;const lat=+x.lat,lng=+x.lon;out.push({name:x.name,lat,lng,address:nomiAddr(x.address||{}),city:nomiCity(x.address||{}),country:(x.address||{}).country||"",d:distKm(me,{lat,lng})})});
+  }
+  return out.filter(x=>x.d<=radiusKm);
+}
 // 2) Overpass: alle Venues im Umkreis (langsamer, mehrere Server)
 async function osmVenuesNear(me,radiusM){
   const q=`[out:json][timeout:8];(nwr(around:${radiusM},${me.lat},${me.lng})["name"]["amenity"~"^(${VENUE_AMENITY})$"];nwr(around:${radiusM},${me.lat},${me.lng})["name"]["leisure"~"^(${VENUE_LEISURE})$"];);out center tags 30;`;
@@ -445,7 +456,8 @@ async function trackHere(){
     const p1=withTimeout(venueAtPoint(me),5000).then(add).catch(()=>{});
     const p2=withTimeout(osmVenuesNear(me,Math.round(TRACK_RADIUS_KM*1000)),9000).then(add).catch(()=>{});
     await p1; if(!st.shown&&known.length)add([]);
-    if(!st.shown){await p2;if(!st.shown){toast("Keine Venue in der Nähe gefunden");openVenueHere(me)}}
+    const p3=withTimeout(venuesByPhrase(me,TRACK_RADIUS_KM),8000).then(add).catch(()=>{});
+    if(!st.shown){await Promise.all([p2,p3]);if(!st.shown){toast("Keine Venue in der Nähe gefunden");openVenueHere(me)}}
   }finally{trackBusy=false}
 }
 const trkName=o=>o.kind==="known"?o.v.name:o.o.name, trkCity=o=>o.kind==="known"?o.v.city:(o.o.city||"");
