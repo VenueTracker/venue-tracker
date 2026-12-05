@@ -280,3 +280,20 @@ nav.tabs button[hidden]{display:none}
 .tourlock{display:flex;align-items:center;gap:8px;justify-content:space-between;padding:8px 10px;border-radius:12px;background:rgba(123,63,209,.14);border:1px solid rgba(181,140,255,.35);margin-top:6px;min-height:44px}
 .tourlock .tl{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px;color:var(--ink)}
 .tourlock .tl b{color:var(--vtext)}
+
+/* Venue tracken – Popup */
+.trackpop{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:70;width:min(360px,92%);display:none;background:#142231;color:var(--ink);border:1px solid rgba(181,140,255,.35);border-radius:18px;padding:20px;box-shadow:0 20px 60px rgba(0,0,0,.6)}
+.trackpop.on{display:block}
+.trk-k{font-size:12.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--vtext);font-weight:700}
+.trk-n{font-family:Fraunces,serif;font-size:24px;font-weight:700;margin:6px 0 2px;line-height:1.15}
+.trk-c{color:#9fb0c2;font-size:13.5px;margin-bottom:16px}
+.trackpop .formbtns{display:flex;gap:8px}.trackpop .formbtns .btn{flex:1}
+.trackpop .btn.v{font-size:16px;font-weight:700}
+.trk-more{margin-top:14px;border-top:1px solid rgba(255,255,255,.08);padding-top:10px;display:flex;flex-direction:column;gap:6px}
+.trk-more small{color:#7d8fa1}
+.trk-alt{background:none;border:1px solid rgba(255,255,255,.1);color:var(--ink);border-radius:10px;padding:9px 10px;text-align:left;font-size:14px}
+.trk-alt small{float:right;color:#7d8fa1}
+.trk-head{display:flex;gap:12px;align-items:center;padding:4px 0 6px}
+.trk-head .ico{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;font-size:22px;flex:none}
+.trk-head b{display:block;font-size:17px}.trk-head small{color:#9fb0c2;font-size:12.5px}
+.trk-warn{margin-top:6px;padding:8px 10px;border-radius:10px;background:rgba(217,84,43,.15);color:#f0a58a;font-size:13px}

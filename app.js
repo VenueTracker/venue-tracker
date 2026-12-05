@@ -22,7 +22,7 @@ const uid = ()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 const fmtDate = d=>{if(!d)return"";const p=d.split("-");return p.length===3?`${p[2]}.${p[1]}.${p[0]}`:d};
 const today = ()=>new Date().toISOString().slice(0,10);
 function toast(msg){const t=$("#toast");t.textContent=msg;t.classList.add("on");clearTimeout(toast._t);toast._t=setTimeout(()=>t.classList.remove("on"),2200)}
-function confirmDlg(text){return new Promise(res=>{$("#dialogText").textContent=text;$("#dialog").classList.add("on");$("#scrim").classList.add("on");
+function confirmDlg(text,yes){return new Promise(res=>{$("#dialogText").textContent=text;$("#dlgYes").textContent=yes||"Löschen";$("#dlgYes").className="btn "+(yes?"v":"danger");$("#dialog").classList.add("on");$("#scrim").classList.add("on");
   const done=v=>{$("#dialog").classList.remove("on");if(!$("#sheet").classList.contains("on"))$("#scrim").classList.remove("on");$("#dlgYes").onclick=$("#dlgNo").onclick=null;res(v)};
   $("#dlgYes").onclick=()=>done(true);$("#dlgNo").onclick=()=>done(false);})}
 function mapsLink(name,addr,city,country){return "https://www.google.com/maps/search/?api=1&query="+encodeURIComponent([name,addr,city,country].filter(Boolean).join(", "))}
@@ -134,7 +134,7 @@ function setTab(t){tab=t;document.querySelectorAll("nav.tabs button").forEach(b=
   document.querySelectorAll(".view").forEach(v=>v.classList.toggle("active",v.id==="view-"+t));
   $("#fab").classList.toggle("venue",!SHOW_PLACES||t==="venues");
   if(t==="map"&&map)setTimeout(()=>map.invalidateSize(),30);}
-$("#fab").onclick=()=>{ if(!SHOW_PLACES||tab==="venues")openVenueForm(); else openPlaceForm(); };
+$("#fab").onclick=()=>{ if(!SHOW_PLACES||tab==="venues")trackHere(); else openPlaceForm(); };
 
 
 /* ---------- Karte (Leaflet + OpenStreetMap/CARTO) ---------- */
@@ -402,6 +402,83 @@ function venueRow(v,inCity){
       </div>
     </div></details>`;
 }
+/* ---------- Venue tracken (Standort) ---------- */
+const TRACK_RADIUS_KM=0.5;
+function getPos(timeout){return new Promise((res,rej)=>{if(!navigator.geolocation)return rej(new Error("kein GPS"));
+  navigator.geolocation.getCurrentPosition(p=>res({lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy}),rej,{enableHighAccuracy:true,timeout:timeout||10000,maximumAge:60000})})}
+async function osmVenuesNear(me,radiusM){
+  const a="events_venue|events_centre|theatre|arts_centre|concert_hall|music_venue|exhibition_centre|conference_centre|community_centre|nightclub|festival_grounds";
+  const l="stadium|sports_centre|sports_hall";
+  const q=`[out:json][timeout:12];(nwr(around:${radiusM},${me.lat},${me.lng})["name"]["amenity"~"^(${a})$"];nwr(around:${radiusM},${me.lat},${me.lng})["name"]["leisure"~"^(${l})$"];nwr(around:${radiusM},${me.lat},${me.lng})["name"]["building"~"^(stadium|theatre|civic)$"];);out center tags 30;`;
+  const r=await fetch("https://overpass-api.de/api/interpreter?data="+encodeURIComponent(q));
+  const d=await r.json();
+  return (d.elements||[]).map(e=>{const t=e.tags||{};const lat=e.lat??(e.center&&e.center.lat),lng=e.lon??(e.center&&e.center.lon);
+    const addr=[[t["addr:street"],t["addr:housenumber"]].filter(Boolean).join(" "),t["addr:postcode"]].filter(Boolean).join(", ");
+    return {name:t.name,lat,lng,address:addr,city:t["addr:city"]||""}}).filter(x=>x.name&&x.lat!=null)
+    .map(x=>({...x,d:distKm(me,x)})).sort((a,b)=>a.d-b.d)
+    .filter((x,i,arr)=>arr.findIndex(y=>norm(y.name)===norm(x.name))===i);
+}
+let trackBusy=false;
+async function trackHere(){
+  if(trackBusy)return;trackBusy=true;
+  toast("📍 Suche Venue in deiner Nähe …");
+  try{
+    let me;try{me=await getPos(10000)}catch(_){openVenueForm();return}
+    // 1) schon bekannte Venue?
+    const known=state.venues.filter(v=>v.lat!=null&&isFinite(v.lat)).map(v=>({v,d:distKm(me,v)})).filter(x=>x.d<=TRACK_RADIUS_KM).sort((a,b)=>a.d-b.d);
+    // 2) Venues aus OpenStreetMap
+    let osm=[];try{osm=await osmVenuesNear(me,Math.round(TRACK_RADIUS_KM*1000))}catch(_){}
+    osm=osm.filter(o=>!known.some(k=>norm(k.v.name)===norm(o.name)||distKm(k.v,o)<0.08));
+    const opts=[...known.map(k=>({kind:"known",v:k.v,d:k.d})),...osm.map(o=>({kind:"osm",o,d:o.d}))].sort((a,b)=>a.d-b.d).slice(0,4);
+    if(!opts.length){toast("Keine Venue in der Nähe gefunden");openVenueHere(me);return}
+    showTrackPop(opts,me);
+  }finally{trackBusy=false}
+}
+function showTrackPop(opts,me){
+  const first=opts[0];const nm=o=>o.kind==="known"?o.v.name:o.o.name;const ct=o=>o.kind==="known"?o.v.city:(o.o.city||"");
+  const fmtD=d=>d<1?Math.round(d*1000)+" m":d.toFixed(1).replace(".",",")+" km";
+  const others=opts.slice(1).map((o,i)=>`<button class="trk-alt" data-i="${i+1}">${esc(nm(o))}${ct(o)?" · "+esc(ct(o)):""} <small>${fmtD(o.d)}</small></button>`).join("");
+  const el=$("#trackPop");
+  el.innerHTML=`<div class="trk-k">🎤 Venue tracken</div><div class="trk-n">${esc(nm(first))}</div><div class="trk-c">${esc(ct(first))}${ct(first)?" · ":""}${fmtD(first.d)} entfernt${first.kind==="known"?` · schon ${(first.v.gigs||[]).length}× gearbeitet`:""}</div>
+    <div class="formbtns"><button class="btn" data-x>Andere Venue</button><button class="btn v" data-i="0">Track</button></div>
+    ${others?`<div class="trk-more"><small>Oder doch hier?</small>${others}</div>`:""}`;
+  el.classList.add("on");$("#scrim").classList.add("on");
+  const close=()=>{el.classList.remove("on");if(!$("#sheet").classList.contains("on"))$("#scrim").classList.remove("on")};
+  el.onclick=e=>{const b=e.target.closest("button");if(!b)return;close();
+    if(b.hasAttribute("data-x")){openVenueHere(me);return}
+    openTrackForm(opts[+b.dataset.i],me)};
+  $("#scrim").addEventListener("click",close,{once:true});
+}
+async function openVenueHere(me){let cp=null;try{const rg=await reverseGeocode(me.lat,me.lng);if(rg.city)cp={city:rg.city,country:rg.country}}catch(_){}
+  openVenueForm(null,cp,{lat:me.lat,lng:me.lng,coordSrc:"pick"})}
+async function openTrackForm(opt,me){
+  let v;
+  if(opt.kind==="known")v=opt.v;
+  else{const o=opt.o;let city=o.city,country="",address=o.address;
+    try{const rg=await reverseGeocode(o.lat,o.lng);city=city||rg.city;country=rg.country;address=address||rg.address}catch(_){}
+    v={id:uid(),name:o.name,city:city||"",country:country||"",address:address||"",notes:"",gigs:[],lat:o.lat,lng:o.lng,coordSrc:"geo",createdAt:Date.now(),_new:true}}
+  const t=today();const dup=(v.gigs||[]).some(g=>g.date===t);
+  openSheet("Einsatz tracken",`<form id="tf" autocomplete="off">
+    <div class="trk-head"><div class="ico" style="background:#7b3fd11f">🎤</div><div><b>${esc(v.name)}</b><small>${esc([v.address,v.city,v.country].filter(Boolean).join(", "))}${v._new?" · neue Venue":` · bisher ${(v.gigs||[]).length}×`}</small></div></div>
+    ${v._new&&(!v.city||!v.country)?`<div class="row"><div><label class="f">Stadt *</label><input class="in" name="city" value="${esc(v.city)}" required></div><div><label class="f">Land *</label><input class="in" name="country" value="${esc(v.country)}" required></div></div>`:""}
+    <label class="f">Datum</label><input class="in" type="date" name="date" value="${t}">
+    ${dup?`<div class="trk-warn">Für heute ist hier schon ein Einsatz eingetragen.</div>`:""}
+    <label class="f">Produktion / Tour</label>${prodFieldHtml('name="production"')}
+    <label class="f">Notiz (optional)</label><input class="in" name="note" placeholder="z. B. Aufbau, Probe, Show">
+    <div class="formbtns"><button type="button" class="btn" data-edit>Venue bearbeiten</button><button type="submit" class="btn v">✓ Einsatz speichern</button></div>
+  </form>`,"form");
+  const form=$("#tf");
+  form.querySelector("[data-edit]").onclick=()=>{openVenueForm(v._new?null:v,v._new&&v.city?{city:v.city,country:v.country}:null,v._new?{name:v.name,address:v.address,lat:v.lat,lng:v.lng,coordSrc:"geo"}:null)};
+  form.onsubmit=async e=>{e.preventDefault();const val=readForm(form);const production=(val.production||"").trim();
+    if(!production){toast("Bitte die Produktion eintragen");return}
+    const out={...v,city:(val.city??v.city).trim(),country:(val.country??v.country).trim()};delete out._new;
+    if(!out.city||!out.country){toast("Stadt und Land sind Pflicht");return}
+    out.gigs=[...(v.gigs||[]),{id:uid(),date:val.date||t,production,note:(val.note||"").trim()}];
+    if(!getCurrentTour())setCurrentTour(production);
+    try{await save("venues",out);openVenues.add(out.id);openCountries.add(out.country);closeSheet();toast(`✓ ${out.name}: jetzt ${out.gigs.length}×`)}catch(_){}
+  };
+}
+
 /* ---------- Laufende Tour ---------- */
 // Wird beim ersten Einsatz mit Produktion gesetzt und bleibt, bis man „Tour vorbei“ drückt.
 // Gespeichert im Benutzerkonto (gilt auf allen Geräten) + lokal als Fallback.
@@ -422,7 +499,7 @@ function refreshProdFields(){document.querySelectorAll("[data-prodfield]").forEa
 function renderTourNow(){const el=$("#tourNow");if(!el)return;const t=getCurrentTour();
   el.innerHTML=t?`<div class="tournow"><span>🎟 Laufende Tour: <b>${esc(t)}</b></span><button class="btn sm" data-act="endTour">Tour vorbei</button></div>`:"";}
 async function endTourDlg(){const t=getCurrentTour();if(!t)return;
-  if(!await confirmDlg(`Tour „${t}“ beenden? Neue Einsätze fragen dann wieder nach der Produktion.`))return;
+  if(!await confirmDlg(`Tour „${t}“ beenden? Neue Einsätze fragen dann wieder nach der Produktion.`,"Tour beenden"))return;
   await setCurrentTour("");toast("Tour beendet");}
 
 function renderVenues(){
@@ -534,7 +611,7 @@ function openPlaceForm(p,cityPreset,carry){
   const isNew=!p;
   const f=p?{...p}:{id:uid(),cat:"hotel",name:"",city:cityPreset?cityPreset.city:"",country:cityPreset?cityPreset.country:"",address:"",rating:0,again:"",notes:"",lastVisit:today(),visits:1,lat:null,lng:null,createdAt:Date.now()};
   if(isNew&&cityPreset){const m=findCity(cityPreset.city);if(m){f.lat=m.lat;f.lng=m.lng}}
-  if(isNew&&carry){f.name=carry.name||"";f.address=carry.address||"";f.notes=carry.notes||"";if(carry.lat!=null){f.lat=carry.lat;f.lng=carry.lng}}
+  if(isNew&&carry){f.name=carry.name||"";f.address=carry.address||"";f.notes=carry.notes||"";if(carry.lat!=null){f.lat=carry.lat;f.lng=carry.lng;f.coordSrc=carry.coordSrc||"pick"}}
   fillCityLists();
   const render=()=>{
     openSheet(isNew?"Neuer Ort":"Ort bearbeiten",`<form id="pf" autocomplete="off">
@@ -577,7 +654,7 @@ function openVenueForm(v,cityPreset,carry){
   const isNew=!v;
   const f=v?{...v}:{id:uid(),name:"",city:cityPreset?cityPreset.city:"",country:cityPreset?cityPreset.country:"",address:"",notes:"",gigs:[],lat:null,lng:null,createdAt:Date.now()};
   if(isNew&&cityPreset){const m=findCity(cityPreset.city);if(m){f.lat=m.lat;f.lng=m.lng}}
-  if(isNew&&carry){f.name=carry.name||"";f.address=carry.address||"";f.notes=carry.notes||"";if(carry.lat!=null){f.lat=carry.lat;f.lng=carry.lng}}
+  if(isNew&&carry){f.name=carry.name||"";f.address=carry.address||"";f.notes=carry.notes||"";if(carry.lat!=null){f.lat=carry.lat;f.lng=carry.lng;f.coordSrc=carry.coordSrc||"pick"}}
   fillCityLists();
   const render=()=>{
     openSheet(isNew?"Neue Venue":"Venue bearbeiten",`<form id="vf" autocomplete="off">
