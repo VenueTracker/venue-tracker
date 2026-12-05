@@ -984,13 +984,13 @@ function renderImport(){
   captureImpOpts();
   const ok=importRows.filter(r=>!r.skip);const skipped=importRows.length-ok.length;
   const rows=ok.map(r=>{const i=importRows.indexOf(r);
-    const opts=r.cands.map((c,k)=>`<option value="${k}" ${r.sel===k?"selected":""}>${esc(impVenueLabel(c))}</option>`).join("")+`<option value="-1" ${r.sel===-1?"selected":""}>➕ Neue Venue anlegen …</option>`;
+    const opts=r.cands.map((c,k)=>`<option value="${k}" ${r.sel===k?"selected":""}>${esc(impVenueLabel(c))}</option>`).join("")+`<option value="-2">🔍 Andere Halle${impCity(r)?" in "+esc(impCity(r)):""} suchen …</option><option value="-1" ${r.sel===-1?"selected":""}>➕ Neue Venue anlegen …</option>`;
     return `<div class="improw ${r.on?"":"off"} ${r.unsure&&r.sel!==-1?"unsure":""}" data-ir="${i}">
       <label class="impchk"><input type="checkbox" data-irf="on" ${r.on?"checked":""}></label>
       <div class="impbody"><div class="row"><input class="in" type="date" data-irf="date" value="${r.date}"><select class="in" data-irf="sel">${opts}</select></div>
       ${r.sel===-1?`<div class="row" style="margin-top:6px"><input class="in" data-irf="nname" placeholder="Name der Halle" value="${esc(r.guess.name)}"><input class="in" data-irf="ncity" placeholder="Stadt" value="${esc(r.guess.city)}"></div>
-        <button type="button" class="btn sm impfindbtn" data-irs="${i}">${ic("search")} In ${esc(r.guess.city||"der Stadt")} nach der Halle suchen</button>
-        ${r.find?`<div class="impfind">${r.find}</div>`:""}`:""}
+`:""}
+      ${r.find?`<div class="impfind">${r.find}</div>`:""}
       <small class="impline">${esc(r.line)}${r.unsure&&r.sel!==-1?" – bitte Halle prüfen":""}</small></div></div>`}).join("");
   $("#sheetTitle").textContent=`${ok.length} Termine erkannt`;
   $("#sheetBody").innerHTML=`${skipped?`<div class="trk-warn">${skipped} Zeile${skipped>1?"n":""} ohne erkennbares Datum übersprungen.</div>`:""}
@@ -1002,11 +1002,15 @@ function renderImport(){
   $("#impKind").onclick=e=>{const b=e.target.closest("[data-ik]");if(!b)return;$("#impKind").querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b))};
   $("#impList").onchange=e=>{const row=e.target.closest("[data-ir]");if(!row)return;const r=importRows[+row.dataset.ir];const f=e.target.dataset.irf;
     if(f==="on"){r.on=e.target.checked;row.classList.toggle("off",!r.on)}else if(f==="date")r.date=e.target.value;
-    else if(f==="sel"){r.sel=+e.target.value;r.unsure=false;r.find=null;renderImport()}
+    else if(f==="sel"){const v=+e.target.value;
+      if(v===-2){const city=impCity(r);if(!city){toast("Keine Stadt erkannt – bitte „Neue Venue anlegen“ wählen und die Stadt eintragen");e.target.value=String(r.sel);return}
+        if(!r.guess.city)r.guess.city=city;r.find=impFindHtml(+row.dataset.ir,venuesInCity(city),null);renderImport();return}
+      r.sel=v;r.unsure=false;r.find=null;renderImport()}
     else if(f==="nname")r.guess.name=e.target.value;else if(f==="ncity")r.guess.city=e.target.value;
     const n=importRows.filter(x=>!x.skip&&x.on).length;const sb2=document.querySelector('[data-act="impSave"]');if(sb2)sb2.textContent=`${n} Einsätze speichern`};
 }
 // Venues in der Stadt zeigen (eigene, Kollegen, Verzeichnis) + Online-Suche, falls der Name veraltet ist
+function impCity(r){return r.guess.city||(r.sel>=0&&r.cands[r.sel]?r.cands[r.sel].p.city:"")||(r.cands[0]?r.cands[0].p.city:"")}
 function venuesInCity(city){const m=findCity(city);const n=norm(city);
   return importPool().filter(p=>norm(p.city)===n||(m&&(p.v||p.c)&&(p.v||p.c).lat!=null&&distKm(m,p.v||p.c)<15))
     .filter((p,i,a)=>a.findIndex(q=>norm(q.name)===norm(p.name)&&norm(q.city)===norm(p.city))===i)}
