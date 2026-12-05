@@ -665,7 +665,7 @@ function renderVenues(){
   $("#venueStats").innerHTML=all.length?`<div class="stat"><b>${all.length}</b><span>Venues</span></div><div class="stat"><b>${totalGigs}</b><span>Einsätze</span></div><div class="stat"><b>${countries.size}</b><span>Länder</span></div><button class="stat click ${prodOpen?"open":""}" data-act="toggleProds"><b>${prods.size}</b><span>Produktionen</span></button>`:"";
   renderProdPanel();
   if(!all.length){$("#venuesList").innerHTML=`<div class="empty"><b>Noch keine Venues</b>Tippe auf <strong>+</strong>, um eine Halle oder Arena anzulegen – danach trägst du dort jeden Einsatz mit Produktion ein.</div>`;return}
-  const vs=all.filter(v=>!q||norm([v.name,v.city,v.country,v.notes,...(v.gigs||[]).map(g=>g.production+" "+(g.note||""))].join(" ")).includes(q));
+  const vs=all.filter(v=>!q||norm([v.name,v.city,v.country,v.notes,...venueAliases(v.name,v.city),...(v.gigs||[]).map(g=>g.production+" "+(g.note||""))].join(" ")).includes(q));
   if(!vs.length){$("#venuesList").innerHTML=`<div class="empty">Nichts gefunden.</div>`;return}
   const byC=new Map();vs.forEach(v=>{if(!byC.has(v.country))byC.set(v.country,[]);byC.get(v.country).push(v)});
   const az=venueSort==="az",cnt=l=>l.reduce((n,v)=>n+(v.gigs||[]).length,0);
@@ -779,9 +779,11 @@ function wireCityFields(form,f){
 function wireNameSuggest(form,f){
   const inp=form.querySelector('[name="name"]'),box=form.querySelector(".namesug");if(!inp||!box)return;
   inp.addEventListener("input",()=>{f._existing=null;const q=norm(inp.value);if(q.length<3){box.innerHTML="";return}
-    const own=state.venues.filter(v=>norm(v.name+" "+v.city).includes(q)).slice(0,4).map(v=>({...v,_own:true}));
-    const hits=[...own,...otherVenues().filter(c=>norm(c.name+" "+c.city).includes(q)).slice(0,5-Math.min(own.length,3))];
-    box.innerHTML=hits.map((c,i)=>`<button type="button" class="geo-item" data-sug="${i}"><b>${esc(c.name)}${c._own?` <span class="owntag">deine Venue · ${(c.gigs||[]).length}×</span>`:""}</b><small>${esc([c.address,c.city,c.country].filter(Boolean).join(", "))}</small></button>`).join("");
+    const hay=c=>norm([c.name,c.city,...venueAliases(c.name,c.city)].join(" "));
+    const was=c=>{if(norm(c.name+" "+c.city).includes(q))return "";const a=venueAliases(c.name,c.city).find(x=>norm(x).includes(q));return a?`früher: ${a}`:""};
+    const own=state.venues.filter(v=>hay(v).includes(q)).slice(0,4).map(v=>({...v,_own:true}));
+    const hits=[...own,...otherVenues().filter(c=>hay(c).includes(q)).slice(0,5-Math.min(own.length,3))];
+    box.innerHTML=hits.map((c,i)=>`<button type="button" class="geo-item" data-sug="${i}"><b>${esc(c.name)}${c._own?` <span class="owntag">deine Venue · ${(c.gigs||[]).length}×</span>`:""}</b><small>${esc([was(c),c.address,c.city,c.country].filter(Boolean).join(" · "))}</small></button>`).join("");
     box.querySelectorAll("[data-sug]").forEach(b=>b.onclick=()=>{const c=hits[+b.dataset.sug];
       f._existing=c._own?c.id:null;
       const set=(n,v)=>{const el=form.querySelector(`[name="${n}"]`);if(el&&v)el.value=v};
@@ -939,14 +941,17 @@ function parseDateIn(line,defYear){
   return null;
 }
 function importPool(){
-  const own=state.venues.filter(v=>v.lat!=null).map(v=>({kind:"own",v,name:v.name,city:v.city,country:v.country}));
-  const oth=otherVenues().map(c=>({kind:"other",c,name:c.name,city:c.city,country:c.country}));
+  const own=state.venues.filter(v=>v.lat!=null).map(v=>({kind:"own",v,name:v.name,city:v.city,country:v.country,al:venueAliases(v.name,v.city)}));
+  const oth=otherVenues().map(c=>({kind:"other",c,name:c.name,city:c.city,country:c.country,al:venueAliases(c.name,c.city)}));
   return [...own,...oth];
 }
 function matchLine(rest,pool){
   const t=" "+norm(rest).replace(/[^a-z0-9]+/g," ")+" ";
   const has=s=>{const n=norm(s).replace(/[^a-z0-9]+/g," ").trim();return n.length>=3&&t.includes(" "+n+" ")};
-  const scored=pool.map(p=>{const nameHit=has(p.name),cityHit=has(p.city);
+  const lineHasCity=pool.some(p=>has(p.city));
+  const scored=pool.map(p=>{const cityHit=has(p.city);
+    // alter Name zählt nur, wenn die Stadt passt (oder gar keine Stadt in der Zeile steht) – „O2 World“ gab es z. B. in Berlin und Hamburg
+    const nameHit=has(p.name)||((p.al||[]).some(has)&&(cityHit||!lineHasCity));
     return {p,score:(nameHit?(norm(p.name).length>=6?4:3):0)+(cityHit?2:0)+(p.kind==="own"?0.5:0),nameHit,cityHit}}).filter(x=>x.score>=2).sort((a,b)=>b.score-a.score);
   return scored;
 }
