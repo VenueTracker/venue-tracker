@@ -1688,8 +1688,9 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if
 document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle("on",b.dataset.lang===LANG));
 
 /* ---------- Version & Neuigkeiten ---------- */
-const APP_VERSION="0.9.16";
+const APP_VERSION="0.9.17";
 const CHANGELOG=[
+ {v:"0.9.17",d:"05.12.2026",items:["Profil: Anzahl der Touren als vierte Kennzahl"]},
  {v:"0.9.16",d:"05.12.2026",items:["Tastatur: mit Tab von Feld zu Feld springen (Shift+Tab zurück), der Fokus bleibt im offenen Fenster"]},
  {v:"0.9.15",d:"05.12.2026",items:["Kartensuche: Land eingeben (auch UK, USA, England …) zeigt alle Venues des Landes alphabetisch"]},
  {v:"0.9.14",d:"05.12.2026",items:["Tour-Import: eine neu angelegte Halle kann bei den Folgeterminen direkt ausgewählt werden – oder mit einem Tipp für alle Termine in der Stadt übernommen"]},
@@ -1818,7 +1819,11 @@ const QUALS=["Fachkraft für Veranstaltungstechnik","Meister für Veranstaltungs
 let myProfile=null;
 function avatarHtml(url,name,cls){return url?`<img class="fav${cls?" "+cls:""}" src="${esc(url)}" alt="">`:`<span class="fav${cls?" "+cls:""}">${esc((name||"?").slice(0,1).toUpperCase())}</span>`}
 async function fetchProfile(uid){const {data,error}=await sb.rpc("get_profile",{uid});if(error){console.warn(error);return null}return (data&&data[0])||null}
-function ownStats(){const gigs=state.venues.reduce((a,v)=>a+(v.gigs||[]).length,0);return {venues:state.venues.length,gigs,countries:new Set(state.venues.map(v=>v.country)).size}}
+// Tour = Produktion mit mindestens einem Tour-Eintrag, oder (alte Einträge ohne Art) mit mehreren Shows, die nicht alle Einzeljobs sind
+function tourCount(){const m=new Map();
+  for(const v of state.venues)for(const g of (v.gigs||[])){const p=(g.production||"").trim();if(!p)continue;const e=m.get(p)||{n:0,t:false,s:true};e.n++;if(g.kind==="tour")e.t=true;if(g.kind!=="single")e.s=false;m.set(p,e)}
+  return [...m.values()].filter(e=>e.t||(e.n>=2&&!e.s)).length}
+function ownStats(){const gigs=state.venues.reduce((a,v)=>a+(v.gigs||[]).length,0);return {venues:state.venues.length,gigs,countries:new Set(state.venues.map(v=>v.country)).size,tours:tourCount()}}
 function chipsHtml(list){return (list||[]).length?`<div class="pchips">${list.map(x=>`<span class="pchip">${esc(x)}</span>`).join("")}</div>`:""}
 async function openProfile(uid){
   if(!uid)return;const mine=uid===state.user.id;
@@ -1826,7 +1831,7 @@ async function openProfile(uid){
   const p=await fetchProfile(uid);
   if(!p){$("#sheetBody").innerHTML=`<div class="empty">Profile sind in der Datenbank noch nicht eingerichtet.</div>`;return}
   if(mine)myProfile=p;
-  const st=mine?ownStats():{venues:p.venues,gigs:p.gigs,countries:p.countries};
+  const st=mine?ownStats():{venues:p.venues,gigs:p.gigs,countries:p.countries,tours:p.tours};
   const full=mine||p.is_friend;
   let h=`<div class="profilecard">
     <div class="pav">${avatarHtml(p.avatar_url,p.username,"big")}${mine?`<label class="pavbtn" title="Profilbild ändern">${ic("camera")}<input type="file" accept="image/*" id="avFile" hidden></label>`:""}</div>
@@ -1838,7 +1843,7 @@ async function openProfile(uid){
   if(full&&ct)h+=`<div class="ontour">${ic("ticket")}<div style="flex:1;min-width:0"><small>${mine?"Du bist gerade auf Tour":"Gerade auf Tour"}</small><b>${esc(ct)}</b></div>${mine?`<button class="btn sm" data-act="endTour">Tour vorbei</button>`:""}</div>`;
   if(mine)h+=recapEntryHtml();
   if(mine&&!ct)h+=`<div class="formbtns" style="margin:0 0 10px"><button class="btn" data-act="startTourDlg">${ic("ticket")} Ich bin gerade auf Tour …</button></div>`;
-  if(full)h+=`<div class="pstats"><div><b>${st.venues??"–"}</b><span>Venues</span></div><div><b>${st.gigs??"–"}</b><span>Einsätze</span></div><div><b>${st.countries??"–"}</b><span>Länder</span></div></div>`;
+  if(full)h+=`<div class="pstats"><div><b>${st.venues??"–"}</b><span>Venues</span></div><div><b>${st.gigs??"–"}</b><span>Einsätze</span></div><div><b>${st.countries??"–"}</b><span>Länder</span></div><div><b>${st.tours??"–"}</b><span>Touren</span></div></div>`;
   if(full){
     h+=`<div class="secttl">Gewerk</div>${chipsHtml(p.trades)||`<div class="fempty">${mine?"Noch nichts eingetragen.":"–"}</div>`}`;
     h+=`<div class="secttl">Qualifikationen</div>${chipsHtml(p.quals)||`<div class="fempty">${mine?"Noch nichts eingetragen.":"–"}</div>`}`;

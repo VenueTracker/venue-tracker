@@ -657,3 +657,5 @@ header .verbadge{margin-right:auto}
 .orow:last-child{border-bottom:0}
 .orow span{flex:1;min-width:0;display:flex;flex-direction:column}.orow small{color:var(--muted);font-size:12px}
 .msugrow.country svg{color:#9cc4ff;opacity:1}
+
+.pstats{gap:6px}.pstats>div{min-width:0;padding:10px 2px}.pstats span{white-space:nowrap}
