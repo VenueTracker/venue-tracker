@@ -320,7 +320,8 @@ nav.tabs button[hidden]{display:none}
 
 /* Freunde */
 .uname{cursor:pointer;position:relative;padding:4px 2px}
-.uname.req::after{content:"";position:absolute;top:2px;right:-6px;width:8px;height:8px;border-radius:50%;background:#e0565b;box-shadow:0 0 0 2px #0b131c}
+.uname.req{padding-right:14px}
+.uname.req::after{content:"";position:absolute;top:50%;right:2px;transform:translateY(-50%);width:8px;height:8px;border-radius:50%;background:#e0565b}
 #fq{margin:4px 0 10px}
 .flist{display:flex;flex-direction:column;gap:6px;margin-bottom:12px}
 .frow{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.07)}
