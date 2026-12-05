@@ -615,6 +615,14 @@ function readCrew(container){return [...container.querySelectorAll("[data-crew] 
 document.addEventListener("click",e=>{const b=e.target.closest(".cchip");if(b)b.classList.toggle("on")});
 function friendName(id,fallback){const f=friends.find(x=>x.other_id===id);return f?f.username:fallback||"?"}
 function crewText(g){return (g.with||[]).map(c=>friendName(c.id,c.name)).join(", ")}
+function sharedGigsHtml(id,name){
+  const rows=[];for(const v of state.venues)for(const g of (v.gigs||[]))if((g.with||[]).some(c=>c.id===id))rows.push({v,g});
+  rows.sort((a,b)=>(b.g.date||"").localeCompare(a.g.date||""));
+  if(!rows.length)return `<div class="fempty">Noch nichts zusammen eingetragen – wähle ${esc(name)} beim nächsten Einsatz unter „Mit dabei“ aus.</div>`;
+  const venues=new Set(rows.map(r=>r.v.id)).size;
+  return `<div class="fempty" style="padding-bottom:6px">${rows.length}× zusammen gearbeitet · ${venues} Venue${venues>1?"s":""}</div>
+    <ul class="tourlist">${rows.map(r=>`<li data-act="venueDetail" data-id="${esc(r.v.id)}"><span class="d">${r.g.date?fmtDate(r.g.date):"–"}</span><span class="v"><b>${esc(r.v.name)}</b><small>${esc(r.v.city)} · ${esc(r.g.production||"–")}</small></span></li>`).join("")}</ul>`;
+}
 function openFriendDetail(id){
   const f=friends.find(x=>x.other_id===id);const name=f?f.username:"?";
   const rows=[];for(const v of state.venues)for(const g of (v.gigs||[]))if((g.with||[]).some(c=>c.id===id))rows.push({v,g});
@@ -675,6 +683,8 @@ document.addEventListener("click",async e=>{
   else if(act==="changeName"){openNameSheet(false)}
   else if(act==="openFriends"){openFriends()}
   else if(act==="shareInvite"){shareInvite()}
+  else if(act==="editProfile"){openProfileEdit()}
+  else if(act==="backProfile"){openProfile(state.user.id)}
   else if(act==="trackOther"){const c=state.catalog.find(x=>x.id===id);if(c)openTrackForm({kind:"osm",o:{name:c.name,lat:c.lat,lng:c.lng,address:c.address||"",city:c.city||"",country:c.country||""},d:0},null)}
   else if(act==="addGig"){
     const box=b.closest(".addgig");const v=state.venues.find(x=>x.id===id);if(!v)return;
@@ -999,7 +1009,9 @@ $("#authForm").onsubmit=async e=>{
 };
 /* ---------- Benutzername ---------- */
 function getUsername(){const m=state.user&&state.user.user_metadata;return (m&&m.username)||""}
-function renderUname(){const el=$("#uname");if(el)el.textContent=getUsername()}
+function renderUname(){const el=$("#uname");if(!el)return;const n=getUsername();
+  el.innerHTML=n?(myProfile&&myProfile.avatar_url?`<img class="hav" src="${esc(myProfile.avatar_url)}" alt="">`:"")+`<span>${esc(n)}</span>`:""}
+async function loadMyProfile(){if(!state.user)return;const p=await fetchProfile(state.user.id);if(p){myProfile=p;renderUname()}}
 async function usernameFree(name){const {data,error}=await sb.rpc("username_available",{name});if(error){console.warn(error);return true}return data!==false}
 async function ensureUsername(){
   if(getUsername())return;
@@ -1027,6 +1039,79 @@ function openNameSheet(first){
     await setUsernameMeta(u);closeSheet();toast("Hallo "+u+"!");};
 }
 
+/* ---------- Profile ---------- */
+const TRADES=["Licht","Ton","Video / LED","Rigging","Bühnenbau","Backline","FOH","Monitor","Stage Management","Produktionsleitung","Tourmanagement","Strom / Elektrik","Pyro / SFX","Laser","Kamera","Transport / Trucking","Catering","Security","Merch","Sonstiges"];
+const QUALS=["Fachkraft für Veranstaltungstechnik","Meister für Veranstaltungstechnik","Elektrofachkraft","EFKffT","SKT A","SKT B","Sachkundiger Traversen","Höhenrettung","Hubarbeitsbühne / IPAF","PASMA","Staplerschein","Erste Hilfe","Brandschutzhelfer","Führerschein C/CE","Pyrotechnik (Befähigungsschein)","Laserschutzbeauftragter"];
+let myProfile=null;
+function avatarHtml(url,name,cls){return url?`<img class="fav${cls?" "+cls:""}" src="${esc(url)}" alt="">`:`<span class="fav${cls?" "+cls:""}">${esc((name||"?").slice(0,1).toUpperCase())}</span>`}
+async function fetchProfile(uid){const {data,error}=await sb.rpc("get_profile",{uid});if(error){console.warn(error);return null}return (data&&data[0])||null}
+function ownStats(){const gigs=state.venues.reduce((a,v)=>a+(v.gigs||[]).length,0);return {venues:state.venues.length,gigs,countries:new Set(state.venues.map(v=>v.country)).size}}
+function chipsHtml(list){return (list||[]).length?`<div class="pchips">${list.map(x=>`<span class="pchip">${esc(x)}</span>`).join("")}</div>`:""}
+async function openProfile(uid){
+  if(!uid)return;const mine=uid===state.user.id;
+  openSheet(mine?"Mein Profil":"Profil",`<div class="fempty">Lade …</div>`,"profile");
+  const p=await fetchProfile(uid);
+  if(!p){$("#sheetBody").innerHTML=`<div class="empty">Profile sind in der Datenbank noch nicht eingerichtet.</div>`;return}
+  if(mine)myProfile=p;
+  const st=mine?ownStats():{venues:p.venues,gigs:p.gigs,countries:p.countries};
+  const full=mine||p.is_friend;
+  let h=`<div class="profilecard">
+    <div class="pav">${avatarHtml(p.avatar_url,p.username,"big")}${mine?`<label class="pavbtn" title="Profilbild ändern">${ic("camera")}<input type="file" accept="image/*" id="avFile" hidden></label>`:""}</div>
+    <div class="pname">${esc(p.username)}</div>
+    ${full&&p.hometown?`<div class="psub">${ic("pin")} aus ${esc(p.hometown)}</div>`:`<div class="psub"></div>`}</div>`;
+  if(full)h+=`<div class="pstats"><div><b>${st.venues??"–"}</b><span>Venues</span></div><div><b>${st.gigs??"–"}</b><span>Einsätze</span></div><div><b>${st.countries??"–"}</b><span>Länder</span></div></div>`;
+  if(full){
+    h+=`<div class="secttl">Gewerk</div>${chipsHtml(p.trades)||`<div class="fempty">${mine?"Noch nichts eingetragen.":"–"}</div>`}`;
+    h+=`<div class="secttl">Qualifikationen</div>${chipsHtml(p.quals)||`<div class="fempty">${mine?"Noch nichts eingetragen.":"–"}</div>`}`;
+    if(p.bio)h+=`<div class="secttl">Über mich</div><div class="pbio">${esc(p.bio)}</div>`;
+  }else h+=`<div class="fempty" style="text-align:center">Nur Freunde sehen das ganze Profil.</div>`;
+  if(mine)h+=`<div class="formbtns"><button class="btn v" data-act="editProfile">Profil bearbeiten</button></div>
+    <div class="formbtns"><button class="btn" data-act="openFriends">${ic("users")} Freunde (${acceptedFriends().length})</button><button class="btn" data-act="shareInvite">Freunde einladen</button></div><div id="invBox"></div>`;
+  else if(p.is_friend)h+=`<div class="secttl">${ic("users")} Gemeinsame Einsätze</div>${sharedGigsHtml(uid,p.username)}`;
+  $("#sheetTitle").textContent=mine?"Mein Profil":p.username;$("#sheetBody").innerHTML=h;
+  const fi=$("#avFile");if(fi)fi.onchange=()=>{if(fi.files[0])uploadAvatar(fi.files[0])};
+}
+async function uploadAvatar(file){
+  toast("Bild wird hochgeladen …");
+  try{
+    const img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=URL.createObjectURL(file)});
+    const S=320,c=document.createElement("canvas");c.width=c.height=S;const x=c.getContext("2d");
+    const m=Math.min(img.width,img.height);x.drawImage(img,(img.width-m)/2,(img.height-m)/2,m,m,0,0,S,S); // quadratisch zuschneiden
+    const blob=await new Promise(r=>c.toBlob(r,"image/jpeg",.85));
+    const path=`${state.user.id}/avatar.jpg`;
+    const {error}=await sb.storage.from("avatars").upload(path,blob,{upsert:true,contentType:"image/jpeg"});if(error)throw error;
+    const url=sb.storage.from("avatars").getPublicUrl(path).data.publicUrl+"?v="+Date.now();
+    const {error:e2}=await sb.from("profiles").update({avatar_url:url}).eq("id",state.user.id);if(e2)throw e2;
+    myProfile={...(myProfile||{}),avatar_url:url};renderUname();toast("Profilbild gespeichert");openProfile(state.user.id);
+  }catch(e){console.warn(e);toast("Hochladen fehlgeschlagen: "+(e.message||e))}
+}
+function openProfileEdit(){
+  const p=myProfile||{trades:[],quals:[],hometown:"",bio:""};
+  const extra=(p.quals||[]).filter(q=>!QUALS.includes(q));
+  openSheet("Profil bearbeiten",`<form id="pf2" autocomplete="off">
+    <label class="f">Gewerk <small class="pfhint" style="display:inline">(mehrere möglich)</small></label>
+    <div class="crew-field" data-multi="trades">${TRADES.map(t=>`<button type="button" class="cchip ${(p.trades||[]).includes(t)?"on":""}" data-v="${esc(t)}">${esc(t)}</button>`).join("")}</div>
+    <label class="f">Qualifikationen</label>
+    <div class="crew-field" data-multi="quals">${[...QUALS,...extra].map(t=>`<button type="button" class="cchip ${(p.quals||[]).includes(t)?"on":""}" data-v="${esc(t)}">${esc(t)}</button>`).join("")}</div>
+    <div class="row" style="margin-top:8px"><input class="in" id="qualNew" placeholder="Andere Qualifikation …" maxlength="40"><button type="button" class="btn" id="qualAdd" style="flex:none">Hinzufügen</button></div>
+    <label class="f">Wo kommst du her?</label><input class="in" name="hometown" value="${esc(p.hometown||"")}" maxlength="60" placeholder="z. B. Leipzig">
+    <label class="f">Über mich <small class="pfhint" style="display:inline">(optional)</small></label><textarea class="in" name="bio" maxlength="400" placeholder="z. B. seit 2015 on the road, Schwerpunkt Arenatouren …">${esc(p.bio||"")}</textarea>
+    <div class="formbtns"><button type="button" class="btn" data-act="backProfile">Abbrechen</button><button type="submit" class="btn v">Speichern</button></div></form>`,"form");
+  const form=$("#pf2");
+  $("#qualAdd").onclick=()=>{const v=$("#qualNew").value.trim();if(!v)return;const box=form.querySelector('[data-multi="quals"]');
+    const b=document.createElement("button");b.type="button";b.className="cchip on";b.dataset.v=v;b.textContent=v;box.appendChild(b);$("#qualNew").value=""};
+  form.onsubmit=async e=>{e.preventDefault();const val=readForm(form);
+    const pick=k=>[...form.querySelectorAll(`[data-multi="${k}"] .cchip.on`)].map(b=>b.dataset.v);
+    const upd={trades:pick("trades"),quals:pick("quals"),hometown:(val.hometown||"").trim(),bio:(val.bio||"").trim()};
+    const bad=[upd.hometown,upd.bio,...upd.quals].map(t=>t&&typeof checkUsername==="function"?offensive(t):false).some(Boolean);
+    if(bad){toast("Bitte keine beleidigenden oder diskriminierenden Begriffe");return}
+    const {error}=await sb.from("profiles").update(upd).eq("id",state.user.id);
+    if(error){toast("Speichern fehlgeschlagen: "+error.message);return}
+    toast("Profil gespeichert");openProfile(state.user.id)};
+}
+// gleicher Filter wie beim Benutzernamen, aber für freien Text
+function offensive(t){const words=String(t).split(/[\s,;\/]+/).filter(w=>w.length>=3);return words.some(w=>{const m=checkUsername(w.replace(/[^A-Za-zÄÖÜäöüß0-9._-]/g,"").slice(0,20));return /nicht erlaubt/.test(m)})||/nicht erlaubt/.test(checkUsername(String(t).replace(/[^A-Za-zÄÖÜäöüß0-9]/g,"").slice(0,20)))}
+
 /* ---------- Freunde ---------- */
 let friends=[]; // {friendship_id,other_id,username,status,incoming}
 async function loadFriends(){
@@ -1040,7 +1125,7 @@ function friendRow(f){
     :f.incoming?`<button class="btn sm" data-fr="decline" data-fid="${f.friendship_id}">Ablehnen</button><button class="btn sm v" data-fr="accept" data-fid="${f.friendship_id}">Annehmen</button>`
     :`<button class="btn sm" data-fr="cancel" data-fid="${f.friendship_id}">Zurückziehen</button>`;
   const n=f.status==="accepted"?(()=>{let c=0;for(const v of state.venues)for(const g of (v.gigs||[]))if((g.with||[]).some(x=>x.id===f.other_id))c++;return c})():0;
-  return `<div class="frow"><span class="fav">${esc((f.username||"?").slice(0,1).toUpperCase())}</span><span class="fn" ${f.status==="accepted"?`data-friend="${f.other_id}" style="cursor:pointer"`:""}>${esc(f.username)}${f.status==="accepted"?`<small class="fsub">${n?`${n}× zusammen gearbeitet ›`:"noch keine gemeinsamen Einsätze ›"}</small>`:""}</span>${btns}</div>`;
+  return `<div class="frow">${avatarHtml(f.avatar_url,f.username)}<span class="fn" ${f.status==="accepted"?`data-friend="${f.other_id}" style="cursor:pointer"`:""}>${esc(f.username)}${f.status==="accepted"?`<small class="fsub">${n?`${n}× zusammen gearbeitet ›`:"noch keine gemeinsamen Einsätze ›"}</small>`:""}</span>${btns}</div>`;
 }
 function friendsHtml(){
   const inc=friends.filter(f=>f.status==="pending"&&f.incoming),out=friends.filter(f=>f.status==="pending"&&!f.incoming),acc=friends.filter(f=>f.status==="accepted");
@@ -1078,8 +1163,8 @@ document.addEventListener("click",async e=>{const b=e.target.closest("[data-fr]"
   if(error){toast(/duplicate|unique/i.test(error.message)?"Es gibt schon eine Anfrage zwischen euch":"Fehler: "+error.message);b.disabled=false;return}
   await loadFriends();if($("#fbox"))$("#fbox").innerHTML=friendsHtml();if($("#fq")&&$("#fq").value.trim())searchUsers();
 });
-$("#uname").onclick=()=>openFriends();
-document.addEventListener("click",e=>{const el=e.target.closest("[data-friend]");if(el)openFriendDetail(el.dataset.friend)});
+$("#uname").onclick=()=>openProfile(state.user&&state.user.id);
+document.addEventListener("click",e=>{const el=e.target.closest("[data-friend]");if(el)openProfile(el.dataset.friend)});
 // neue Anfragen auch ohne Neuladen bemerken
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&state.user)loadFriends()});
 setInterval(()=>{if(state.user&&!document.hidden)loadFriends()},60000);
@@ -1163,7 +1248,7 @@ async function onSession(session){
   if(session&&session.user){
     const first=!state.user||state.user.id!==session.user.id;
     state.user=session.user;$("#auth").classList.remove("on");renderUname();
-    if(first){state.places=[];state.venues=[];loadAll();ensureUsername();loadFriends().then(handleInvite);loadNotes()}
+    if(first){state.places=[];state.venues=[];loadAll();ensureUsername();loadFriends().then(handleInvite);loadNotes();loadMyProfile()}
   }else{state.user=null;renderUname();renderAuth();
     if(lsGet("vt-invite",null)&&!inviter)resolvePendingInvite().then(i=>{if(i&&!state.user){authMode="signup";renderAuth()}});}
 }

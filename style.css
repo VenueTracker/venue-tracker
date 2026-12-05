@@ -400,3 +400,20 @@ nav.tabs button.active b{color:#c9a7ff}
 .fav.big{width:72px;height:72px;font-size:30px;margin:0 auto 10px;display:grid}
 .pname{font-family:Fraunces,serif;font-size:24px;font-weight:700}
 .psub{color:#9fb0c2;font-size:14px;margin:4px 0 16px}
+
+/* Profil */
+img.fav{object-fit:cover;padding:0;border:0}
+.uname{display:flex;align-items:center;gap:6px}
+.uname span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hav{width:26px;height:26px;border-radius:50%;object-fit:cover;flex:none;border:1px solid rgba(255,255,255,.15)}
+.pav{position:relative;width:88px;margin:0 auto 10px}
+.fav.big{width:88px;height:88px;font-size:34px}
+.pavbtn{position:absolute;right:-4px;bottom:-2px;width:32px;height:32px;border-radius:50%;background:#7341cc;color:#fff;display:grid;place-items:center;cursor:pointer;box-shadow:0 0 0 3px var(--card,#142231)}
+.pavbtn .ic{width:17px;height:17px}
+.psub .ic{width:14px;height:14px}
+.pstats{display:flex;gap:8px;margin:4px 0 6px}
+.pstats>div{flex:1;text-align:center;padding:10px 4px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.07)}
+.pstats b{display:block;font-family:Fraunces,serif;font-size:21px}.pstats span{font-size:12px;color:#8fa0b2}
+.pchips{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 8px}
+.pchip{padding:6px 11px;border-radius:999px;background:rgba(123,63,209,.18);color:#d3bcff;font-size:13px;font-weight:600}
+.pbio{white-space:pre-wrap;font-size:14.5px;line-height:1.5;color:#d4dde6;margin-bottom:8px}

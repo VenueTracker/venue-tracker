@@ -16,6 +16,7 @@ const ICONS={
   clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   folder:'<path d="M3 6.5h6l2 2h10V19H3z"/>',
   download:'<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
+  camera:'<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
   dot:'<circle cx="12" cy="12" r="5"/>',
   check:'<path d="m5 12.5 4.5 4.5L19 7.5"/>',
   external:'<path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/>',
