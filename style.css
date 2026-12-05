@@ -520,3 +520,6 @@ header .verbadge{margin-right:auto}
 .cl ul{margin:0;padding-left:18px;color:#c9d3dc;font-size:14px;line-height:1.55}
 .cl:not(.cur) ul{color:#9fb0c2}
 @media (max-width:390px){.uname{max-width:22vw}}
+
+.hletter{display:grid;place-items:center;background:#2a3a4d;color:#c9a7ff;font-weight:800;font-size:13px}
+.unametext{min-width:0}

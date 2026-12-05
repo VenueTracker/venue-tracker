@@ -1297,7 +1297,8 @@ $("#authForm").onsubmit=async e=>{
 /* ---------- Benutzername ---------- */
 function getUsername(){const m=state.user&&state.user.user_metadata;return (m&&m.username)||""}
 function renderUname(){const el=$("#uname");if(!el)return;const n=getUsername();
-  el.innerHTML=n?(myProfile&&myProfile.avatar_url?`<img class="hav" src="${esc(myProfile.avatar_url)}" alt="">`:"")+`<span>${esc(n)}</span>`:""}
+  // Bild (oder Anfangsbuchstabe) immer zeigen, den Namen nur wenn Platz ist
+  el.innerHTML=n?(myProfile&&myProfile.avatar_url?`<img class="hav" src="${esc(myProfile.avatar_url)}" alt="">`:`<span class="hav hletter">${esc(n.slice(0,1).toUpperCase())}</span>`)+`<span class="unametext">${esc(n)}</span>`:""}
 async function loadMyProfile(){if(!state.user)return;const p=await fetchProfile(state.user.id);if(p){myProfile=p;renderUname();
   // ältere Konten: laufende Tour einmalig ins Profil übernehmen
   const t=getCurrentTour();if("current_tour" in p&&(p.current_tour||"")!==t)sb.from("profiles").update({current_tour:t}).eq("id",state.user.id).then(()=>{})}}
