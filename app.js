@@ -113,7 +113,8 @@ async function loadDirectory(){
     state.directory=out;lsSet(key,out);renderMap();
   }catch(e){console.warn("Venue-Verzeichnis nicht geladen",e)}
 }
-const DIR_MIN_ZOOM=9; // Verzeichnis-Venues erst beim Reinzoomen zeigen
+const DIR_MIN_ZOOM=9;
+const LABEL_ZOOM=8; // ab dieser Zoomstufe stehen die Städtenamen dauerhaft da // Verzeichnis-Venues erst beim Reinzoomen zeigen
 // Venues anderer, in denen ich selbst noch nicht war (doppelte zusammengefasst)
 function otherVenues(){
   const mine=state.venues.filter(v=>v.lat!=null&&isFinite(v.lat));
@@ -244,7 +245,9 @@ function cityMarker(g,label){
   const size=Math.round(Math.min(14+Math.sqrt(n)*5,36));
   const html=`<div class="vt-dot" style="width:${size}px;height:${size}px;background:${color};box-shadow:0 0 14px ${color};border-color:${mixed?"#c9a7ff":"rgba(255,255,255,.95)"}">${n>1?`<b>${n}</b>`:""}</div>`;
   const m=L.marker([g.lat,g.lng],{icon:L.divIcon({className:"vt-ico",html,iconSize:[size,size],iconAnchor:[size/2,size/2]}),riseOnHover:true});
-  m.bindTooltip(esc(label),{permanent:true,direction:"right",offset:[size/2,0],className:"vt-label"});
+  // Städtenamen erst beim Reinzoomen dauerhaft zeigen (sonst zu unruhig) – vorher nur beim Antippen/Hovern
+  const showLabel=tourFilter||map.getZoom()>=LABEL_ZOOM;
+  m.bindTooltip(esc(label),{permanent:!!showLabel,direction:"right",offset:[size/2,0],className:"vt-label"});
   m.on("click",()=>{if(!pickCb)openCity({city:g.city,country:g.country})});
   return m;
 }
