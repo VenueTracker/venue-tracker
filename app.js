@@ -406,56 +406,75 @@ function venueRow(v,inCity){
 const TRACK_RADIUS_KM=0.5;
 function getPos(timeout){return new Promise((res,rej)=>{if(!navigator.geolocation)return rej(new Error("kein GPS"));
   navigator.geolocation.getCurrentPosition(p=>res({lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy}),rej,{enableHighAccuracy:true,timeout:timeout||10000,maximumAge:60000})})}
+const VENUE_AMENITY="events_venue|events_centre|theatre|arts_centre|concert_hall|music_venue|exhibition_centre|conference_centre|community_centre|nightclub|festival_grounds";
+const VENUE_LEISURE="stadium|sports_centre|sports_hall";
+function isVenueKind(cls,type){return (cls==="amenity"&&VENUE_AMENITY.split("|").includes(type))||(cls==="leisure"&&VENUE_LEISURE.split("|").includes(type))||(cls==="building"&&["stadium","theatre","civic"].includes(type))}
+function withTimeout(p,ms){return Promise.race([p,new Promise((_,rej)=>setTimeout(()=>rej(new Error("timeout")),ms))])}
+// 1) Nominatim: was steht genau an meinem Standort? (schnell, klappt wenn man an/in der Halle steht)
+async function venueAtPoint(me){
+  const r=await fetch(`${NOMI}/reverse?format=jsonv2&zoom=18&addressdetails=1&accept-language=de&lat=${me.lat}&lon=${me.lng}`);const x=await r.json();
+  if(!x||!x.name||!isVenueKind(x.category||x.class,x.type))return [];
+  const lat=+x.lat,lng=+x.lon;return [{name:x.name,lat,lng,address:nomiAddr(x.address||{}),city:nomiCity(x.address||{}),country:(x.address||{}).country||"",d:distKm(me,{lat,lng})}];
+}
+// 2) Overpass: alle Venues im Umkreis (langsamer, mehrere Server)
 async function osmVenuesNear(me,radiusM){
-  const a="events_venue|events_centre|theatre|arts_centre|concert_hall|music_venue|exhibition_centre|conference_centre|community_centre|nightclub|festival_grounds";
-  const l="stadium|sports_centre|sports_hall";
-  const q=`[out:json][timeout:12];(nwr(around:${radiusM},${me.lat},${me.lng})["name"]["amenity"~"^(${a})$"];nwr(around:${radiusM},${me.lat},${me.lng})["name"]["leisure"~"^(${l})$"];nwr(around:${radiusM},${me.lat},${me.lng})["name"]["building"~"^(stadium|theatre|civic)$"];);out center tags 30;`;
-  const r=await fetch("https://overpass-api.de/api/interpreter?data="+encodeURIComponent(q));
-  const d=await r.json();
+  const q=`[out:json][timeout:8];(nwr(around:${radiusM},${me.lat},${me.lng})["name"]["amenity"~"^(${VENUE_AMENITY})$"];nwr(around:${radiusM},${me.lat},${me.lng})["name"]["leisure"~"^(${VENUE_LEISURE})$"];);out center tags 30;`;
+  const eps=["https://overpass-api.de/api/interpreter","https://maps.mail.ru/osm/tools/overpass/api/interpreter"];
+  const d=await Promise.any(eps.map(u=>fetch(u+"?data="+encodeURIComponent(q)).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()})));
   return (d.elements||[]).map(e=>{const t=e.tags||{};const lat=e.lat??(e.center&&e.center.lat),lng=e.lon??(e.center&&e.center.lon);
     const addr=[[t["addr:street"],t["addr:housenumber"]].filter(Boolean).join(" "),t["addr:postcode"]].filter(Boolean).join(", ");
-    return {name:t.name,lat,lng,address:addr,city:t["addr:city"]||""}}).filter(x=>x.name&&x.lat!=null)
-    .map(x=>({...x,d:distKm(me,x)})).sort((a,b)=>a.d-b.d)
-    .filter((x,i,arr)=>arr.findIndex(y=>norm(y.name)===norm(x.name))===i);
+    return {name:t.name,lat,lng,address:addr,city:t["addr:city"]||"",country:""}}).filter(x=>x.name&&x.lat!=null)
+    .map(x=>({...x,d:distKm(me,x)})).sort((a,b)=>a.d-b.d);
 }
-let trackBusy=false;
+let trackBusy=false, trackState=null;
+function mergeTrackOpts(known,osm){
+  osm=osm.filter((o,i,a)=>a.findIndex(y=>norm(y.name)===norm(o.name))===i)
+    .filter(o=>!known.some(k=>norm(k.v.name)===norm(o.name)||norm(k.v.name+" "+k.v.city)===norm(o.name)||distKm(k.v,o)<0.08));
+  return [...known.map(k=>({kind:"known",v:k.v,d:k.d})),...osm.map(o=>({kind:"osm",o,d:o.d}))].sort((a,b)=>a.d-b.d).slice(0,5);
+}
 async function trackHere(){
   if(trackBusy)return;trackBusy=true;
   toast("📍 Suche Venue in deiner Nähe …");
   try{
     let me;try{me=await getPos(10000)}catch(_){openVenueForm();return}
-    // 1) schon bekannte Venue?
     const known=state.venues.filter(v=>v.lat!=null&&isFinite(v.lat)).map(v=>({v,d:distKm(me,v)})).filter(x=>x.d<=TRACK_RADIUS_KM).sort((a,b)=>a.d-b.d);
-    // 2) Venues aus OpenStreetMap
-    let osm=[];try{osm=await osmVenuesNear(me,Math.round(TRACK_RADIUS_KM*1000))}catch(_){}
-    osm=osm.filter(o=>!known.some(k=>norm(k.v.name)===norm(o.name)||distKm(k.v,o)<0.08));
-    const opts=[...known.map(k=>({kind:"known",v:k.v,d:k.d})),...osm.map(o=>({kind:"osm",o,d:o.d}))].sort((a,b)=>a.d-b.d).slice(0,4);
-    if(!opts.length){toast("Keine Venue in der Nähe gefunden");openVenueHere(me);return}
-    showTrackPop(opts,me);
+    const st=trackState={me,known,osm:[],shown:false};
+    const add=list=>{if(trackState!==st)return;st.osm=[...st.osm,...list];const opts=mergeTrackOpts(st.known,st.osm);
+      if(opts.length){if(!st.shown){st.shown=true;showTrackPop(opts,me)}else if($("#trackPop").classList.contains("on"))updateTrackAlts(opts)}};
+    if(known.length&&known[0].d<0.25)add([]); // bekannte Venue direkt anzeigen
+    const p1=withTimeout(venueAtPoint(me),5000).then(add).catch(()=>{});
+    const p2=withTimeout(osmVenuesNear(me,Math.round(TRACK_RADIUS_KM*1000)),9000).then(add).catch(()=>{});
+    await p1; if(!st.shown&&known.length)add([]);
+    if(!st.shown){await p2;if(!st.shown){toast("Keine Venue in der Nähe gefunden");openVenueHere(me)}}
   }finally{trackBusy=false}
 }
+const trkName=o=>o.kind==="known"?o.v.name:o.o.name, trkCity=o=>o.kind==="known"?o.v.city:(o.o.city||"");
+const trkDist=d=>d<1?Math.round(d*1000)+" m":d.toFixed(1).replace(".",",")+" km";
+function altsHtml(opts){const rest=opts.slice(1);return rest.length?`<small>Oder doch hier?</small>`+rest.map((o,i)=>`<button class="trk-alt" data-i="${i+1}">${esc(trkName(o))}${trkCity(o)?" · "+esc(trkCity(o)):""} <small>${trkDist(o.d)}</small></button>`).join(""):""}
+function updateTrackAlts(opts){const el=$("#trackPop");const first=el._opts[0];
+  // die oben angezeigte Venue bleibt, nur die Alternativen werden ergänzt
+  const rest=opts.filter(o=>trkName(o)!==trkName(first));el._opts=[first,...rest].slice(0,5);
+  el.querySelector(".trk-more").innerHTML=altsHtml(el._opts)}
 function showTrackPop(opts,me){
-  const first=opts[0];const nm=o=>o.kind==="known"?o.v.name:o.o.name;const ct=o=>o.kind==="known"?o.v.city:(o.o.city||"");
-  const fmtD=d=>d<1?Math.round(d*1000)+" m":d.toFixed(1).replace(".",",")+" km";
-  const others=opts.slice(1).map((o,i)=>`<button class="trk-alt" data-i="${i+1}">${esc(nm(o))}${ct(o)?" · "+esc(ct(o)):""} <small>${fmtD(o.d)}</small></button>`).join("");
-  const el=$("#trackPop");
-  el.innerHTML=`<div class="trk-k">🎤 Venue tracken</div><div class="trk-n">${esc(nm(first))}</div><div class="trk-c">${esc(ct(first))}${ct(first)?" · ":""}${fmtD(first.d)} entfernt${first.kind==="known"?` · schon ${(first.v.gigs||[]).length}× gearbeitet`:""}</div>
+  const first=opts[0];
+  const el=$("#trackPop");el._opts=opts;
+  el.innerHTML=`<div class="trk-k">🎤 Venue tracken</div><div class="trk-n">${esc(trkName(first))}</div><div class="trk-c">${esc(trkCity(first))}${trkCity(first)?" · ":""}${trkDist(first.d)} entfernt${first.kind==="known"?` · schon ${(first.v.gigs||[]).length}× gearbeitet`:""}</div>
     <div class="formbtns"><button class="btn" data-x>Andere Venue</button><button class="btn v" data-i="0">Track</button></div>
-    ${others?`<div class="trk-more"><small>Oder doch hier?</small>${others}</div>`:""}`;
+    <div class="trk-more">${altsHtml(opts)}</div>`;
   el.classList.add("on");$("#scrim").classList.add("on");
   const close=()=>{el.classList.remove("on");if(!$("#sheet").classList.contains("on"))$("#scrim").classList.remove("on")};
-  el.onclick=e=>{const b=e.target.closest("button");if(!b)return;close();
+  el.onclick=e=>{const b=e.target.closest("button");if(!b)return;close();trackState=null;
     if(b.hasAttribute("data-x")){openVenueHere(me);return}
-    openTrackForm(opts[+b.dataset.i],me)};
-  $("#scrim").addEventListener("click",close,{once:true});
+    openTrackForm(el._opts[+b.dataset.i],me)};
+  $("#scrim").addEventListener("click",()=>{close();trackState=null},{once:true});
 }
 async function openVenueHere(me){let cp=null;try{const rg=await reverseGeocode(me.lat,me.lng);if(rg.city)cp={city:rg.city,country:rg.country}}catch(_){}
   openVenueForm(null,cp,{lat:me.lat,lng:me.lng,coordSrc:"pick"})}
 async function openTrackForm(opt,me){
   let v;
   if(opt.kind==="known")v=opt.v;
-  else{const o=opt.o;let city=o.city,country="",address=o.address;
-    try{const rg=await reverseGeocode(o.lat,o.lng);city=city||rg.city;country=rg.country;address=address||rg.address}catch(_){}
+  else{const o=opt.o;let city=o.city,country=o.country||"",address=o.address;
+    try{const rg=await reverseGeocode(o.lat,o.lng);city=city||rg.city;country=country||rg.country;address=address||rg.address}catch(_){}
     v={id:uid(),name:o.name,city:city||"",country:country||"",address:address||"",notes:"",gigs:[],lat:o.lat,lng:o.lng,coordSrc:"geo",createdAt:Date.now(),_new:true}}
   const t=today();const dup=(v.gigs||[]).some(g=>g.date===t);
   openSheet("Einsatz tracken",`<form id="tf" autocomplete="off">
