@@ -710,6 +710,8 @@ document.addEventListener("click",async e=>{
   else if(act==="newPlaceIn"&&currentCity){const g=currentCity;openPlaceForm(null,g)}
   else if(act==="newVenueIn"&&currentCity){const g=currentCity;openVenueForm(null,g)}
   else if(act==="openHelp"){openHelp()}
+  else if(act==="fbCancel"){closeSheet()}
+  else if(act==="fbInbox"){openFeedbackInbox()}
   else if(act==="openOnboard"){closeSheet();showOnboarding()}
   else if(act==="endTour"){await endTourDlg();if(sheetMode==="profile")openProfile(state.user.id)}
   else if(act==="startTourDlg"){openSheet("Laufende Tour",`<form id="stf"><label class="f">Name der Tour</label><input class="in" name="t" list="prodList" placeholder="z. B. Let's Dance Tour 2026" required autocomplete="off">
@@ -1197,6 +1199,7 @@ $("#settingsBtn").onclick=()=>{
   openSheet("Einstellungen",`
     <div class="cityhead">Angemeldet als <b>${esc(getUsername()||"–")}</b> · ${esc(state.user&&state.user.email||"")}</div>
     <div class="formbtns" style="margin:0 0 10px"><button class="btn" data-act="changeName">Benutzernamen ändern</button><button class="btn v" data-act="openFriends">${ic("users")} Freunde</button></div>
+    ${state.user&&state.user.id===ADMIN_ID?`<div class="formbtns" style="margin:0 0 6px"><button class="btn" data-act="fbInbox">${ic("inbox")} Feedback-Postfach</button></div>`:""}
     <div class="formbtns" style="margin:0 0 6px"><button class="btn v" data-act="openHelp">${ic("inbox")} Anleitung</button><button class="btn" data-act="openOnboard">Einführung ansehen</button></div>
     <div class="secttl">Tourdaten eintragen</div>
     <p class="hint">Termine aus Webseite, Mail oder Tourplan einfach als Text einfügen – die App erkennt Datum, Stadt und Halle.</p>
@@ -1324,6 +1327,46 @@ function openNameSheet(first){
     if(error){err.textContent=/duplicate|unique/i.test(error.message)?"Der Benutzername ist leider schon vergeben.":/relation|does not exist|schema cache/i.test(error.message)?"Benutzernamen sind in der Datenbank noch nicht eingerichtet.":error.message;return}
     await setUsernameMeta(u);closeSheet();toast("Hallo "+u+"!");};
 }
+
+/* ---------- Feedback ---------- */
+// E-Mail-Weiterleitung über FormSubmit mit geheimem Alias – die echte Adresse steht nirgends im Code.
+const FEEDBACK_ALIAS=""; // wird nach der Bestätigung durch FormSubmit eingetragen
+const ADMIN_ID="5186785d-03ec-49e9-abd7-cce104db65a8";
+function openFeedback(){
+  openSheet("Feedback",`<form id="fbf"><p class="hint">Was fehlt, was nervt, was ist kaputt? Schreib's uns – gern mit Screenshot.</p>
+    <textarea class="in" name="msg" maxlength="4000" required style="min-height:140px" placeholder="Deine Nachricht …"></textarea>
+    <label class="fbfile"><input type="file" accept="image/*" id="fbImg" hidden><span id="fbImgLbl">${ic("camera")} Screenshot anhängen (optional)</span></label>
+    <div id="fbPrev"></div>
+    <div class="formbtns"><button type="button" class="btn" data-act="fbCancel">Abbrechen</button><button type="submit" class="btn v">Senden</button></div></form>`,"form");
+  const fi=$("#fbImg");fi.onchange=()=>{const f=fi.files[0];if(!f)return;$("#fbImgLbl").innerHTML=`${ic("check")} ${esc(f.name.slice(0,40))}`;
+    $("#fbPrev").innerHTML=`<img src="${URL.createObjectURL(f)}" style="max-width:100%;max-height:220px;border-radius:12px;margin-top:8px">`};
+  $("#fbf").onsubmit=async e=>{e.preventDefault();const msg=$("#fbf").msg.value.trim();if(!msg){toast("Bitte eine Nachricht schreiben");return}
+    const btn=$("#fbf").querySelector('[type=submit]');btn.disabled=true;btn.textContent="Sende …";
+    let url=null;
+    try{const f=fi.files[0];
+      if(f){const img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=URL.createObjectURL(f)});
+        const M=1600,sc=Math.min(1,M/Math.max(img.width,img.height)),c=document.createElement("canvas");c.width=Math.round(img.width*sc);c.height=Math.round(img.height*sc);
+        c.getContext("2d").drawImage(img,0,0,c.width,c.height);const blob=await new Promise(r=>c.toBlob(r,"image/jpeg",.85));
+        const path=`${state.user.id}/${Date.now()}-${Math.random().toString(36).slice(2,10)}.jpg`;
+        const up=await sb.storage.from("feedback").upload(path,blob,{contentType:"image/jpeg"});if(up.error)throw up.error;
+        url=sb.storage.from("feedback").getPublicUrl(path).data.publicUrl}
+      const info=`${navigator.userAgent.slice(0,180)} · ${innerWidth}×${innerHeight}`;
+      const {error}=await sb.from("feedback").insert({username:getUsername(),message:msg,screenshot_url:url,info});if(error)throw error;
+      if(FEEDBACK_ALIAS){fetch("https://formsubmit.co/ajax/"+FEEDBACK_ALIAS,{method:"POST",headers:{"Content-Type":"application/json",Accept:"application/json"},
+        body:JSON.stringify({_subject:"Venue Tracker Feedback von "+getUsername(),_template:"table",_captcha:"false",Benutzer:getUsername(),Nachricht:msg,Screenshot:url||"–",Geraet:info})}).catch(()=>{})}
+      closeSheet();toast("Danke für dein Feedback!");
+    }catch(err){console.warn(err);toast("Senden fehlgeschlagen: "+(err.message||err));btn.disabled=false;btn.textContent="Senden"}
+  };
+}
+async function openFeedbackInbox(){
+  const {data,error}=await sb.from("feedback").select("*").order("created_at",{ascending:false}).limit(100);
+  if(error){toast("Feedback konnte nicht geladen werden");return}
+  openSheet(`Feedback (${data.length})`,data.length?data.map(f=>`<div class="note"><div class="nbody"><b>${esc(f.username||"?")}</b> <small class="nt">${new Date(f.created_at).toLocaleString("de-DE")}</small>
+    <div style="white-space:pre-wrap;margin-top:4px">${esc(f.message)}</div>${f.screenshot_url?`<a href="${esc(f.screenshot_url)}" target="_blank" rel="noopener"><img src="${esc(f.screenshot_url)}" style="max-width:100%;max-height:200px;border-radius:10px;margin-top:8px"></a>`:""}</div>
+    <button class="ndel" data-fbdel="${f.id}" aria-label="Löschen">✕</button></div>`).join(""):`<div class="empty">Noch kein Feedback.</div>`,"form");
+}
+document.addEventListener("click",async e=>{const d=e.target.closest("[data-fbdel]");if(!d)return;await sb.from("feedback").delete().eq("id",+d.dataset.fbdel);d.closest(".note").remove()});
+$("#fbBtn").onclick=()=>openFeedback();
 
 /* ---------- Anleitung & Einführung ---------- */
 const HELP=[
