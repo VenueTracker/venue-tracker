@@ -531,3 +531,8 @@ header .verbadge{margin-right:auto}
 .crewshow input{width:19px;height:19px;accent-color:#7341cc;flex:none}
 .crewshow .d{width:84px;flex:none;color:#9fb0c2;font-size:13px;font-variant-numeric:tabular-nums}
 .crewshow .v{min-width:0}.crewshow .v b{display:block;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.crewshow .v small{color:#8fa0b2;font-size:12px}
+
+.cchip.person small{opacity:.75;font-weight:600;margin-left:3px}
+.cchip.person.has{border-color:rgba(181,140,255,.55);color:#e2d4ff}
+.cchip.person.act{background:#7341cc;border-color:#b58cff;color:#fff;box-shadow:0 0 12px rgba(155,107,255,.5)}
+.cchip.person.act::before,.cchip.person::before{content:none}

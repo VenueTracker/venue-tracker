@@ -957,45 +957,51 @@ function openCrewEdit(vid,gid,production){
   const fr=acceptedFriends();
   if(!fr.length){openSheet("Kollegen hinzufügen",`<div class="empty"><b>Noch keine Freunde</b>Lade zuerst Kollegen ein – tippe oben auf deinen Namen und dann auf „Freunde einladen“.</div>`,"form");return}
   let one=null;if(vid){const v=state.venues.find(x=>x.id===vid);const g=v&&(v.gigs||[]).find(x=>x.id===gid);if(!g)return;one={v,g};production=(g.production||"").trim()}
-  const tour=production?tourGigRefs(production):[];
-  const scope0=one?"one":"tour";
-  const render=scope=>{
-    const refs=scope==="one"?[one]:tour;
-    // vorausgewählt: wer bei allen betroffenen Shows dabei ist
-    const pre=fr.filter(f=>refs.length&&refs.every(r=>(r.g.with||[]).some(c=>c.id===f.other_id))).map(f=>f.other_id);
-    openSheet("Kollegen hinzufügen",`<div class="cityhead">${one&&scope==="one"?`${esc(one.v.name)} · ${fmtDate(one.g.date)}`:`${ic("ticket")} ${esc(production)}`}</div>
-      ${one&&tour.length>1?`<div class="seg" id="crewScope"><button type="button" data-sc="one" class="${scope==="one"?"on":""}">Nur diese Show</button><button type="button" data-sc="tour" class="${scope==="tour"?"on":""}">Tour (${tour.length} Shows)</button></div>`:""}
-      <label class="f">${ic("users")} Wer war dabei?</label>${crewFieldHtml(pre)}
-      ${scope==="tour"&&refs.length>1?`<label class="f">Bei welchen Shows? <span class="crewall"><a href="#" data-cs="all">alle</a> · <a href="#" data-cs="none">keine</a></span></label>
-        <div class="crewshows">${[...refs].sort((a,b)=>(a.g.date||"").localeCompare(b.g.date||"")).map(r=>`<label class="crewshow"><input type="checkbox" data-cgid="${esc(r.g.id)}" checked><span class="d">${r.g.date?fmtDate(r.g.date):"–"}</span><span class="v"><b>${esc(r.v.name)}</b><small>${esc(r.v.city)}${(r.g.with||[]).length?" · "+esc(crewText(r.g)):""}</small></span></label>`).join("")}</div>
-        <div class="pfhint">Wer nur bei einem Teil der Tour dabei war: Häkchen bei den anderen Shows einfach entfernen.</div>`:""}
-      <div class="formbtns"><button class="btn" data-act="crewCancel">Abbrechen</button><button class="btn v" id="crewSave">Speichern</button></div>`,"form");
-    const sc=$("#crewScope");if(sc)sc.onclick=e=>{const b=e.target.closest("[data-sc]");if(b)render(b.dataset.sc)};
-    const ca=$("#sheetBody").querySelector(".crewall");if(ca)ca.onclick=e=>{const a=e.target.closest("[data-cs]");if(!a)return;e.preventDefault();
-      $("#sheetBody").querySelectorAll("[data-cgid]").forEach(x=>x.checked=a.dataset.cs==="all")};
+  const tour=(production?tourGigRefs(production):[]).sort((a,b)=>(a.g.date||"").localeCompare(b.g.date||""));
+  // Auswahl pro Person: friendId -> Set(gigIds)
+  const sel=new Map(fr.map(f=>[f.other_id,new Set(tour.filter(r=>(r.g.with||[]).some(c=>c.id===f.other_id)).map(r=>r.g.id))]));
+  if(one&&!tour.some(r=>r.g.id===one.g.id))tour.push(one);
+  let scope=one?"one":"tour",active=fr[0].other_id;
+  const render=()=>{
+    const head=`<div class="cityhead">${scope==="one"?`${esc(one.v.name)} · ${fmtDate(one.g.date)}`:`${ic("ticket")} ${esc(production)} · ${tour.length} Shows`}</div>
+      ${one&&tour.length>1?`<div class="seg" id="crewScope"><button type="button" data-sc="one" class="${scope==="one"?"on":""}">Nur diese Show</button><button type="button" data-sc="tour" class="${scope==="tour"?"on":""}">Ganze Tour</button></div>`:""}`;
+    let body;
+    if(scope==="one"){
+      body=`<label class="f">${ic("users")} Wer war bei dieser Show dabei?</label><div class="crew-field">${fr.map(f=>`<button type="button" class="cchip pick ${sel.get(f.other_id).has(one.g.id)?"on":""}" data-one="${f.other_id}">${esc(f.username)}</button>`).join("")}</div>`;
+    }else{
+      const A=sel.get(active);
+      body=`<label class="f">${ic("users")} 1. Kollegen wählen</label>
+        <div class="crew-field">${fr.map(f=>{const n=sel.get(f.other_id).size;return `<button type="button" class="cchip person ${f.other_id===active?"act":""} ${n?"has":""}" data-person="${f.other_id}">${esc(f.username)} <small>${n}/${tour.length}</small></button>`}).join("")}</div>
+        <label class="f">2. Bei welchen Shows war <b style="color:#c9a7ff">${esc(fr.find(f=>f.other_id===active).username)}</b> dabei? <span class="crewall"><a href="#" data-cs="all">alle</a> · <a href="#" data-cs="none">keine</a></span></label>
+        <div class="crewshows">${tour.map(r=>`<label class="crewshow"><input type="checkbox" data-cgid="${esc(r.g.id)}" ${A.has(r.g.id)?"checked":""}><span class="d">${r.g.date?fmtDate(r.g.date):"–"}</span><span class="v"><b>${esc(r.v.name)}</b><small>${esc(r.v.city)}</small></span></label>`).join("")}</div>
+        <div class="pfhint">Erst einen Kollegen antippen, dann seine Shows abhaken – dann den nächsten. Zahl am Namen = Shows dabei.</div>`;
+    }
+    openSheet("Kollegen eintragen",head+body+`<div class="formbtns"><button class="btn" data-act="crewCancel">Abbrechen</button><button class="btn v" id="crewSave">Speichern</button></div>`,"form");
+    const sb2=$("#sheetBody");
+    const sc=$("#crewScope");if(sc)sc.onclick=e=>{const b=e.target.closest("[data-sc]");if(b){scope=b.dataset.sc;render()}};
+    sb2.querySelectorAll("[data-one]").forEach(b=>b.onclick=e=>{e.stopPropagation();const S=sel.get(b.dataset.one);S.has(one.g.id)?S.delete(one.g.id):S.add(one.g.id);b.classList.toggle("on",S.has(one.g.id))});
+    sb2.querySelectorAll("[data-person]").forEach(b=>b.onclick=e=>{e.stopPropagation();active=b.dataset.person;const st=sb2.scrollTop;render();$("#sheetBody").scrollTop=st});
+    sb2.querySelectorAll("[data-cgid]").forEach(x=>x.onchange=()=>{const A=sel.get(active);x.checked?A.add(x.dataset.cgid):A.delete(x.dataset.cgid);
+      const chip=sb2.querySelector(`[data-person="${active}"] small`);if(chip)chip.textContent=`${A.size}/${tour.length}`;sb2.querySelector(`[data-person="${active}"]`).classList.toggle("has",A.size>0)});
+    const ca=sb2.querySelector(".crewall");if(ca)ca.onclick=e=>{const a=e.target.closest("[data-cs]");if(!a)return;e.preventDefault();const A=sel.get(active);
+      tour.forEach(r=>a.dataset.cs==="all"?A.add(r.g.id):A.delete(r.g.id));const st=sb2.scrollTop;render();$("#sheetBody").scrollTop=st};
     $("#crewSave").onclick=async()=>{
-      const boxes=[...$("#sheetBody").querySelectorAll("[data-cgid]")];
-      const useRefs=boxes.length?refs.filter(r=>boxes.some(b=>b.checked&&b.dataset.cgid===r.g.id)):refs;
-      if(!useRefs.length){toast("Bitte mindestens eine Show auswählen");return}
-      const sel=readCrew($("#sheetBody"));const selIds=sel.map(c=>c.id);const removed=pre.filter(id=>!selIds.includes(id));
-      const byVenue=new Map();let changedGigs=0;const fresh=[];
-      for(const r of useRefs){const v=byVenue.get(r.v.id)||{...r.v,gigs:(r.v.gigs||[]).map(x=>({...x}))};
-        const g=v.gigs.find(x=>x.id===r.g.id);if(!g)continue;
-        const before=(g.with||[]).map(c=>c.id).join(",");
-        let w=(g.with||[]).filter(c=>!removed.includes(c.id));
-        for(const c of sel)if(!w.some(x=>x.id===c.id)){w.push(c);fresh.push({v,g,c})}
-        g.with=w;if(w.map(c=>c.id).join(",")!==before)changedGigs++;byVenue.set(v.id,v)}
+      const refs=scope==="one"?[one]:tour;const byVenue=new Map();let changedGigs=0;const fresh=[];
+      for(const r of refs){const v=byVenue.get(r.v.id)||{...r.v,gigs:(r.v.gigs||[]).map(x=>({...x}))};const g=v.gigs.find(x=>x.id===r.g.id);if(!g)continue;
+        const before=(g.with||[]).map(c=>c.id).sort().join(",");
+        // Freunde laut Auswahl setzen, andere Einträge (z. B. ehemalige Freunde) unverändert lassen
+        let w=(g.with||[]).filter(c=>!sel.has(c.id));
+        for(const f of fr)if(sel.get(f.other_id).has(g.id)){w.push({id:f.other_id,name:f.username});if(!(r.g.with||[]).some(c=>c.id===f.other_id))fresh.push({v,g,c:{id:f.other_id,name:f.username}})}
+        g.with=w;if(w.map(c=>c.id).sort().join(",")!==before)changedGigs++;byVenue.set(v.id,v)}
       if(!changedGigs){closeSheet();toast("Nichts geändert");return}
       $("#crewSave").disabled=true;
       for(const v of byVenue.values()){try{await save("venues",v)}catch(_){}}
-      // nur für aktuelle Shows benachrichtigen, nicht für jede alte Tour-Show
-      const recent=fresh.filter(x=>x.g.date>=addDays(today(),-10));
-      const byFriend=new Map();recent.forEach(x=>{if(!byFriend.has(x.c.id))byFriend.set(x.c.id,x)});
+      const recent=fresh.filter(x=>x.g.date>=addDays(today(),-10));const byFriend=new Map();recent.forEach(x=>{if(!byFriend.has(x.c.id))byFriend.set(x.c.id,x)});
       byFriend.forEach(x=>notifyCrew(x.v,{...x.g,with:[x.c]}));
       closeSheet();toast(`Kollegen bei ${changedGigs} Show${changedGigs>1?"s":""} aktualisiert`);
     };
   };
-  render(scope0);
+  render();
 }
 document.addEventListener("click",e=>{if(e.target.closest('[data-act="crewCancel"]'))closeSheet()});
 
@@ -1338,8 +1344,9 @@ function openNameSheet(first){
 }
 
 /* ---------- Version & Neuigkeiten ---------- */
-const APP_VERSION="0.9.1";
+const APP_VERSION="0.9.2";
 const CHANGELOG=[
+ {v:"0.9.2",d:"05.12.2026",items:["Kollegen pro Person und Show eintragen: z. B. Fabian die ganze Tour, Simon nur 2 Shows"]},
  {v:"0.9.1",d:"05.12.2026",items:["Kollegen bei einer Tour nur für einzelne Shows eintragen – Häkchen pro Show"]},
  {v:"0.9.0",d:"05.12.2026",items:["Versionsnummer und diese Neuigkeiten-Liste oben neben dem Namen","Feedback-Knopf auf der Karte – mit Text und Screenshot","Instagram-Name im Profil","Produktionen bearbeiten: umbenennen, zusammenlegen, Tour/Einzeljob, löschen","Freunde von Freunden im Profil sehen und anfragen","Anleitung in den Einstellungen und Einführung für neue Nutzer","Gemeinsame Einsätze nach Touren zusammengefasst","„Gerade auf Tour“ im Profil und in der Freundesliste","„Mit dabei“ markiert niemanden mehr automatisch"]},
  {v:"0.8.0",d:"05.12.2026",items:["Mehrere Termine auf einmal einfügen – Tourdaten als Text","Schnell-Eintrag mit „Speichern & nächster“","Über 115 Hallen auch unter alten Namen auffindbar (z. B. O2 World, Sparkassen-Arena)","Kollegen nachträglich für eine Show oder die ganze Tour eintragen","Venues sortieren: meiste Einsätze oder A–Z","Hallensuche direkt im Import"]},
