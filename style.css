@@ -329,3 +329,12 @@ nav.tabs button[hidden]{display:none}
 .fn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
 .ftag{font-size:12.5px;color:#9fb0c2}
 .fempty{color:#7d8fa1;font-size:13.5px;padding:6px 2px 12px}
+
+/* Mit dabei */
+.crew-field{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.cchip{border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.04);color:#b8c4d0;border-radius:999px;padding:7px 12px;font:inherit;font-size:13.5px;font-weight:600}
+.cchip.on{background:#7341cc;border-color:#b58cff;color:#fff}
+.cchip.on::before{content:"✓ "}
+.gigs small.crew{color:#b9a3e6}
+.fsub{display:block;font-weight:400;font-size:12px;color:#8fa0b2}
+.crewlbl{font-size:12.5px;color:#8fa0b2;margin-top:8px}
