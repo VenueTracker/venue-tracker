@@ -630,11 +630,18 @@ function friendName(id,fallback){const f=friends.find(x=>x.other_id===id);return
 function crewText(g){return (g.with||[]).map(c=>friendName(c.id,c.name)).join(", ")}
 function sharedGigsHtml(id,name){
   const rows=[];for(const v of state.venues)for(const g of (v.gigs||[]))if((g.with||[]).some(c=>c.id===id))rows.push({v,g});
-  rows.sort((a,b)=>(b.g.date||"").localeCompare(a.g.date||""));
   if(!rows.length)return `<div class="fempty">Noch nichts zusammen eingetragen – wähle ${esc(name)} beim nächsten Einsatz unter „Mit dabei“ aus.</div>`;
-  const venues=new Set(rows.map(r=>r.v.id)).size;
-  return `<div class="fempty" style="padding-bottom:6px">${rows.length}× zusammen gearbeitet · ${venues} Venue${venues>1?"s":""}</div>
-    <ul class="tourlist">${rows.map(r=>`<li data-act="venueDetail" data-id="${esc(r.v.id)}"><span class="d">${r.g.date?fmtDate(r.g.date):"–"}</span><span class="v"><b>${esc(r.v.name)}</b><small>${esc(r.v.city)} · ${esc(r.g.production||"–")}</small></span></li>`).join("")}</ul>`;
+  // nach Produktion zusammenfassen: Touren als ein Eintrag, Einzeljobs einzeln
+  const by=new Map();rows.forEach(r=>{const p=(r.g.production||"–").trim();if(!by.has(p))by.set(p,[]);by.get(p).push(r)});
+  const groups=[...by.entries()].map(([p,list])=>{list.sort((a,b)=>(a.g.date||"").localeCompare(b.g.date||""));
+    return {p,list,first:list[0].g.date||"",last:list[list.length-1].g.date||"",tour:list.length>1||list.some(r=>r.g.kind==="tour")}})
+    .sort((a,b)=>b.last.localeCompare(a.last));
+  const venues=new Set(rows.map(r=>r.v.id)).size,tours=groups.filter(g=>g.tour).length,singles=groups.length-tours;
+  const li=r=>`<li data-act="venueDetail" data-id="${esc(r.v.id)}"><span class="d">${r.g.date?fmtDate(r.g.date):"–"}</span><span class="v"><b>${esc(r.v.name)}</b><small>${esc(r.v.city)}</small></span></li>`;
+  return `<div class="fempty" style="padding-bottom:6px">${rows.length}× zusammen gearbeitet · ${tours?`${tours} Tour${tours>1?"en":""}`:""}${tours&&singles?" · ":""}${singles?`${singles} Einzeljob${singles>1?"s":""}`:""} · ${venues} Venue${venues>1?"s":""}</div>
+    <div class="sharedlist">${groups.map(gr=>gr.tour
+      ?`<details class="sharedtour"><summary><span class="stic">${ic("ticket")}</span><span class="stt"><b>${esc(gr.p)}</b><small>${fmtRange(gr.first,gr.last)} · ${gr.list.length} Shows zusammen</small></span><span class="badge v">${gr.list.length}×</span></summary><ul class="tourlist">${gr.list.map(li).join("")}</ul></details>`
+      :`<div class="sharedone" data-act="venueDetail" data-id="${esc(gr.list[0].v.id)}"><span class="stic">${ic("mic")}</span><span class="stt"><b>${esc(gr.p)}</b><small>${fmtDate(gr.first)} · ${esc(gr.list[0].v.name)}, ${esc(gr.list[0].v.city)}</small></span></div>`).join("")}</div>`;
 }
 function openFriendDetail(id){
   const f=friends.find(x=>x.other_id===id);const name=f?f.username:"?";
