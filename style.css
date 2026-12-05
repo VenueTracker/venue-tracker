@@ -647,3 +647,6 @@ header .verbadge{margin-right:auto}
 
 .impfmt{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;margin:0 0 10px;padding:8px 10px;border-radius:10px;background:rgba(110,170,255,.1);border:1px solid rgba(110,170,255,.25)}
 .impfmt b{flex:1}
+
+.improw.linked{border-color:rgba(111,209,154,.35)}
+.impok{display:block;color:#6fd19a;font-size:12px;margin-top:6px}

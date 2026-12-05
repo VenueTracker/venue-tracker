@@ -1250,16 +1250,26 @@ function captureImpOpts(){const p=$("#impProd");if(!p)return;impOpts={prod:p.val
 function renderImport(){
   captureImpOpts();
   const ok=importRows.filter(r=>!r.skip);const skipped=importRows.length-ok.length;
+  // Neue Hallen aus anderen Zeilen – damit man sie bei den Folgeterminen direkt auswählen kann
+  const newSrc=impNewSources();
+  ok.forEach(r=>{if(r.sel===-3){const s=importRows[r.link];if(!s||s.sel!==-1){r.sel=-1;r.guess={...r.guess,...(s?impGuessCopy(s.guess):{})}}}});
   const rows=ok.map(r=>{const i=importRows.indexOf(r);
-    const opts=r.cands.map((c,k)=>`<option value="${k}" ${r.sel===k?"selected":""}>${esc(impVenueLabel(c))}</option>`).join("")+`<option value="-2">🔍 Andere Halle${impCity(r)?" in "+esc(impCity(r)):""} suchen …</option><option value="-1" ${r.sel===-1?"selected":""}>➕ Neue Venue anlegen …</option>`;
-    return `<div class="improw ${r.on?"":"off"} ${r.unsure&&r.sel!==-1?"unsure":""}" data-ir="${i}">
+    const city=norm(impCity(r));
+    const nopts=newSrc.filter(s=>s.i!==i).sort((x,y)=>(norm(y.city)===city)-(norm(x.city)===city))
+      .map(s=>`<option value="L${s.i}" ${r.sel===-3&&impSrcKey(importRows[r.link]||{guess:{}})===s.key?"selected":""}>➕ ${esc(s.name)} · ${esc(s.city)} (neu)</option>`).join("");
+    const opts=nopts+r.cands.map((c,k)=>`<option value="${k}" ${r.sel===k?"selected":""}>${esc(impVenueLabel(c))}</option>`).join("")+`<option value="-2">🔍 Andere Halle${impCity(r)?" in "+esc(impCity(r)):""} suchen …</option><option value="-1" ${r.sel===-1?"selected":""}>➕ Neue Venue anlegen …</option>`;
+    const sameCity=r.sel===-1&&r.guess.name&&r.guess.city?ok.filter(o=>impLinkable(o,i,r.guess.city)):[];
+    return `<div class="improw ${r.on?"":"off"} ${r.unsure&&r.sel!==-1&&r.sel!==-3?"unsure":""} ${r.sel===-3?"linked":""}" data-ir="${i}">
       <label class="impchk"><input type="checkbox" data-irf="on" ${r.on?"checked":""}></label>
       <div class="impbody"><div class="row"><input class="in" type="date" data-irf="date" value="${r.date}"><select class="in" data-irf="sel">${opts}</select></div>
       ${r.sel===-1?`<div class="impnew"><div class="impnewttl">${ic("plus")} Neue Venue</div>
         <div class="row"><input class="in" data-irf="nname" placeholder="Name der Halle *" value="${esc(r.guess.name)}"><input class="in" data-irf="ncity" placeholder="Stadt *" value="${esc(r.guess.city)}"></div>
         <input class="in" data-irf="naddr" placeholder="Adresse (optional)" value="${esc(r.guess.address||"")}" style="margin-top:6px">
         <div class="impgeo">${r.guess.lat!=null?`<span class="ok">✓ Kartenpunkt: ${esc(r.guess.address||[r.guess.name,r.guess.city].filter(Boolean).join(", "))}</span>`:`<span class="no">Noch kein genauer Kartenpunkt – wird beim Speichern gesucht</span>`}<button type="button" class="btn sm" data-irgeo="${i}">${ic("search")} Genau finden</button></div>
-        ${r.geoRes?`<div class="impfind">${r.geoRes}</div>`:""}</div>`
+        ${r.geoRes?`<div class="impfind">${r.geoRes}</div>`:""}
+        ${sameCity.length?`<button type="button" class="btn sm v" data-irall="${i}" style="margin-top:8px">${ic("check")} Auch für ${sameCity.length} weitere${sameCity.length>1?"":"n"} Termin${sameCity.length>1?"e":""} in ${esc(r.guess.city)} übernehmen</button>`:""}
+        ${(()=>{const n=ok.filter(o=>o.sel===-3&&o.link===i).length;return n?`<small class="impok">✓ Wird auch für ${n} weitere${n>1?"":"n"} Termin${n>1?"e":""} verwendet</small>`:""})()}</div>`
+      :r.sel===-3?`<small class="impok">✓ Neue Halle aus einem anderen Termin – wird nur einmal angelegt</small>`
       :(r.unsure||!r.cands.length?`<button type="button" class="btn sm impnewbtn" data-irnew="${i}">${ic("plus")} Halle fehlt? Neu anlegen</button>`:"")}
       ${r.find?`<div class="impfind">${r.find}</div>`:""}
       <small class="impline">${esc(r.line)}${r.unsure&&r.sel!==-1?" – bitte Halle prüfen":""}</small></div></div>`}).join("");
@@ -1275,11 +1285,12 @@ function renderImport(){
   $("#impKind").onclick=e=>{const b=e.target.closest("[data-ik]");if(!b)return;$("#impKind").querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b))};
   $("#impList").onchange=e=>{const row=e.target.closest("[data-ir]");if(!row)return;const r=importRows[+row.dataset.ir];const f=e.target.dataset.irf;
     if(f==="on"){r.on=e.target.checked;row.classList.toggle("off",!r.on)}else if(f==="date")r.date=e.target.value;
+    else if(f==="sel"&&e.target.value[0]==="L"){r.sel=-3;r.link=+e.target.value.slice(1);r.unsure=false;r.find=null;renderImport()}
     else if(f==="sel"){const v=+e.target.value;
       if(v===-2){const city=impCity(r);if(!city){toast("Keine Stadt erkannt – bitte „Neue Venue anlegen“ wählen und die Stadt eintragen");e.target.value=String(r.sel);return}
         if(!r.guess.city)r.guess.city=city;r.find=impFindHtml(+row.dataset.ir,venuesInCity(city),null);renderImport();return}
       r.sel=v;r.unsure=false;r.find=null;renderImport()}
-    else if(f==="nname"||f==="ncity"||f==="naddr"){const k={nname:"name",ncity:"city",naddr:"address"}[f];if(r.guess[k]!==e.target.value){r.guess[k]=e.target.value;if(r.guess.lat!=null){r.guess.lat=r.guess.lng=null;r.guess.country=r.guess.country||"";renderImport();return}}}
+    else if(f==="nname"||f==="ncity"||f==="naddr"){const k={nname:"name",ncity:"city",naddr:"address"}[f];if(r.guess[k]!==e.target.value){r.guess[k]=e.target.value;if(r.guess.lat!=null){r.guess.lat=r.guess.lng=null;r.guess.country=r.guess.country||""}renderImport();return}}
     const n=importRows.filter(x=>!x.skip&&x.on).length;const sb2=document.querySelector('[data-act="impSave"]');if(sb2)sb2.textContent=`${n} Einsätze speichern`};
 }
 // Venues in der Stadt zeigen (eigene, Kollegen, Verzeichnis) + Online-Suche, falls der Name veraltet ist
@@ -1307,6 +1318,9 @@ document.addEventListener("click",async e=>{
   else if(e.target.closest("[data-irnew]")){const i=+e.target.closest("[data-irnew]").dataset.irnew;const r=importRows[i];
     if(!r.guess.city)r.guess.city=impCity(r);r.sel=-1;r.unsure=false;r.find=null;renderImport();
     setTimeout(()=>{const el=document.querySelector(`[data-ir="${i}"] [data-irf="nname"]`);if(el){el.scrollIntoView({block:"center",behavior:"smooth"});if(!el.value)el.focus()}},50)}
+  else if(e.target.closest("[data-irall]")){const i=+e.target.closest("[data-irall]").dataset.irall;const r=importRows[i];let n=0;
+    importRows.forEach((o,k)=>{if(!o.skip&&impLinkable(o,i,r.guess.city)){o.sel=-3;o.link=i;o.unsure=false;o.find=null;n++}});
+    renderImport();toast(`${n} Termin${n>1?"e":""} übernommen`)}
   else if(e.target.closest("[data-irgeo]")){const b=e.target.closest("[data-irgeo]");const i=+b.dataset.irgeo;const r=importRows[i];
     if(!r.guess.name||!r.guess.city){toast("Bitte Name und Stadt eintragen");return}
     b.disabled=true;b.textContent="Suche …";r.geoRes=await impGeoHtml(i);renderImport()}
@@ -1333,9 +1347,22 @@ async function saveImport(){
   impSaving=true;const sbtn=document.querySelector('[data-act="impSave"]');if(sbtn){sbtn.disabled=true;sbtn.textContent="Speichere …"}
   try{await saveImportInner(production)}finally{impSaving=false;const b2=document.querySelector('[data-act="impSave"]');if(b2&&b2.isConnected){b2.disabled=false;b2.textContent=`${importRows.filter(x=>!x.skip&&x.on).length} Einsätze speichern`}}
 }
+// Termin, der die neue Halle aus Zeile i übernehmen kann: gleiche Stadt, Halle unsicher/unbekannt, nicht selbst Quelle für andere
+function impLinkable(o,i,city){const k=importRows.indexOf(o);if(k===i||!o.on||o.skip)return false;
+  if(o.sel===-3&&o.link===i)return false;
+  if(o.sel===-1&&importRows.some(x=>x.sel===-3&&x.link===k))return false;
+  if(!(o.sel===-1||o.unsure||!o.cands.length))return false;
+  return norm(o.sel===-1?(o.guess.city||impCity(o)):impCity(o))===norm(city)}
+function impGuessCopy(g){return {name:g.name,city:g.city,country:g.country,address:g.address,lat:g.lat,lng:g.lng}}
+function impSrcKey(r){return norm((r.guess.name||"").trim())+"|"+norm((r.guess.city||"").trim())}
+function impNewSources(){const seen=new Set(),out=[];
+  importRows.forEach((r,i)=>{if(r.skip||r.sel!==-1||!(r.guess.name||"").trim()||!(r.guess.city||"").trim())return;const key=impSrcKey(r);if(seen.has(key))return;seen.add(key);
+    out.push({i,key,name:r.guess.name.trim(),city:r.guess.city.trim()})});return out}
 async function saveImportInner(production){
   const kind=$("#impKind .on").dataset.ik;const crew=readCrew($("#sheetBody"));
   const rows=importRows.filter(r=>!r.skip&&r.on);if(!rows.length){toast("Keine Termine ausgewählt");return}
+  // verknüpfte Termine übernehmen die neue Halle ihrer Quellzeile (wird dann nur einmal angelegt)
+  for(const r of rows)if(r.sel===-3){const s=importRows[r.link];if(s)r.guess={...r.guess,...impGuessCopy(s.guess)};r.sel=-1}
   const changed=new Map(); // venueId -> venue
   const getOwn=id=>changed.get(id)||state.venues.find(v=>v.id===id);
   let added=0,dup=0;const bad=[];
@@ -1616,8 +1643,9 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if
 document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle("on",b.dataset.lang===LANG));
 
 /* ---------- Version & Neuigkeiten ---------- */
-const APP_VERSION="0.9.13";
+const APP_VERSION="0.9.14";
 const CHANGELOG=[
+ {v:"0.9.14",d:"05.12.2026",items:["Tour-Import: eine neu angelegte Halle kann bei den Folgeterminen direkt ausgewählt werden – oder mit einem Tipp für alle Termine in der Stadt übernommen"]},
  {v:"0.9.13",d:"05.12.2026",items:["Tour-Import erkennt mehr Datumsformate: US-Datum (MM/TT/JJ), ISO, „Dec 5, 2026“, „5th December“ – mit Umschalter Tag/Monat"]},
  {v:"0.9.12",d:"05.12.2026",items:["Touren nachträglich bearbeiten: „+ Show“ fügt auch beendeten Touren weitere Shows hinzu"]},
  {v:"0.9.11",d:"05.12.2026",items:["Einzelnen Einsatz bearbeiten: Datum, Halle, Produktion und Notiz ändern (Stift-Symbol in der Tour und bei der Venue)"]},
