@@ -1208,8 +1208,14 @@ async function impGeoHtml(i){const r=importRows[i];const res=await impGeoSearch(
   if(!r._geo.length)return `<div class="fempty">Nichts gefunden – du kannst trotzdem speichern (Punkt in der Stadtmitte) oder die Adresse ergänzen.</div>`;
   return r._geo.map((x,k)=>`<button type="button" class="geo-item" data-irgp="${i}" data-k="${k}"><b>${esc(x.name||x.address||x.city)}</b><small>${esc([x.address,x.city,x.country].filter(Boolean).join(", "))}</small></button>`).join("");
 }
+let impSaving=false;
 async function saveImport(){
+  if(impSaving)return; // Doppeltippen während der Kartenpunkt-Suche hat Hallen mehrfach angelegt
   const production=($("#impProd").value||"").trim();if(!production){toast("Bitte die Produktion / Tour eintragen");$("#impProd").focus();return}
+  impSaving=true;const sbtn=document.querySelector('[data-act="impSave"]');if(sbtn){sbtn.disabled=true;sbtn.textContent="Speichere …"}
+  try{await saveImportInner(production)}finally{impSaving=false;const b2=document.querySelector('[data-act="impSave"]');if(b2&&b2.isConnected){b2.disabled=false;b2.textContent=`${importRows.filter(x=>!x.skip&&x.on).length} Einsätze speichern`}}
+}
+async function saveImportInner(production){
   const kind=$("#impKind .on").dataset.ik;const crew=readCrew($("#sheetBody"));
   const rows=importRows.filter(r=>!r.skip&&r.on);if(!rows.length){toast("Keine Termine ausgewählt");return}
   const changed=new Map(); // venueId -> venue
@@ -1222,20 +1228,26 @@ async function saveImport(){
       else{const o=c.c;v=[...changed.values()].find(x=>x.lat!=null&&distKm(x,o)<0.15)||state.venues.find(x=>x.lat!=null&&distKm(x,o)<0.15);
         if(!v)v={id:uid(),name:o.name,city:o.city,country:o.country,address:o.address||"",notes:"",gigs:[],lat:o.lat,lng:o.lng,coordSrc:"geo",createdAt:Date.now()};}}
     else{const name=(r.guess.name||"").trim(),city=(r.guess.city||"").trim();if(!name||!city){bad.push(r.line);continue}
-      v=[...changed.values(),...state.venues].find(x=>norm(x.name)===norm(name)&&norm(x.city)===norm(city));
+      const known=()=>[...changed.values(),...state.venues];
+      v=known().find(x=>norm(x.name)===norm(name)&&norm(x.city)===norm(city));
       if(!v){const g=r.guess;
         if(g.lat==null){const btn=document.querySelector('[data-act="impSave"]');if(btn)btn.textContent=`Suche Kartenpunkt für ${name} …`;
           const res=await impGeoSearch({name,city,address:g.address});const m0=findCity(city);
           const hit=res.find(x=>!m0||distKm(m0,x)<40);if(hit)Object.assign(g,{lat:hit.lat,lng:hit.lng,address:g.address||hit.address,country:g.country||hit.country});}
         const m=findCity(city);
-        v={id:uid(),name,city:m?m.city:city,country:g.country||(m?m.country:"Deutschland"),address:(g.address||"").trim(),notes:"",gigs:[],
+        // gleiche Halle schon vorhanden (anderer Schreibweise, gleicher Punkt)? Dann die nehmen
+        // (nur wenn auch der Name ähnlich ist – Porsche-Arena und Schleyer-Halle liegen z. B. nur 100 m auseinander)
+        const words=s=>norm(s).split(/[^a-z0-9]+/).filter(w=>w.length>=4&&!["arena","halle","hall","stadion","theater","club","the"].includes(w));
+        const similar=(x)=>{const A=words(x.name),B=words(name);return norm(x.name).includes(norm(name))||norm(name).includes(norm(x.name))||A.some(w=>B.includes(w))};
+        if(g.lat!=null)v=known().find(x=>x.lat!=null&&isFinite(x.lat)&&x.coordSrc!=="list"&&distKm(x,{lat:g.lat,lng:g.lng})<0.3&&similar(x));
+        if(!v)v={id:uid(),name,city:m?m.city:city,country:g.country||(m?m.country:"Deutschland"),address:(g.address||"").trim(),notes:"",gigs:[],
            lat:g.lat!=null?g.lat:(m?m.lat:null),lng:g.lng!=null?g.lng:(m?m.lng:null),coordSrc:g.lat!=null?"geo":(m?"list":undefined),createdAt:Date.now()}}}
     v={...v,gigs:[...(v.gigs||[])]};
     if(v.gigs.some(g=>g.date===r.date&&g.production===production)){dup++;changed.set(v.id,v);continue}
     v.gigs.push({id:uid(),date:r.date,production,note:"",kind,with:crew});added++;changed.set(v.id,v);
   }
   if(bad.length){toast(`Bei ${bad.length} Zeile(n) fehlt Hallenname oder Stadt`);return}
-  const btn=document.querySelector('[data-act="impSave"]');if(btn){btn.disabled=true;btn.textContent="Speichere …"}
+  const btn=document.querySelector('[data-act="impSave"]');if(btn)btn.textContent="Speichere …";
   for(const v of changed.values()){try{await save("venues",v)}catch(_){}}
   closeSheet();setTab("venues");toast(`${added} Einsätze eingetragen${dup?` · ${dup} gab es schon`:""}`);
 }
