@@ -1040,7 +1040,7 @@ function openNameSheet(first){
 }
 
 /* ---------- Profile ---------- */
-const TRADES=["Licht","Audio","Video / LED","Rigging","Bühnenbau","Backline","FOH","Monitor","Stage Management","Produktionsleitung","Tourmanagement","Strom / Elektrik","Pyro / SFX","Laser","Kamera","Transport / Trucking","Catering","Security","Merch","Sonstiges"];
+const TRADES=["Licht","Audio","Video / LED","Rigging","Fly Tech","Bühnenbau","Backline","FOH","Monitor","Stage Management","Produktionsleitung","Tourmanagement","Strom / Elektrik","Pyro / SFX","Laser","Kamera","Transport / Trucking","Catering","Security","Merch","Sonstiges"];
 const QUALS=["Fachkraft für Veranstaltungstechnik","Meister für Veranstaltungstechnik","Elektrofachkraft","EFKffT","SKT A","SKT B","Sachkundiger Traversen","Höhenrettung","Hubarbeitsbühne / IPAF","PASMA","Staplerschein","Erste Hilfe","Brandschutzhelfer","Führerschein C/CE","Pyrotechnik (Befähigungsschein)","Laserschutzbeauftragter"];
 let myProfile=null;
 function avatarHtml(url,name,cls){return url?`<img class="fav${cls?" "+cls:""}" src="${esc(url)}" alt="">`:`<span class="fav${cls?" "+cls:""}">${esc((name||"?").slice(0,1).toUpperCase())}</span>`}
