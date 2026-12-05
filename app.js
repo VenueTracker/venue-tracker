@@ -964,14 +964,22 @@ function openCrewEdit(vid,gid,production){
     // vorausgewählt: wer bei allen betroffenen Shows dabei ist
     const pre=fr.filter(f=>refs.length&&refs.every(r=>(r.g.with||[]).some(c=>c.id===f.other_id))).map(f=>f.other_id);
     openSheet("Kollegen hinzufügen",`<div class="cityhead">${one&&scope==="one"?`${esc(one.v.name)} · ${fmtDate(one.g.date)}`:`${ic("ticket")} ${esc(production)}`}</div>
-      ${one&&tour.length>1?`<div class="seg" id="crewScope"><button type="button" data-sc="one" class="${scope==="one"?"on":""}">Nur diese Show</button><button type="button" data-sc="tour" class="${scope==="tour"?"on":""}">Ganze Tour (${tour.length} Shows)</button></div>`:(scope==="tour"?`<div class="pfhint">Gilt für alle ${tour.length} Shows dieser Produktion.</div>`:"")}
+      ${one&&tour.length>1?`<div class="seg" id="crewScope"><button type="button" data-sc="one" class="${scope==="one"?"on":""}">Nur diese Show</button><button type="button" data-sc="tour" class="${scope==="tour"?"on":""}">Tour (${tour.length} Shows)</button></div>`:""}
       <label class="f">${ic("users")} Wer war dabei?</label>${crewFieldHtml(pre)}
+      ${scope==="tour"&&refs.length>1?`<label class="f">Bei welchen Shows? <span class="crewall"><a href="#" data-cs="all">alle</a> · <a href="#" data-cs="none">keine</a></span></label>
+        <div class="crewshows">${[...refs].sort((a,b)=>(a.g.date||"").localeCompare(b.g.date||"")).map(r=>`<label class="crewshow"><input type="checkbox" data-cgid="${esc(r.g.id)}" checked><span class="d">${r.g.date?fmtDate(r.g.date):"–"}</span><span class="v"><b>${esc(r.v.name)}</b><small>${esc(r.v.city)}${(r.g.with||[]).length?" · "+esc(crewText(r.g)):""}</small></span></label>`).join("")}</div>
+        <div class="pfhint">Wer nur bei einem Teil der Tour dabei war: Häkchen bei den anderen Shows einfach entfernen.</div>`:""}
       <div class="formbtns"><button class="btn" data-act="crewCancel">Abbrechen</button><button class="btn v" id="crewSave">Speichern</button></div>`,"form");
     const sc=$("#crewScope");if(sc)sc.onclick=e=>{const b=e.target.closest("[data-sc]");if(b)render(b.dataset.sc)};
+    const ca=$("#sheetBody").querySelector(".crewall");if(ca)ca.onclick=e=>{const a=e.target.closest("[data-cs]");if(!a)return;e.preventDefault();
+      $("#sheetBody").querySelectorAll("[data-cgid]").forEach(x=>x.checked=a.dataset.cs==="all")};
     $("#crewSave").onclick=async()=>{
+      const boxes=[...$("#sheetBody").querySelectorAll("[data-cgid]")];
+      const useRefs=boxes.length?refs.filter(r=>boxes.some(b=>b.checked&&b.dataset.cgid===r.g.id)):refs;
+      if(!useRefs.length){toast("Bitte mindestens eine Show auswählen");return}
       const sel=readCrew($("#sheetBody"));const selIds=sel.map(c=>c.id);const removed=pre.filter(id=>!selIds.includes(id));
       const byVenue=new Map();let changedGigs=0;const fresh=[];
-      for(const r of refs){const v=byVenue.get(r.v.id)||{...r.v,gigs:(r.v.gigs||[]).map(x=>({...x}))};
+      for(const r of useRefs){const v=byVenue.get(r.v.id)||{...r.v,gigs:(r.v.gigs||[]).map(x=>({...x}))};
         const g=v.gigs.find(x=>x.id===r.g.id);if(!g)continue;
         const before=(g.with||[]).map(c=>c.id).join(",");
         let w=(g.with||[]).filter(c=>!removed.includes(c.id));
@@ -1330,8 +1338,9 @@ function openNameSheet(first){
 }
 
 /* ---------- Version & Neuigkeiten ---------- */
-const APP_VERSION="0.9.0";
+const APP_VERSION="0.9.1";
 const CHANGELOG=[
+ {v:"0.9.1",d:"05.12.2026",items:["Kollegen bei einer Tour nur für einzelne Shows eintragen – Häkchen pro Show"]},
  {v:"0.9.0",d:"05.12.2026",items:["Versionsnummer und diese Neuigkeiten-Liste oben neben dem Namen","Feedback-Knopf auf der Karte – mit Text und Screenshot","Instagram-Name im Profil","Produktionen bearbeiten: umbenennen, zusammenlegen, Tour/Einzeljob, löschen","Freunde von Freunden im Profil sehen und anfragen","Anleitung in den Einstellungen und Einführung für neue Nutzer","Gemeinsame Einsätze nach Touren zusammengefasst","„Gerade auf Tour“ im Profil und in der Freundesliste","„Mit dabei“ markiert niemanden mehr automatisch"]},
  {v:"0.8.0",d:"05.12.2026",items:["Mehrere Termine auf einmal einfügen – Tourdaten als Text","Schnell-Eintrag mit „Speichern & nächster“","Über 115 Hallen auch unter alten Namen auffindbar (z. B. O2 World, Sparkassen-Arena)","Kollegen nachträglich für eine Show oder die ganze Tour eintragen","Venues sortieren: meiste Einsätze oder A–Z","Hallensuche direkt im Import"]},
  {v:"0.7.0",d:"05.12.2026",items:["Profile mit Bild, Gewerk, Qualifikationen, Herkunft und „Über mich“","Profile von Freunden mit gemeinsamen Einsätzen","Einladungslinks: ein Tipp und ihr seid befreundet","Streifen auf der Atlas-Karte behoben"]},
