@@ -696,7 +696,11 @@ document.addEventListener("click",async e=>{
   else if(act==="visit"){const p=state.places.find(x=>x.id===id);if(!p)return;const n={...p,visits:(+p.visits||1)+1,lastVisit:today()};try{await save("places",n);toast(`${p.name}: ${n.visits}× dort`)}catch(_){}}
   else if(act==="newPlaceIn"&&currentCity){const g=currentCity;openPlaceForm(null,g)}
   else if(act==="newVenueIn"&&currentCity){const g=currentCity;openVenueForm(null,g)}
-  else if(act==="endTour"){endTourDlg()}
+  else if(act==="endTour"){await endTourDlg();if(sheetMode==="profile")openProfile(state.user.id)}
+  else if(act==="startTourDlg"){openSheet("Laufende Tour",`<form id="stf"><label class="f">Name der Tour</label><input class="in" name="t" list="prodList" placeholder="z. B. Let's Dance Tour 2026" required autocomplete="off">
+      <p class="pfhint">Die Tour steht dann bei jedem neuen Eintrag schon drin und deine Freunde sehen in deinem Profil, dass du unterwegs bist.</p>
+      <div class="formbtns"><button type="button" class="btn" data-act="backProfile">Abbrechen</button><button class="btn v" type="submit">Tour starten</button></div></form>`,"form");
+    $("#stf").onsubmit=async ev=>{ev.preventDefault();const t=$("#stf").t.value.trim();if(!t)return;await setCurrentTour(t);toast("Gute Tour!");openProfile(state.user.id)}}
   else if(act==="editCrew"){openCrewEdit(id,b.dataset.gid,null)}
   else if(act==="tourCrew"){openCrewEdit(null,null,b.dataset.p)}
   else if(act==="changeName"){openNameSheet(false)}
@@ -1285,7 +1289,8 @@ async function openProfile(uid){
     <div class="pname">${esc(p.username)}</div>
     ${full&&p.hometown?`<div class="psub">${ic("pin")} aus ${esc(p.hometown)}</div>`:`<div class="psub"></div>`}</div>`;
   const ct=mine?getCurrentTour():(p.current_tour||"");
-  if(full&&ct)h+=`<div class="ontour">${ic("ticket")}<div><small>${mine?"Du bist gerade auf Tour":"Gerade auf Tour"}</small><b>${esc(ct)}</b></div></div>`;
+  if(full&&ct)h+=`<div class="ontour">${ic("ticket")}<div style="flex:1;min-width:0"><small>${mine?"Du bist gerade auf Tour":"Gerade auf Tour"}</small><b>${esc(ct)}</b></div>${mine?`<button class="btn sm" data-act="endTour">Tour vorbei</button>`:""}</div>`;
+  if(mine&&!ct)h+=`<div class="formbtns" style="margin:0 0 10px"><button class="btn" data-act="startTourDlg">${ic("ticket")} Ich bin gerade auf Tour …</button></div>`;
   if(full)h+=`<div class="pstats"><div><b>${st.venues??"–"}</b><span>Venues</span></div><div><b>${st.gigs??"–"}</b><span>Einsätze</span></div><div><b>${st.countries??"–"}</b><span>Länder</span></div></div>`;
   if(full){
     h+=`<div class="secttl">Gewerk</div>${chipsHtml(p.trades)||`<div class="fempty">${mine?"Noch nichts eingetragen.":"–"}</div>`}`;
