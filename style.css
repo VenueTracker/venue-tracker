@@ -388,3 +388,4 @@ nav.tabs button.active b{color:#c9a7ff}
 .note{position:relative}
 .ndel{flex:none;align-self:flex-start;border:0;background:none;color:#7d8fa1;font-size:15px;line-height:1;padding:4px 2px 4px 6px;margin:-2px -2px 0 0;cursor:pointer}
 .ndel:hover{color:#e9eff5}
+.namesug:empty{display:none}.namesug{display:flex;flex-direction:column;gap:4px;margin-top:6px}

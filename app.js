@@ -35,7 +35,7 @@ function findCity(name){const n=norm(name);if(!n)return null;
 const sb = window.supabase.createClient(window.VT_CONFIG.SUPABASE_URL, window.VT_CONFIG.SUPABASE_KEY, {
   auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
 });
-const state={places:[],venues:[],user:null,catalog:[]};
+const state={places:[],venues:[],user:null,catalog:[],directory:[]};
 const cacheKey=()=>"vt-cache-"+(state.user?state.user.id:"anon");
 const outboxKey=()=>"vt-outbox-"+(state.user?state.user.id:"anon");
 function lsGet(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}}
@@ -104,12 +104,23 @@ async function loadCatalog(){
     state.catalog=out.filter(x=>!x.mine&&x.lat!=null&&x.name);lsSet("vt-catalog-"+state.user.id,state.catalog);renderMap();renderLegend();
   }catch(e){console.warn("Kollegen-Venues nicht geladen",e)}
 }
+// Verzeichnis großer Veranstaltungsorte (gepflegt vom Admin)
+async function loadDirectory(){
+  const key="vt-directory";const c=lsGet(key,null);if(c&&!state.directory.length){state.directory=c;renderMap()}
+  try{const out=[];let from=0;
+    for(;;){const {data,error}=await sb.from("venue_directory").select("id,name,city,country,address,lat,lng").range(from,from+999);
+      if(error)throw error;out.push(...data);if(data.length<1000)break;from+=1000}
+    state.directory=out;lsSet(key,out);renderMap();
+  }catch(e){console.warn("Venue-Verzeichnis nicht geladen",e)}
+}
+const DIR_MIN_ZOOM=9; // Verzeichnis-Venues erst beim Reinzoomen zeigen
 // Venues anderer, in denen ich selbst noch nicht war (doppelte zusammengefasst)
 function otherVenues(){
   const mine=state.venues.filter(v=>v.lat!=null&&isFinite(v.lat));
   const same=(a,b)=>distKm(a,b)<0.15||(norm(a.name)===norm(b.name)&&norm(a.city)===norm(b.city));
   const out=[];
-  for(const c of state.catalog){if(mine.some(v=>same(v,c)))continue;if(out.some(o=>same(o,c)))continue;out.push(c)}
+  // zuerst Venues der Kollegen, dann das Verzeichnis großer Veranstaltungsorte
+  for(const c of [...state.catalog,...state.directory.map(d=>({...d,src:"dir"}))]){if(mine.some(v=>same(v,c)))continue;if(out.some(o=>same(o,c)))continue;out.push(c)}
   return out;
 }
 function otherMarker(c){
@@ -121,7 +132,7 @@ function otherMarker(c){
 }
 function openOtherVenue(c){
   openSheet(c.name,`<div class="cityhead">${esc([c.address,c.city,c.country].filter(Boolean).join(", "))}</div>
-    <div class="othernote">${ic("dot","muted")} Hier war schon ein Kollege – du noch nicht.</div>
+    <div class="othernote">${ic("dot","muted")} ${c.src==="dir"?"Hier warst du noch nicht.":"Hier war schon ein Kollege – du noch nicht."}</div>
     <div class="formbtns"><a class="btn" href="${esc(mapsLink(c.name,c.address,c.city,c.country))}" target="_blank" rel="noopener">↗ Maps</a><button class="btn v" data-act="trackOther" data-id="${esc(c.id)}">+ Einsatz hier eintragen</button></div>`,"other");
 }
 
@@ -135,7 +146,7 @@ async function loadAll(){
     await flushOutbox();
     const [p,v]=await Promise.all([fetchAll("places"),fetchAll("venues")]);
     state.places=p;state.venues=v;cacheSave();renderAll();countStatus();
-    loadCatalog();
+    loadCatalog();loadDirectory();
   }catch(e){console.warn(e);setStatus(/permission|denied|42501/i.test((e&&(e.message||e.code))||"")?"Keine Datenbank-Rechte – siehe Chat-Anleitung":"Server nicht erreichbar – zeige gespeicherte Daten",true)}
 }
 
@@ -248,7 +259,7 @@ function itemMarker(it,kind,pos){
 function renderMap(){
   if(!map)return;
   layerCities.clearLayers();layerItems.clearLayers();layerRoute.clearLayers();layerOthers.clearLayers();
-  if(!tourFilter)otherVenues().forEach(c=>otherMarker(c).addTo(layerOthers));
+  if(!tourFilter)otherVenues().filter(c=>c.src!=="dir"||map.getZoom()>=DIR_MIN_ZOOM).forEach(c=>otherMarker(c).addTo(layerOthers));
   let groups=cityGroups();
   const tour=tourFilter?tourGigs(tourFilter):null;
   let ids=null;
@@ -342,7 +353,7 @@ function renderLegend(){
   const used=new Set((SHOW_PLACES?state.places:[]).map(p=>p.cat));
   let h=Object.entries(CATS).filter(([k])=>used.has(k)).map(([k,c])=>`<span><i style="background:${c.color}"></i>${c.label}</span>`).join("");
   h+=`<span><i style="background:${VENUE_COLOR}"></i>Venue</span>`;
-  if(state.catalog.length&&otherVenues().length)h+=`<span><i style="background:#7d8a97"></i>Kollegen</span>`;
+  if(state.catalog.length&&otherVenues().some(c=>c.src!=="dir"))h+=`<span><i style="background:#7d8a97"></i>Kollegen</span>`;
   $("#legend").innerHTML=h;
 }
 
@@ -729,6 +740,19 @@ function wireCityFields(form,f){
   };
   upd();
 }
+// Vorschläge aus Verzeichnis & Kollegen-Venues beim Tippen des Namens
+function wireNameSuggest(form,f){
+  const inp=form.querySelector('[name="name"]'),box=form.querySelector(".namesug");if(!inp||!box)return;
+  inp.addEventListener("input",()=>{const q=norm(inp.value);if(q.length<3){box.innerHTML="";return}
+    const hits=otherVenues().filter(c=>norm(c.name+" "+c.city).includes(q)).slice(0,5);
+    box.innerHTML=hits.map((c,i)=>`<button type="button" class="geo-item" data-sug="${i}"><b>${esc(c.name)}</b><small>${esc([c.address,c.city,c.country].filter(Boolean).join(", "))}</small></button>`).join("");
+    box.querySelectorAll("[data-sug]").forEach(b=>b.onclick=()=>{const c=hits[+b.dataset.sug];
+      const set=(n,v)=>{const el=form.querySelector(`[name="${n}"]`);if(el&&v)el.value=v};
+      set("name",c.name);set("country",c.country);set("address",c.address);
+      f.lat=c.lat;f.lng=c.lng;f.coordSrc="geo";box.innerHTML="";
+      const ci=form.querySelector('[name="city"]');if(ci){ci.value=c.city;ci.dispatchEvent(new Event("input"))}
+      toast("Venue übernommen")})});
+}
 function readForm(form){const o={};form.querySelectorAll("[name]").forEach(i=>o[i.name]=i.value);return o}
 
 function openPlaceForm(p,cityPreset,carry){
@@ -783,7 +807,7 @@ function openVenueForm(v,cityPreset,carry){
   const render=()=>{
     openSheet(isNew?"Neue Venue":"Venue bearbeiten",`<form id="vf" autocomplete="off">
       ${isNew&&SHOW_PLACES?`<label class="f">Kategorie</label><div class="catpick"><button type="button" data-back>${ic("pin")} Anderer Ort …</button><button type="button" class="on" style="background:var(--venue);border-color:var(--vtext)">${ic("mic")} Venue</button></div>`:""}
-      <label class="f">Name der Venue *</label><input class="in" name="name" value="${esc(f.name)}" placeholder="z. B. Olympiahalle" required>
+      <label class="f">Name der Venue *</label><input class="in" name="name" value="${esc(f.name)}" placeholder="z. B. Olympiahalle" required autocomplete="off"><div class="namesug"></div>
       <div class="row"><div><label class="f">Stadt *</label><input class="in" name="city" list="cityList" value="${esc(f.city)}" placeholder="Stadt" required></div>
       <div><label class="f">Land *</label><input class="in" name="country" value="${esc(f.country)}" placeholder="Land" required></div></div>
       <div class="coord"><span class="st"></span><button type="button" class="btn" data-geo>${ic("search")} Genau finden</button><button type="button" class="btn" data-pick>${ic("pin")} Auf Karte</button></div><div class="georesults"></div>
@@ -795,6 +819,7 @@ function openVenueForm(v,cityPreset,carry){
     const form=$("#vf");form._reopen=nf=>{Object.assign(f,nf);render()};
     const bk=form.querySelector("[data-back]");if(bk)bk.onclick=()=>{const v=readForm(form);openPlaceForm(null,v.city.trim()?{city:v.city.trim(),country:v.country.trim()}:null,{name:v.name,address:v.address,notes:v.notes,lat:f.lat,lng:f.lng})};
     wireCityFields(form,f);
+    if(isNew)wireNameSuggest(form,f);
     const del=form.querySelector("[data-del]");if(del)del.onclick=async()=>{if(!await confirmDlg(`Venue „${f.name}“ mit allen ${(f.gigs||[]).length} Einsätzen löschen?`))return;try{await remove("venues",f.id);closeSheet();toast("Gelöscht")}catch(_){}};
     form.onsubmit=async ev=>{ev.preventDefault();const val=readForm(form);
       const out={...f,name:val.name.trim(),city:val.city.trim(),country:val.country.trim(),address:val.address.trim(),notes:val.notes};delete out._gprod;delete out._gdate;delete out._kind;delete out._crew;
