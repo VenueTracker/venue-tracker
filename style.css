@@ -486,3 +486,7 @@ img.fav{object-fit:cover;padding:0;border:0}
 .obdots i{width:7px;height:7px;border-radius:50%;background:rgba(255,255,255,.2)}
 .obdots i.on{background:#b58cff;width:20px;border-radius:4px}
 .obcard .formbtns{display:flex;gap:8px}.obcard .formbtns .btn{flex:1;justify-content:center}
+
+#peKind{display:flex;gap:4px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:3px}
+#peKind button{flex:1;border:0;background:none;color:#9fb0c2;padding:8px 6px;border-radius:9px;font:inherit;font-size:13.5px;font-weight:600}
+#peKind button.on{background:#7341cc;color:#fff}

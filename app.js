@@ -712,6 +712,8 @@ document.addEventListener("click",async e=>{
     $("#stf").onsubmit=async ev=>{ev.preventDefault();const t=$("#stf").t.value.trim();if(!t)return;await setCurrentTour(t);toast("Gute Tour!");openProfile(state.user.id)}}
   else if(act==="editCrew"){openCrewEdit(id,b.dataset.gid,null)}
   else if(act==="tourCrew"){openCrewEdit(null,null,b.dataset.p)}
+  else if(act==="prodEdit"){openProdEdit(b.dataset.p)}
+  else if(act==="prodDel"){deleteProduction(b.dataset.p)}
   else if(act==="changeName"){openNameSheet(false)}
   else if(act==="openFriends"){openFriends()}
   else if(act==="shareInvite"){shareInvite()}
@@ -900,6 +902,45 @@ function openVenueForm(v,cityPreset,carry,pre){
     };
   };
   render();
+}
+
+/* ---------- Produktion bearbeiten (Name, Tour/Einzeljob) ---------- */
+function openProdEdit(name){
+  const refs=tourGigRefs(name);if(!refs.length)return;
+  const isTour=refs.length>1||refs.some(r=>r.g.kind==="tour");
+  const others=allProductions().map(p=>p.name).filter(n=>n!==name&&n!=="ohne Produktion");
+  openSheet("Produktion bearbeiten",`<form id="pe" autocomplete="off">
+    <div class="cityhead">${refs.length} Einsätze · ${fmtRange(refs.map(r=>r.g.date).sort()[0],refs.map(r=>r.g.date).sort().pop())}</div>
+    <label class="f">Name</label><input class="in" name="n" value="${esc(name)}" list="prodListOther" required maxlength="120">
+    <datalist id="prodListOther">${others.map(o=>`<option value="${esc(o)}">`).join("")}</datalist>
+    <div class="pfhint" id="peHint">Heißt die Produktion schon anders? Gib den Namen einer bestehenden Produktion ein, dann werden beide zusammengelegt.</div>
+    <label class="f">Art</label>
+    <div class="seg" id="peKind"><button type="button" data-k="tour" class="${isTour?"on":""}">${ic("ticket")} Tour</button><button type="button" data-k="single" class="${isTour?"":"on"}">${ic("mic")} Einzeljob${refs.length>1?"s":""}</button></div>
+    <div class="formbtns"><button type="button" class="btn danger" data-act="prodDel" data-p="${esc(name)}">Alle löschen</button><button type="button" class="btn" data-act="openTour" data-p="${esc(name)}">Abbrechen</button><button type="submit" class="btn v">Speichern</button></div></form>`,"form");
+  const form=$("#pe");
+  $("#peKind").onclick=e=>{const b=e.target.closest("[data-k]");if(!b)return;$("#peKind").querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b))};
+  form.n.oninput=()=>{const n=form.n.value.trim();const ex=others.find(o=>norm(o)===norm(n));
+    $("#peHint").innerHTML=ex?`<b style="color:#e0b45a">„${esc(ex)}“ gibt es schon – beim Speichern werden beide Produktionen zu einer zusammengelegt.</b>`:"Heißt die Produktion schon anders? Gib den Namen einer bestehenden Produktion ein, dann werden beide zusammengelegt."};
+  form.onsubmit=async e=>{e.preventDefault();
+    let nn=form.n.value.trim();if(!nn)return;const ex=others.find(o=>norm(o)===norm(nn));if(ex)nn=ex;
+    const kind=$("#peKind .on").dataset.k;
+    if(ex&&!await confirmDlg(`„${name}“ mit „${ex}“ zusammenlegen?`,"Zusammenlegen"))return;
+    const byVenue=new Map();
+    for(const r of refs){const v=byVenue.get(r.v.id)||{...r.v,gigs:(r.v.gigs||[]).map(x=>({...x}))};const g=v.gigs.find(x=>x.id===r.g.id);
+      if(g){g.production=nn;g.kind=kind}byVenue.set(v.id,v)}
+    for(const v of byVenue.values()){try{await save("venues",v)}catch(_){}}
+    if(getCurrentTour()===name)await setCurrentTour(nn);
+    toast(ex?"Produktionen zusammengelegt":"Produktion gespeichert");openTour(nn);
+  };
+}
+async function deleteProduction(name){
+  const refs=tourGigRefs(name);
+  if(!await confirmDlg(`Alle ${refs.length} Einsätze von „${name}“ löschen? Die Venues selbst bleiben erhalten.`,"Alle löschen"))return;
+  const byVenue=new Map();
+  for(const r of refs){const v=byVenue.get(r.v.id)||{...r.v,gigs:[...(r.v.gigs||[])]};v.gigs=v.gigs.filter(x=>x.id!==r.g.id);byVenue.set(v.id,v)}
+  for(const v of byVenue.values()){try{await save("venues",v)}catch(_){}}
+  if(getCurrentTour()===name)await setCurrentTour("");
+  closeSheet();toast("Einsätze gelöscht");
 }
 
 /* ---------- Kollegen nachträglich hinzufügen (eine Show oder ganze Tour) ---------- */
@@ -1113,7 +1154,7 @@ function openTour(name){
     return h+`<li data-act="tourCity" data-city="${esc(g.city)}" data-country="${esc(g.country)}"><span class="n">${i+1}</span><span class="d">${g.date?fmtDate(g.date):"–"}</span>
       <span class="v"><b>${esc(g.venue)}</b><small>${esc(g.city)}, ${esc(g.country)}${g.note?" · "+esc(g.note):""}</small></span></li>`}).join("");
   openSheet(p.name,`<div class="cityhead">${fmtRange(p.first,p.last)} · ${p.gigs.length} Shows · ${p.venues} Venues · ${p.countries} Land${p.countries>1?"/Länder":""}</div>
-    <div class="formbtns" style="margin:4px 0 14px"><button class="btn" data-act="tourCrew" data-p="${esc(p.name)}">${ic("users")} Kollegen</button><button class="btn v" data-act="tourMap" data-p="${esc(p.name)}">${ic("map")} Tour auf der Karte zeigen</button></div>
+    <div class="formbtns" style="margin:4px 0 6px"><button class="btn" data-act="prodEdit" data-p="${esc(p.name)}">Bearbeiten</button><button class="btn" data-act="tourCrew" data-p="${esc(p.name)}">${ic("users")} Kollegen</button></div><div class="formbtns" style="margin:0 0 14px"><button class="btn v" data-act="tourMap" data-p="${esc(p.name)}">${ic("map")} Tour auf der Karte zeigen</button></div>
     <ul class="tourlist">${rows}</ul>`,"tour");
   currentTour=p.name;
 }
