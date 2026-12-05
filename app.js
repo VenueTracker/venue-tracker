@@ -583,7 +583,10 @@ function getCurrentTour(){const m=state.user&&state.user.user_metadata;if(m&&"cu
 async function setCurrentTour(name){
   name=(name||"").trim();lsSet(tourKey(),name);
   if(state.user){state.user={...state.user,user_metadata:{...(state.user.user_metadata||{}),currentTour:name}};
-    sb.auth.updateUser({data:{currentTour:name}}).catch(()=>{});}
+    sb.auth.updateUser({data:{currentTour:name}}).catch(()=>{});
+    // im Profil speichern, damit Freunde sehen, dass man gerade auf Tour ist
+    sb.from("profiles").update({current_tour:name}).eq("id",state.user.id).then(({error})=>{if(error)console.warn(error)});
+    if(myProfile)myProfile={...myProfile,current_tour:name};}
   renderTourNow();refreshProdFields();
 }
 // Produktionsfeld mit Umschalter „Einzeljob“ / „Tour“.
@@ -1231,7 +1234,9 @@ $("#authForm").onsubmit=async e=>{
 function getUsername(){const m=state.user&&state.user.user_metadata;return (m&&m.username)||""}
 function renderUname(){const el=$("#uname");if(!el)return;const n=getUsername();
   el.innerHTML=n?(myProfile&&myProfile.avatar_url?`<img class="hav" src="${esc(myProfile.avatar_url)}" alt="">`:"")+`<span>${esc(n)}</span>`:""}
-async function loadMyProfile(){if(!state.user)return;const p=await fetchProfile(state.user.id);if(p){myProfile=p;renderUname()}}
+async function loadMyProfile(){if(!state.user)return;const p=await fetchProfile(state.user.id);if(p){myProfile=p;renderUname();
+  // ältere Konten: laufende Tour einmalig ins Profil übernehmen
+  const t=getCurrentTour();if("current_tour" in p&&(p.current_tour||"")!==t)sb.from("profiles").update({current_tour:t}).eq("id",state.user.id).then(()=>{})}}
 async function usernameFree(name){const {data,error}=await sb.rpc("username_available",{name});if(error){console.warn(error);return true}return data!==false}
 async function ensureUsername(){
   if(getUsername())return;
@@ -1279,6 +1284,8 @@ async function openProfile(uid){
     <div class="pav">${avatarHtml(p.avatar_url,p.username,"big")}${mine?`<label class="pavbtn" title="Profilbild ändern">${ic("camera")}<input type="file" accept="image/*" id="avFile" hidden></label>`:""}</div>
     <div class="pname">${esc(p.username)}</div>
     ${full&&p.hometown?`<div class="psub">${ic("pin")} aus ${esc(p.hometown)}</div>`:`<div class="psub"></div>`}</div>`;
+  const ct=mine?getCurrentTour():(p.current_tour||"");
+  if(full&&ct)h+=`<div class="ontour">${ic("ticket")}<div><small>${mine?"Du bist gerade auf Tour":"Gerade auf Tour"}</small><b>${esc(ct)}</b></div></div>`;
   if(full)h+=`<div class="pstats"><div><b>${st.venues??"–"}</b><span>Venues</span></div><div><b>${st.gigs??"–"}</b><span>Einsätze</span></div><div><b>${st.countries??"–"}</b><span>Länder</span></div></div>`;
   if(full){
     h+=`<div class="secttl">Gewerk</div>${chipsHtml(p.trades)||`<div class="fempty">${mine?"Noch nichts eingetragen.":"–"}</div>`}`;
@@ -1345,7 +1352,7 @@ function friendRow(f){
     :f.incoming?`<button class="btn sm" data-fr="decline" data-fid="${f.friendship_id}">Ablehnen</button><button class="btn sm v" data-fr="accept" data-fid="${f.friendship_id}">Annehmen</button>`
     :`<button class="btn sm" data-fr="cancel" data-fid="${f.friendship_id}">Zurückziehen</button>`;
   const n=f.status==="accepted"?(()=>{let c=0;for(const v of state.venues)for(const g of (v.gigs||[]))if((g.with||[]).some(x=>x.id===f.other_id))c++;return c})():0;
-  return `<div class="frow">${avatarHtml(f.avatar_url,f.username)}<span class="fn" ${f.status==="accepted"?`data-friend="${f.other_id}" style="cursor:pointer"`:""}>${esc(f.username)}${f.status==="accepted"?`<small class="fsub">${n?`${n}× zusammen gearbeitet ›`:"noch keine gemeinsamen Einsätze ›"}</small>`:""}</span>${btns}</div>`;
+  return `<div class="frow">${avatarHtml(f.avatar_url,f.username)}<span class="fn" ${f.status==="accepted"?`data-friend="${f.other_id}" style="cursor:pointer"`:""}>${esc(f.username)}${f.status==="accepted"?`<small class="fsub">${n?`${n}× zusammen gearbeitet ›`:"noch keine gemeinsamen Einsätze ›"}</small>${f.current_tour?`<small class="fsub ontourtag">${ic("ticket")} auf Tour: ${esc(f.current_tour)}</small>`:""}`:""}</span>${btns}</div>`;
 }
 function friendsHtml(){
   const inc=friends.filter(f=>f.status==="pending"&&f.incoming),out=friends.filter(f=>f.status==="pending"&&!f.incoming),acc=friends.filter(f=>f.status==="accepted");
