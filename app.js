@@ -1127,8 +1127,12 @@ function renderImport(){
     return `<div class="improw ${r.on?"":"off"} ${r.unsure&&r.sel!==-1?"unsure":""}" data-ir="${i}">
       <label class="impchk"><input type="checkbox" data-irf="on" ${r.on?"checked":""}></label>
       <div class="impbody"><div class="row"><input class="in" type="date" data-irf="date" value="${r.date}"><select class="in" data-irf="sel">${opts}</select></div>
-      ${r.sel===-1?`<div class="row" style="margin-top:6px"><input class="in" data-irf="nname" placeholder="Name der Halle" value="${esc(r.guess.name)}"><input class="in" data-irf="ncity" placeholder="Stadt" value="${esc(r.guess.city)}"></div>
-`:""}
+      ${r.sel===-1?`<div class="impnew"><div class="impnewttl">${ic("plus")} Neue Venue</div>
+        <div class="row"><input class="in" data-irf="nname" placeholder="Name der Halle *" value="${esc(r.guess.name)}"><input class="in" data-irf="ncity" placeholder="Stadt *" value="${esc(r.guess.city)}"></div>
+        <input class="in" data-irf="naddr" placeholder="Adresse (optional)" value="${esc(r.guess.address||"")}" style="margin-top:6px">
+        <div class="impgeo">${r.guess.lat!=null?`<span class="ok">✓ Kartenpunkt: ${esc(r.guess.address||[r.guess.name,r.guess.city].filter(Boolean).join(", "))}</span>`:`<span class="no">Noch kein genauer Kartenpunkt – wird beim Speichern gesucht</span>`}<button type="button" class="btn sm" data-irgeo="${i}">${ic("search")} Genau finden</button></div>
+        ${r.geoRes?`<div class="impfind">${r.geoRes}</div>`:""}</div>`
+      :(r.unsure||!r.cands.length?`<button type="button" class="btn sm impnewbtn" data-irnew="${i}">${ic("plus")} Halle fehlt? Neu anlegen</button>`:"")}
       ${r.find?`<div class="impfind">${r.find}</div>`:""}
       <small class="impline">${esc(r.line)}${r.unsure&&r.sel!==-1?" – bitte Halle prüfen":""}</small></div></div>`}).join("");
   $("#sheetTitle").textContent=`${ok.length} Termine erkannt`;
@@ -1145,7 +1149,7 @@ function renderImport(){
       if(v===-2){const city=impCity(r);if(!city){toast("Keine Stadt erkannt – bitte „Neue Venue anlegen“ wählen und die Stadt eintragen");e.target.value=String(r.sel);return}
         if(!r.guess.city)r.guess.city=city;r.find=impFindHtml(+row.dataset.ir,venuesInCity(city),null);renderImport();return}
       r.sel=v;r.unsure=false;r.find=null;renderImport()}
-    else if(f==="nname")r.guess.name=e.target.value;else if(f==="ncity")r.guess.city=e.target.value;
+    else if(f==="nname"||f==="ncity"||f==="naddr"){const k={nname:"name",ncity:"city",naddr:"address"}[f];if(r.guess[k]!==e.target.value){r.guess[k]=e.target.value;if(r.guess.lat!=null){r.guess.lat=r.guess.lng=null;r.guess.country=r.guess.country||"";renderImport();return}}}
     const n=importRows.filter(x=>!x.skip&&x.on).length;const sb2=document.querySelector('[data-act="impSave"]');if(sb2)sb2.textContent=`${n} Einsätze speichern`};
 }
 // Venues in der Stadt zeigen (eigene, Kollegen, Verzeichnis) + Online-Suche, falls der Name veraltet ist
@@ -1159,6 +1163,7 @@ function impFindHtml(i,list,online){const r=importRows[i];
   let h=r._found.map((x,k)=>btn(x.p.name,[x.p.kind==="own"?"deine Venue":(x.p.c&&x.p.c.src==="dir"?"Verzeichnis":(online&&k>=list.length?"online gefunden":"Kollegen")),x.p.city].filter(Boolean).join(" · "),k)).join("");
   if(!r._found.length)h=`<div class="fempty">In ${esc(r.guess.city)} kennt die App noch keine Halle.</div>`;
   if(!online)h+=`<button type="button" class="btn sm" data-iron="${i}" style="margin-top:4px">${ic("globe")} Online nach „${esc(r.guess.name||"Halle")}“ in ${esc(r.guess.city)} suchen</button>`;
+  h+=`<button type="button" class="btn sm" data-irnew="${i}" style="margin-top:4px">${ic("plus")} Nicht dabei? Neu anlegen</button>`;
   return h;
 }
 document.addEventListener("click",async e=>{
@@ -1169,9 +1174,28 @@ document.addEventListener("click",async e=>{
     let res=[];try{res=(await geocode([r.guess.name,r.guess.city].filter(Boolean).join(" "))).filter(x=>x.name).map(x=>({name:x.name,city:x.city||r.guess.city,country:x.country,address:x.address,lat:x.lat,lng:x.lng}))}catch(_){}
     if(!res.length&&r.guess.name){try{res=(await geocode(r.guess.city+" Arena")).concat(await geocode(r.guess.city+" Halle")).filter(x=>x.name).map(x=>({name:x.name,city:x.city||r.guess.city,country:x.country,address:x.address,lat:x.lat,lng:x.lng}))}catch(_){}}
     r.find=impFindHtml(i,venuesInCity(r.guess.city),res.slice(0,6));renderImport()}
+  else if(e.target.closest("[data-irnew]")){const i=+e.target.closest("[data-irnew]").dataset.irnew;const r=importRows[i];
+    if(!r.guess.city)r.guess.city=impCity(r);r.sel=-1;r.unsure=false;r.find=null;renderImport();
+    setTimeout(()=>{const el=document.querySelector(`[data-ir="${i}"] [data-irf="nname"]`);if(el){el.scrollIntoView({block:"center",behavior:"smooth"});if(!el.value)el.focus()}},50)}
+  else if(e.target.closest("[data-irgeo]")){const b=e.target.closest("[data-irgeo]");const i=+b.dataset.irgeo;const r=importRows[i];
+    if(!r.guess.name||!r.guess.city){toast("Bitte Name und Stadt eintragen");return}
+    b.disabled=true;b.textContent="Suche …";r.geoRes=await impGeoHtml(i);renderImport()}
+  else if(e.target.closest("[data-irgp]")){const b=e.target.closest("[data-irgp]");const r=importRows[+b.dataset.irgp];const x=(r._geo||[])[+b.dataset.k];if(!x)return;
+    Object.assign(r.guess,{lat:x.lat,lng:x.lng,address:x.address||r.guess.address,country:x.country||r.guess.country,city:x.city||r.guess.city});r.geoRes=null;renderImport();toast("Kartenpunkt übernommen")}
   else if(pk){const i=+pk.dataset.irpick;const r=importRows[i];const x=r._found[+pk.dataset.k];if(!x)return;
     r.cands=[{p:x.p,score:9,nameHit:true},...r.cands.filter(c=>c.p!==x.p)].slice(0,6);r.sel=0;r.unsure=false;r.find=null;renderImport();toast("Halle übernommen")}
 });
+async function impGeoSearch(g){
+  const q=[g.address,g.name,g.city].filter(Boolean);let res=[];
+  try{res=await geocode(q.join(" "))}catch(_){}
+  if(!res.length&&g.address){try{res=await geocode([g.address,g.city].join(" "))}catch(_){}}
+  if(!res.length){try{res=await geocode([g.name,g.city].join(" "))}catch(_){}}
+  return res;
+}
+async function impGeoHtml(i){const r=importRows[i];const res=await impGeoSearch(r.guess);r._geo=res.slice(0,5);
+  if(!r._geo.length)return `<div class="fempty">Nichts gefunden – du kannst trotzdem speichern (Punkt in der Stadtmitte) oder die Adresse ergänzen.</div>`;
+  return r._geo.map((x,k)=>`<button type="button" class="geo-item" data-irgp="${i}" data-k="${k}"><b>${esc(x.name||x.address||x.city)}</b><small>${esc([x.address,x.city,x.country].filter(Boolean).join(", "))}</small></button>`).join("");
+}
 async function saveImport(){
   const production=($("#impProd").value||"").trim();if(!production){toast("Bitte die Produktion / Tour eintragen");$("#impProd").focus();return}
   const kind=$("#impKind .on").dataset.ik;const crew=readCrew($("#sheetBody"));
@@ -1187,7 +1211,13 @@ async function saveImport(){
         if(!v)v={id:uid(),name:o.name,city:o.city,country:o.country,address:o.address||"",notes:"",gigs:[],lat:o.lat,lng:o.lng,coordSrc:"geo",createdAt:Date.now()};}}
     else{const name=(r.guess.name||"").trim(),city=(r.guess.city||"").trim();if(!name||!city){bad.push(r.line);continue}
       v=[...changed.values(),...state.venues].find(x=>norm(x.name)===norm(name)&&norm(x.city)===norm(city));
-      if(!v){const m=findCity(city);v={id:uid(),name,city:m?m.city:city,country:m?m.country:(r.guess.country||"Deutschland"),address:"",notes:"",gigs:[],lat:m?m.lat:null,lng:m?m.lng:null,coordSrc:m?"list":undefined,createdAt:Date.now()}}}
+      if(!v){const g=r.guess;
+        if(g.lat==null){const btn=document.querySelector('[data-act="impSave"]');if(btn)btn.textContent=`Suche Kartenpunkt für ${name} …`;
+          const res=await impGeoSearch({name,city,address:g.address});const m0=findCity(city);
+          const hit=res.find(x=>!m0||distKm(m0,x)<40);if(hit)Object.assign(g,{lat:hit.lat,lng:hit.lng,address:g.address||hit.address,country:g.country||hit.country});}
+        const m=findCity(city);
+        v={id:uid(),name,city:m?m.city:city,country:g.country||(m?m.country:"Deutschland"),address:(g.address||"").trim(),notes:"",gigs:[],
+           lat:g.lat!=null?g.lat:(m?m.lat:null),lng:g.lng!=null?g.lng:(m?m.lng:null),coordSrc:g.lat!=null?"geo":(m?"list":undefined),createdAt:Date.now()}}}
     v={...v,gigs:[...(v.gigs||[])]};
     if(v.gigs.some(g=>g.date===r.date&&g.production===production)){dup++;changed.set(v.id,v);continue}
     v.gigs.push({id:uid(),date:r.date,production,note:"",kind,with:crew});added++;changed.set(v.id,v);
@@ -1404,8 +1434,9 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if
 document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle("on",b.dataset.lang===LANG));
 
 /* ---------- Version & Neuigkeiten ---------- */
-const APP_VERSION="0.9.5";
+const APP_VERSION="0.9.6";
 const CHANGELOG=[
+ {v:"0.9.6",d:"05.12.2026",items:["Tour-Import: fehlende Venue direkt beim Prüfen neu anlegen – mit Adresse und genauem Kartenpunkt"]},
  {v:"0.9.5",d:"05.12.2026",items:["Kartensuche: eigene Vorschlagsliste mit Städten, Venues und Adressen – funktioniert jetzt in allen Browsern"]},
  {v:"0.9.4",d:"05.12.2026",items:["Profil: selbstständig und/oder bei einer Firma (mit Firmenname)"]},
  {v:"0.9.3",d:"05.12.2026",items:["Sprachauswahl: Deutsch und Englisch (Einstellungen)"]},

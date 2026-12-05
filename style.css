@@ -557,3 +557,11 @@ header .verbadge{margin-right:auto}
 .msn small{color:#8fa0b2;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .msugrow em{font-style:normal;font-size:11px;color:#8fa0b2;flex:none}
 .msugrow.load{color:#8fa0b2;font-size:13px;cursor:default}
+
+.impnew{margin-top:8px;padding:10px;border-radius:10px;background:rgba(123,63,209,.10);border:1px solid rgba(180,140,255,.35)}
+.impnewttl{display:flex;align-items:center;gap:6px;font-weight:700;font-size:13px;margin-bottom:6px;color:#cdb3ff}
+.impnewttl svg{width:14px;height:14px}
+.impgeo{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:6px;font-size:12px}
+.impgeo span{flex:1;min-width:140px}
+.impgeo .ok{color:#6fd19a}.impgeo .no{color:#e0b45a}
+.impnewbtn{margin-top:6px}
