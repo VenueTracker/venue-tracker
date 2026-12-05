@@ -323,7 +323,7 @@ function renderCatFilter(){
   const counts={};state.places.forEach(p=>counts[p.cat]=(counts[p.cat]||0)+1);
   let h=`<button class="chip ${catSel==="alle"?"on":""}" data-cat="alle">Alle (${state.places.length})</button>`;
   for(const [k,c] of Object.entries(CATS)) if(counts[k]) h+=`<button class="chip ${catSel===k?"on":""}" data-cat="${k}">${c.icon} ${c.label} (${counts[k]})</button>`;
-  h+=`<button class="chip" data-cat="__venues" style="color:var(--venue);border-color:#dccbf6">🎤 Venue (${state.venues.length}) →</button>`;
+  h+=`<button class="chip" data-cat="__venues" style="color:var(--vtext);border-color:rgba(155,107,255,.35)">🎤 Venue (${state.venues.length}) →</button>`;
   $("#catFilter").innerHTML=h;
 }
 $("#catFilter").onclick=e=>{const b=e.target.closest("[data-cat]");if(!b)return;if(b.dataset.cat==="__venues"){setTab("venues");return}catSel=b.dataset.cat;renderCatFilter();renderPlaces()};
@@ -482,7 +482,7 @@ function openPlaceForm(p,cityPreset,carry){
   const render=()=>{
     openSheet(isNew?"Neuer Ort":"Ort bearbeiten",`<form id="pf" autocomplete="off">
       <label class="f">Kategorie</label>
-      <div class="catpick">${Object.entries(CATS).map(([k,c])=>`<button type="button" data-c="${k}" class="${f.cat===k?"on":""}">${c.icon} ${c.label}</button>`).join("")}${isNew?`<button type="button" data-venue style="border-color:#dccbf6;color:var(--venue)">🎤 Venue</button>`:""}</div>
+      <div class="catpick">${Object.entries(CATS).map(([k,c])=>`<button type="button" data-c="${k}" class="${f.cat===k?"on":""}">${c.icon} ${c.label}</button>`).join("")}${isNew?`<button type="button" data-venue style="border-color:rgba(155,107,255,.35);color:var(--vtext)">🎤 Venue</button>`:""}</div>
       <label class="f">Name *</label><input class="in" name="name" value="${esc(f.name)}" placeholder="z. B. Motel One Hauptbahnhof" required>
       <div class="row"><div><label class="f">Stadt *</label><input class="in" name="city" list="cityList" value="${esc(f.city)}" placeholder="Stadt" required></div>
       <div><label class="f">Land</label><input class="in" name="country" value="${esc(f.country)}" placeholder="Land"></div></div>
@@ -524,7 +524,7 @@ function openVenueForm(v,cityPreset,carry){
   fillCityLists();
   const render=()=>{
     openSheet(isNew?"Neue Venue":"Venue bearbeiten",`<form id="vf" autocomplete="off">
-      ${isNew?`<label class="f">Kategorie</label><div class="catpick"><button type="button" data-back>📍 Anderer Ort …</button><button type="button" class="on" style="background:var(--venue);border-color:var(--venue)">🎤 Venue</button></div>`:""}
+      ${isNew?`<label class="f">Kategorie</label><div class="catpick"><button type="button" data-back>📍 Anderer Ort …</button><button type="button" class="on" style="background:var(--venue);border-color:var(--vtext)">🎤 Venue</button></div>`:""}
       <label class="f">Name der Venue *</label><input class="in" name="name" value="${esc(f.name)}" placeholder="z. B. Olympiahalle" required>
       <div class="row"><div><label class="f">Stadt *</label><input class="in" name="city" list="cityList" value="${esc(f.city)}" placeholder="Stadt" required></div>
       <div><label class="f">Land *</label><input class="in" name="country" value="${esc(f.country)}" placeholder="Land" required></div></div>
