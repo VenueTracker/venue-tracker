@@ -1356,9 +1356,23 @@ async function openProfile(uid){
   }else h+=`<div class="fempty" style="text-align:center">Nur Freunde sehen das ganze Profil.</div>`;
   if(mine)h+=`<div class="formbtns"><button class="btn v" data-act="editProfile">Profil bearbeiten</button></div>
     <div class="formbtns"><button class="btn" data-act="openFriends">${ic("users")} Freunde (${acceptedFriends().length})</button><button class="btn" data-act="shareInvite">Freunde einladen</button></div><div id="invBox"></div>`;
-  else if(p.is_friend)h+=`<div class="secttl">${ic("users")} Gemeinsame Einsätze</div>${sharedGigsHtml(uid,p.username)}`;
+  else if(p.is_friend)h+=`<div class="secttl">${ic("users")} Gemeinsame Einsätze</div>${sharedGigsHtml(uid,p.username)}<div id="fof"></div>`;
   $("#sheetTitle").textContent=mine?"Mein Profil":p.username;$("#sheetBody").innerHTML=h;
   const fi=$("#avFile");if(fi)fi.onchange=()=>{if(fi.files[0])uploadAvatar(fi.files[0])};
+  if(!mine&&p.is_friend)loadFof(uid,p.username);
+}
+// Freunde des Freundes – um Kollegen zu finden
+async function loadFof(uid,name){
+  const box=$("#fof");if(!box)return;
+  const {data,error}=await sb.rpc("friends_of",{uid});if(error||!$("#fof")){console.warn(error);return}
+  if(!data.length){box.innerHTML="";return}
+  const btn=u=>{if(u.my_status==="friend")return `<span class="ftag">✓ Freund</span>`;if(u.my_status==="sent")return `<span class="ftag">Angefragt</span>`;
+    if(u.my_status==="received"){const f=friends.find(x=>x.other_id===u.id&&x.status==="pending");return f?`<button class="btn sm v" data-fr="accept" data-fid="${f.friendship_id}">Annehmen</button>`:`<span class="ftag">fragt dich an</span>`}
+    return `<button class="btn sm v" data-fr="add" data-uid="${u.id}">+ Anfrage</button>`};
+  const known=data.filter(u=>u.my_status==="friend").length;
+  box.innerHTML=`<div class="secttl">${ic("users")} Freunde von ${esc(name)} (${data.length})</div>
+    ${known?`<div class="fempty" style="padding-bottom:6px">${known} davon kennst du schon.</div>`:""}
+    <div class="flist foflist">${data.map(u=>`<div class="frow">${avatarHtml(u.avatar_url,u.username)}<span class="fn" data-friend="${u.id}" style="cursor:pointer">${esc(u.username)}</span>${btn(u)}</div>`).join("")}</div>`;
 }
 async function uploadAvatar(file){
   toast("Bild wird hochgeladen …");
@@ -1450,7 +1464,9 @@ document.addEventListener("click",async e=>{const b=e.target.closest("[data-fr]"
     if(a==="remove"&&!await confirmDlg(`${f?f.username:"Freund"} wirklich aus deinen Freunden entfernen?`,"Entfernen")){b.disabled=false;return}
     ({error}=await sb.from("friendships").delete().eq("id",fid));}
   if(error){toast(/duplicate|unique/i.test(error.message)?"Es gibt schon eine Anfrage zwischen euch":"Fehler: "+error.message);b.disabled=false;return}
+  const inFof=b.closest(".foflist");
   await loadFriends();if($("#fbox"))$("#fbox").innerHTML=friendsHtml();if($("#fq")&&$("#fq").value.trim())searchUsers();
+  if(inFof&&b.isConnected)b.outerHTML=a==="add"?`<span class="ftag">Angefragt</span>`:`<span class="ftag">✓ Freund</span>`;
 });
 $("#uname").onclick=()=>openProfile(state.user&&state.user.id);
 document.addEventListener("click",e=>{const el=e.target.closest("[data-friend]");if(el)openProfile(el.dataset.friend)});
