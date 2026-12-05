@@ -139,9 +139,9 @@ const DETAIL_ZOOM=11;
 function initMap(){
   if(!window.L){$("#mapFallback").style.display="flex";return}
   map=L.map("map",{zoomControl:false,attributionControl:true,worldCopyJump:true,minZoom:2,maxZoom:19}).setView([50.5,10.5],6);
-  L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png",{
-    subdomains:"abcd",maxZoom:20,
-    attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> © <a href="https://carto.com/attributions">CARTO</a>'
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{
+    maxZoom:19,
+    attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
   }).addTo(map);
   L.control.zoom({position:"bottomright"}).addTo(map);
   layerRoute=L.layerGroup().addTo(map);

@@ -1,5 +1,5 @@
 // Venue Tracker – Offline-Unterstützung
-const V="vt-v1";
+const V="vt-v2";
 const CORE=["./","./index.html","./style.css","./app.js","./gazetteer.js","./config.js","./manifest.webmanifest","./icons/icon-192.png","./icons/icon-512.png",
   "https://unpkg.com/leaflet@1.9.4/dist/leaflet.css","https://unpkg.com/leaflet@1.9.4/dist/leaflet.js",
   "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"];
@@ -10,7 +10,7 @@ self.addEventListener("fetch",e=>{
   const u=new URL(e.request.url);
   if(e.request.method!=="GET")return;
   if(u.hostname.endsWith("supabase.co")||u.hostname.includes("nominatim"))return; // Daten & Suche immer live
-  if(u.hostname.includes("basemaps.cartocdn.com")){ // Kartenkacheln: Cache zuerst
+  if(u.hostname==="tile.openstreetmap.org"){ // Kartenkacheln: Cache zuerst
     e.respondWith(caches.open("vt-tiles").then(async c=>{const hit=await c.match(e.request);if(hit)return hit;
       try{const r=await fetch(e.request);if(r.ok){c.put(e.request,r.clone());trimTiles()}return r}catch(_){return hit||Response.error()}}));return;
   }
