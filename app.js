@@ -1517,8 +1517,9 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if
 document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle("on",b.dataset.lang===LANG));
 
 /* ---------- Version & Neuigkeiten ---------- */
-const APP_VERSION="0.9.8";
+const APP_VERSION="0.9.9";
 const CHANGELOG=[
+ {v:"0.9.9",d:"05.12.2026",items:["Schnelleres Zoomen und Verschieben der Karte","Tour-Import legt neue Hallen nicht mehr doppelt an"]},
  {v:"0.9.8",d:"05.12.2026",items:["Laufende Tour wird auf der Karte als Route angezeigt (gefahren durchgezogen, kommende Shows gestrichelt)","Gefahrene Kilometer bei jeder Produktion (Straßenroute)","Tourroute ein- und ausblendbar (Auge-Symbol auf der Karte oder in den Einstellungen)"]},
  {v:"0.9.7",d:"05.12.2026",items:["Jahresrückblick „Dein Jahr“: Shows, Kilometer, Halle des Jahres, Crew, stärkster Monat – als Bild zum Teilen. Das laufende Jahr gibt es ab 25. Dezember, frühere Jahre jederzeit (Profil & Einstellungen)"]},
  {v:"0.9.6",d:"05.12.2026",items:["Tour-Import: fehlende Venue direkt beim Prüfen neu anlegen – mit Adresse und genauem Kartenpunkt"]},

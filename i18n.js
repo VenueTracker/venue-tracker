@@ -191,7 +191,7 @@ function translateTree(root){
   const walk=n=>{
     if(n.nodeType===3){const v=n.nodeValue;if(v&&/[A-Za-zÄÖÜäöü]/.test(v)){const t=tr(v);if(t!==v)n.nodeValue=t}return}
     if(n.nodeType!==1)return;
-    const tag=n.tagName;if(tag==="SCRIPT"||tag==="STYLE"||tag==="TEXTAREA"||n.classList.contains("leaflet-tile-pane")||n.hasAttribute("data-noi18n"))return;
+    const tag=n.tagName;if(tag==="SCRIPT"||tag==="STYLE"||tag==="TEXTAREA"||n.classList.contains("leaflet-tile-pane")||n.classList.contains("leaflet-marker-pane")||n.classList.contains("leaflet-tooltip-pane")||n.classList.contains("leaflet-overlay-pane")||n.classList.contains("leaflet-shadow-pane")||n.classList.contains("vt-ico")||n.classList.contains("leaflet-tooltip")||n.hasAttribute("data-noi18n"))return;
     for(const a of ["placeholder","title","aria-label"])if(n.hasAttribute(a)){const v=n.getAttribute(a),t=tr(v);if(t!==v)n.setAttribute(a,t)}
     for(const c of n.childNodes)walk(c);
   };
@@ -201,7 +201,7 @@ if(LANG==="en"){
   const start=()=>{translateTree(document.body);
     new MutationObserver(ms=>{for(const m of ms){if(m.type==="characterData"){const t=tr(m.target.nodeValue);if(t!==m.target.nodeValue)m.target.nodeValue=t}
       else if(m.type==="attributes"){const v=m.target.getAttribute(m.attributeName),t=tr(v);if(v&&t!==v)m.target.setAttribute(m.attributeName,t)}
-      else m.addedNodes.forEach(translateTree)}})
+      else if(!(m.target.closest&&m.target.closest(".leaflet-map-pane")))m.addedNodes.forEach(translateTree)}})
       .observe(document.body,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:["placeholder","title","aria-label"]});};
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",start);else start();
 }
@@ -230,6 +230,7 @@ const ONBOARD_EN=[
  {i:"camera",t:"Almost done!",d:"Quickly fill in your <b>profile</b> – picture, trade and qualifications. The full guide is always available in the settings."}
 ];
 const CHANGELOG_EN={
+ "0.9.9":["Faster zooming and panning on the map","Tour import no longer creates new venues twice"],
  "0.9.8":["Running tour is shown on the map as a route (done solid, upcoming shows dashed)","Kilometres driven for every production (road route)","Tour route can be shown or hidden (eye icon on the map or in settings)"],
  "0.9.7":["Year in review “Your year”: shows, kilometres, venue of the year, crew, busiest month – as an image to share. The current year unlocks on 25 December, past years any time (profile & settings)"],
  "0.9.6":["Tour import: create a missing venue right while reviewing – with address and exact map point"],
