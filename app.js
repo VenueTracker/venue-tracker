@@ -189,6 +189,14 @@ async function loadAtlas(){
   try{
     const topo=await (await fetch("https://cdn.jsdelivr.net/npm/world-atlas@2/countries-50m.json")).json();
     const geo=topojson.feature(topo,topo.objects.countries);
+    // Länder über die Datumsgrenze (Russland, Fidschi …) erzeugen sonst einen Streifen quer über die Karte:
+    // Ringe, die über ±180° springen, auf eine Seite „entfalten“. Antarktis weglassen.
+    geo.features=geo.features.filter(f=>f.id!=="010");
+    const fixRing=r=>{let jump=false;for(let i=1;i<r.length;i++)if(Math.abs(r[i][0]-r[i-1][0])>180){jump=true;break}
+      return jump?r.map(([x,y])=>[x<0?x+360:x,y]):r};
+    geo.features.forEach(f=>{const g=f.geometry;if(!g)return;
+      if(g.type==="Polygon")g.coordinates=g.coordinates.map(fixRing);
+      else if(g.type==="MultiPolygon")g.coordinates=g.coordinates.map(p=>p.map(fixRing));});
     atlasLayer=L.geoJSON(geo,{interactive:false,pane:"atlas",renderer:L.canvas({padding:.5,pane:"atlas"}),
       style:{fillColor:"#1d2e41",fillOpacity:1,color:"#3b5168",weight:.8,opacity:1}});
     applyMapLayers();
