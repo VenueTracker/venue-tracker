@@ -307,10 +307,10 @@ function msugLocal(q){
   const n=norm(q),hit=t=>{const s=norm(t);let i=s.indexOf(n);while(i>=0){if(i===0||/[\s\-(\/'.,&]/.test(s[i-1]))return true;i=s.indexOf(n,i+1)}return false},starts=t=>norm(t).startsWith(n);
   const score=(name,city,al)=>(starts(name)?0:hit(name)?1:al.some(hit)?2:3);
   const mine=state.venues.filter(v=>v.lat!=null&&isFinite(v.lat)).map(v=>({v,al:venueAliases(v.name,v.city)}))
-    .filter(x=>hit(x.v.name)||hit(x.v.city)||x.al.some(hit)).map(x=>({k:"mine",name:x.v.name,sub:x.v.city,lat:x.v.lat,lng:x.v.lng,id:x.v.id,r:score(x.v.name,x.v.city,x.al),was:!hit(x.v.name)&&x.al.find(hit)}))
+    .filter(x=>hit(x.v.name)||hit(x.v.city)||x.al.some(hit)).map(x=>({k:"mine",name:x.v.name,sub:x.v.city,lat:x.v.lat,lng:x.v.lng,id:x.v.id,r:score(x.v.name,x.v.city,x.al),was:!hit(x.v.name)&&!hit(x.v.city)&&x.al.find(hit)}))
     .sort((a,b)=>a.r-b.r).slice(0,4);
   const oth=otherVenues().map(c=>({c,al:venueAliases(c.name,c.city)})).filter(x=>hit(x.c.name)||hit(x.c.city)||x.al.some(hit))
-    .map(x=>({k:"other",name:x.c.name,sub:x.c.city,lat:x.c.lat,lng:x.c.lng,c:x.c,r:score(x.c.name,x.c.city,x.al),was:!hit(x.c.name)&&x.al.find(hit)}))
+    .map(x=>({k:"other",name:x.c.name,sub:x.c.city,lat:x.c.lat,lng:x.c.lng,c:x.c,r:score(x.c.name,x.c.city,x.al),was:!hit(x.c.name)&&!hit(x.c.city)&&x.al.find(hit)}))
     .sort((a,b)=>a.r-b.r).slice(0,4);
   const seen=new Set(),cities=[];
   for(const g of [...state.venues.filter(v=>v.lat!=null&&isFinite(v.lat)),...GAZ]){const k=norm(g.city);if(!g.city||seen.has(k)||!hit(g.city))continue;seen.add(k);cities.push({k:"city",name:g.city,sub:g.country,lat:g.lat,lng:g.lng,r:starts(g.city)?0:1})}
@@ -344,7 +344,7 @@ $("#qMap").addEventListener("input",()=>{
     }catch(_){}
     if(tok!==msugTok)return;
     const loc=msugItems.filter(x=>x.k!=="load");
-    const seenA=new Set();const add=r.filter(g=>!loc.some(l=>distKm(l,g)<0.3)).filter(g=>{const k=norm((g.name||"")+(g.city||""));if(seenA.has(k))return false;seenA.add(k);return true}).slice(0,loc.length>=3?2:4).map(g=>({k:"addr",name:g.name||g.label.split(",")[0],sub:[g.address&&g.address!==g.name?g.address:"",g.city,g.country].filter(Boolean).filter((v,i,a)=>a.indexOf(v)===i).join(", "),lat:g.lat,lng:g.lng}));
+    const seenA=new Set();const add=r.filter(g=>!loc.some(l=>distKm(l,g)<0.3)).filter(g=>{const k=norm((g.name||"")+(g.city||""));if(seenA.has(k))return false;seenA.add(k);return true}).slice(0,loc.length>=3?2:4).map(g=>({k:"addr",name:(g.name&&!/^\d+\w?$/.test(g.name)?g.name:"")||g.address||g.label.split(",").slice(0,2).join(","),sub:[g.address&&g.address!==g.name?g.address:"",g.city,g.country].filter(Boolean).filter((v,i,a)=>a.indexOf(v)===i).join(", "),lat:g.lat,lng:g.lng}));
     msugItems=[...loc,...add];
     if(!msugItems.length)msugItems=[];msugRender();
     if(!msugItems.length)toast("Nichts gefunden");
