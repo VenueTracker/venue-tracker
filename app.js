@@ -394,7 +394,7 @@ function venueRow(v,inCity){
       ${gigs.length?`<ul class="gigs">${gigs.map(g=>`<li><span class="d">${g.date?fmtDate(g.date):"–"}</span><span class="p">${esc(g.production||"–")}${g.note?`<small>${esc(g.note)}</small>`:""}</span><button data-act="delGig" data-id="${v.id}" data-gid="${g.id}" aria-label="Einsatz löschen">✕</button></li>`).join("")}</ul>`:`<div class="meta" style="color:var(--muted);font-size:13px">Noch keine Einsätze eingetragen.</div>`}
       ${v.notes?`<div class="notes" style="font-size:13.5px;margin-top:8px;white-space:pre-wrap">${esc(v.notes)}</div>`:""}
       <div class="addgig" data-vid="${v.id}">
-        <div class="row"><input class="in" type="date" data-f="date" value="${today()}"><input class="in" data-f="production" list="prodList" placeholder="Produktion"></div>
+        <input class="in" type="date" data-f="date" value="${today()}">${prodFieldHtml('data-f="production"')}
         <input class="in" data-f="note" placeholder="Notiz (optional)" style="margin-top:6px">
         <div class="actions"><button class="btn v" data-act="addGig" data-id="${v.id}">+ Einsatz eintragen</button>
         <a class="btn" href="${esc(mapsLink(v.name,v.address,v.city,v.country))}" target="_blank" rel="noopener">↗ Maps</a>
@@ -402,7 +402,31 @@ function venueRow(v,inCity){
       </div>
     </div></details>`;
 }
+/* ---------- Laufende Tour ---------- */
+// Wird beim ersten Einsatz mit Produktion gesetzt und bleibt, bis man „Tour vorbei“ drückt.
+// Gespeichert im Benutzerkonto (gilt auf allen Geräten) + lokal als Fallback.
+function tourKey(){return "vt-tour-"+(state.user?state.user.id:"x")}
+function getCurrentTour(){const m=state.user&&state.user.user_metadata;if(m&&"currentTour" in m)return m.currentTour||"";return lsGet(tourKey(),"")||""}
+async function setCurrentTour(name){
+  name=(name||"").trim();lsSet(tourKey(),name);
+  if(state.user){state.user={...state.user,user_metadata:{...(state.user.user_metadata||{}),currentTour:name}};
+    sb.auth.updateUser({data:{currentTour:name}}).catch(()=>{});}
+  renderTourNow();refreshProdFields();
+}
+function prodFieldHtml(attr){
+  const t=getCurrentTour();
+  return t?`<div class="tourlock" data-prodfield="${attr}"><input type="hidden" ${attr} value="${esc(t)}"><span class="tl">🎟 <b>${esc(t)}</b></span><button type="button" class="btn sm" data-act="endTour">Tour vorbei</button></div>`
+    :`<input class="in" ${attr} list="prodList" placeholder="Produktion / Tour" data-prodfield="${attr}">`;
+}
+function refreshProdFields(){document.querySelectorAll("[data-prodfield]").forEach(el=>{const a=el.dataset.prodfield;const tmp=document.createElement("div");tmp.innerHTML=prodFieldHtml(a);el.replaceWith(tmp.firstElementChild)})}
+function renderTourNow(){const el=$("#tourNow");if(!el)return;const t=getCurrentTour();
+  el.innerHTML=t?`<div class="tournow"><span>🎟 Laufende Tour: <b>${esc(t)}</b></span><button class="btn sm" data-act="endTour">Tour vorbei</button></div>`:"";}
+async function endTourDlg(){const t=getCurrentTour();if(!t)return;
+  if(!await confirmDlg(`Tour „${t}“ beenden? Neue Einsätze fragen dann wieder nach der Produktion.`))return;
+  await setCurrentTour("");toast("Tour beendet");}
+
 function renderVenues(){
+  renderTourNow();
   const q=norm($("#qVenues").value);
   const all=state.venues;
   const totalGigs=all.reduce((a,v)=>a+(v.gigs||[]).length,0);
@@ -437,12 +461,14 @@ document.addEventListener("click",async e=>{
   else if(act==="visit"){const p=state.places.find(x=>x.id===id);if(!p)return;const n={...p,visits:(+p.visits||1)+1,lastVisit:today()};try{await save("places",n);toast(`${p.name}: ${n.visits}× dort`)}catch(_){}}
   else if(act==="newPlaceIn"&&currentCity){const g=currentCity;openPlaceForm(null,g)}
   else if(act==="newVenueIn"&&currentCity){const g=currentCity;openVenueForm(null,g)}
+  else if(act==="endTour"){endTourDlg()}
   else if(act==="addGig"){
     const box=b.closest(".addgig");const v=state.venues.find(x=>x.id===id);if(!v)return;
     const date=box.querySelector('[data-f="date"]').value,production=box.querySelector('[data-f="production"]').value.trim(),note=box.querySelector('[data-f="note"]').value.trim();
     if(!production){toast("Bitte die Produktion eintragen");box.querySelector('[data-f="production"]').focus();return}
     openVenues.add(v.id);
     const n={...v,gigs:[...(v.gigs||[]),{id:uid(),date,production,note}]};
+    if(!getCurrentTour())setCurrentTour(production);
     try{await save("venues",n);toast(`${v.name}: jetzt ${n.gigs.length}×`)}catch(_){}
   }
   else if(act==="delGig"){
@@ -561,7 +587,7 @@ function openVenueForm(v,cityPreset,carry){
       <div><label class="f">Land *</label><input class="in" name="country" value="${esc(f.country)}" placeholder="Land" required></div></div>
       <div class="coord"><span class="st"></span><button type="button" class="btn" data-geo>🔎 Genau finden</button><button type="button" class="btn" data-pick>📍 Auf Karte</button></div><div class="georesults"></div>
       <label class="f">Adresse</label><input class="in" name="address" value="${esc(f.address||"")}" placeholder="optional">
-      ${isNew?`<div class="row"><div><label class="f">Erster Einsatz – Datum</label><input class="in" type="date" name="_gdate" value="${today()}"></div><div><label class="f">Produktion</label><input class="in" name="_gprod" list="prodList" placeholder="optional"></div></div>`:""}
+      ${isNew?`<div class="row"><div><label class="f">Erster Einsatz – Datum</label><input class="in" type="date" name="_gdate" value="${today()}"></div></div><label class="f">Produktion / Tour</label>${prodFieldHtml('name="_gprod"')}`:""}
       <label class="f">Notizen zur Venue</label><textarea class="in" name="notes" placeholder="Ladezone, Catering, Backstage, Parken, Ansprechpartner …">${esc(f.notes||"")}</textarea>
       <div class="formbtns">${isNew?"":`<button type="button" class="btn danger" data-del>Löschen</button>`}<button type="submit" class="btn v">Speichern</button></div>
     </form>`);
@@ -572,7 +598,7 @@ function openVenueForm(v,cityPreset,carry){
     form.onsubmit=async ev=>{ev.preventDefault();const val=readForm(form);
       const out={...f,name:val.name.trim(),city:val.city.trim(),country:val.country.trim(),address:val.address.trim(),notes:val.notes};
       if(!out.name||!out.city||!out.country){toast("Name, Stadt und Land sind Pflicht");return}
-      if(isNew&&val._gprod&&val._gprod.trim())out.gigs=[{id:uid(),date:val._gdate,production:val._gprod.trim(),note:""}];
+      if(isNew&&val._gprod&&val._gprod.trim()){out.gigs=[{id:uid(),date:val._gdate,production:val._gprod.trim(),note:""}];if(!getCurrentTour())setCurrentTour(val._gprod)}
       if(out.lat==null){const m=findCity(out.city);if(m){out.lat=m.lat;out.lng=m.lng}}
       try{await save("venues",out);openVenues.add(out.id);openCountries.add(out.country);toast("Venue gespeichert");
         if(currentCity&&norm(currentCity.city)===norm(out.city))openCity(currentCity);else closeSheet()}catch(_){}

@@ -272,3 +272,11 @@ details.group{background:var(--card);border-color:var(--line)}
 .stars{color:#f2b632}
 input[type=date]{color-scheme:dark}
 nav.tabs button[hidden]{display:none}
+
+/* Laufende Tour */
+.btn.sm{padding:6px 10px;font-size:12.5px;white-space:nowrap}
+.tournow{display:flex;align-items:center;gap:10px;justify-content:space-between;margin:0 0 10px;padding:10px 12px;border-radius:12px;background:rgba(123,63,209,.16);border:1px solid rgba(181,140,255,.35);color:var(--ink);font-size:13.5px}
+.tournow b{color:var(--vtext)}
+.tourlock{display:flex;align-items:center;gap:8px;justify-content:space-between;padding:8px 10px;border-radius:12px;background:rgba(123,63,209,.14);border:1px solid rgba(181,140,255,.35);margin-top:6px;min-height:44px}
+.tourlock .tl{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px;color:var(--ink)}
+.tourlock .tl b{color:var(--vtext)}
