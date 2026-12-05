@@ -1330,7 +1330,7 @@ function openNameSheet(first){
 
 /* ---------- Feedback ---------- */
 // E-Mail-Weiterleitung über FormSubmit mit geheimem Alias – die echte Adresse steht nirgends im Code.
-const FEEDBACK_ALIAS=""; // wird nach der Bestätigung durch FormSubmit eingetragen
+const FEEDBACK_ALIAS="70afce137d598cf28e29b3ee06738f2d"; // FormSubmit-Alias (die echte Adresse steht nicht im Code)
 const ADMIN_ID="5186785d-03ec-49e9-abd7-cce104db65a8";
 function openFeedback(){
   openSheet("Feedback",`<form id="fbf"><p class="hint">Was fehlt, was nervt, was ist kaputt? Schreib's uns – gern mit Screenshot.</p>
