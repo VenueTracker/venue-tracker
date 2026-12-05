@@ -417,3 +417,18 @@ img.fav{object-fit:cover;padding:0;border:0}
 .pchips{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 8px}
 .pchip{padding:6px 11px;border-radius:999px;background:rgba(123,63,209,.18);color:#d3bcff;font-size:13px;font-weight:600}
 .pbio{white-space:pre-wrap;font-size:14.5px;line-height:1.5;color:#d4dde6;margin-bottom:8px}
+
+/* Import & Schnell-Eintrag */
+.quickbar{display:flex;gap:8px;margin:0 0 10px}.quickbar .btn{flex:1;justify-content:center;font-size:13px}
+.improw{display:flex;gap:8px;align-items:flex-start;padding:10px;border-radius:12px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.07);margin-bottom:6px}
+.improw.unsure{border-color:rgba(224,170,60,.55);background:rgba(224,170,60,.07)}
+.improw.off{opacity:.45}
+.impchk{padding-top:10px}.impchk input{width:20px;height:20px;accent-color:#7341cc}
+.impbody{flex:1;min-width:0}.impbody .row>*:first-child{flex:0 0 42%}
+.impbody select.in{min-width:0;font-size:13.5px}
+.impline{display:block;color:#7d8fa1;font-size:11.5px;margin-top:5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.improw.unsure .impline{color:#e0b45a}
+.owntag{font-size:11px;font-weight:600;color:#8fe0bf;margin-left:4px}
+#impKind{display:flex;gap:4px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:3px}
+#impKind button{flex:1;border:0;background:none;color:#9fb0c2;padding:8px 6px;border-radius:9px;font:inherit;font-size:13.5px;font-weight:600}
+#impKind button.on{background:#7341cc;color:#fff}

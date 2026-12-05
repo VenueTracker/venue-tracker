@@ -604,7 +604,9 @@ function notifyCrew(v,gig){
   const data={venue_name:v.name,city:v.city,country:v.country,address:v.address||"",lat:v.lat,lng:v.lng,date:gig.date,production:gig.production,kind:gig.kind||"single"};
   sb.from("notifications").insert(crew.map(c=>({user_id:c.id,actor:state.user.id,type:"tagged",data}))).then(({error})=>{if(error)console.warn("Benachrichtigung nicht gesendet",error)});
 }
-function afterGigSaved(kind,production,crew){
+function addDays(d,n){const t=new Date((d||today())+"T12:00:00");t.setDate(t.getDate()+n);return t.getFullYear()+"-"+String(t.getMonth()+1).padStart(2,"0")+"-"+String(t.getDate()).padStart(2,"0")}
+function afterGigSaved(kind,production,crew,date){
+  if(date&&date<addDays(today(),-2))return; // Einträge aus der Vergangenheit starten keine „laufende Tour“
   if(kind==="tour"&&!getCurrentTour()&&production)setCurrentTour(production);
   if(kind==="tour")setTourCrew(crew||[]); // Kollegen der Tour für die nächsten Einträge merken
 }
@@ -691,6 +693,11 @@ document.addEventListener("click",async e=>{
   else if(act==="changeName"){openNameSheet(false)}
   else if(act==="openFriends"){openFriends()}
   else if(act==="shareInvite"){shareInvite()}
+  else if(act==="openImport"){openImport()}
+  else if(act==="quickNew"){openVenueForm(null,null,null,{_gdate:addDays(today(),-1),_kind:"single"})}
+  else if(act==="impParse"){parseImport()}
+  else if(act==="impBack"){openImport()}
+  else if(act==="impSave"){saveImport()}
   else if(act==="editProfile"){openProfileEdit()}
   else if(act==="backProfile"){openProfile(state.user.id)}
   else if(act==="trackOther"){const c=state.catalog.find(x=>x.id===id);if(c)openTrackForm({kind:"osm",o:{name:c.name,lat:c.lat,lng:c.lng,address:c.address||"",city:c.city||"",country:c.country||""},d:0},null)}
@@ -765,15 +772,17 @@ function wireCityFields(form,f){
 // Vorschläge aus Verzeichnis & Kollegen-Venues beim Tippen des Namens
 function wireNameSuggest(form,f){
   const inp=form.querySelector('[name="name"]'),box=form.querySelector(".namesug");if(!inp||!box)return;
-  inp.addEventListener("input",()=>{const q=norm(inp.value);if(q.length<3){box.innerHTML="";return}
-    const hits=otherVenues().filter(c=>norm(c.name+" "+c.city).includes(q)).slice(0,5);
-    box.innerHTML=hits.map((c,i)=>`<button type="button" class="geo-item" data-sug="${i}"><b>${esc(c.name)}</b><small>${esc([c.address,c.city,c.country].filter(Boolean).join(", "))}</small></button>`).join("");
+  inp.addEventListener("input",()=>{f._existing=null;const q=norm(inp.value);if(q.length<3){box.innerHTML="";return}
+    const own=state.venues.filter(v=>norm(v.name+" "+v.city).includes(q)).slice(0,4).map(v=>({...v,_own:true}));
+    const hits=[...own,...otherVenues().filter(c=>norm(c.name+" "+c.city).includes(q)).slice(0,5-Math.min(own.length,3))];
+    box.innerHTML=hits.map((c,i)=>`<button type="button" class="geo-item" data-sug="${i}"><b>${esc(c.name)}${c._own?` <span class="owntag">deine Venue · ${(c.gigs||[]).length}×</span>`:""}</b><small>${esc([c.address,c.city,c.country].filter(Boolean).join(", "))}</small></button>`).join("");
     box.querySelectorAll("[data-sug]").forEach(b=>b.onclick=()=>{const c=hits[+b.dataset.sug];
+      f._existing=c._own?c.id:null;
       const set=(n,v)=>{const el=form.querySelector(`[name="${n}"]`);if(el&&v)el.value=v};
       set("name",c.name);set("country",c.country);set("address",c.address);
       f.lat=c.lat;f.lng=c.lng;f.coordSrc="geo";box.innerHTML="";
       const ci=form.querySelector('[name="city"]');if(ci){ci.value=c.city;ci.dispatchEvent(new Event("input"))}
-      toast("Venue übernommen")})});
+      toast(c._own?"Deine Venue – der Einsatz wird dort eingetragen":"Venue übernommen")})});
 }
 function readForm(form){const o={};form.querySelectorAll("[name]").forEach(i=>o[i.name]=i.value);return o}
 
@@ -820,14 +829,15 @@ function openPlaceForm(p,cityPreset,carry){
 }
 
 /* ---------- Formular: Venue ---------- */
-function openVenueForm(v,cityPreset,carry){
+function openVenueForm(v,cityPreset,carry,pre){
   const isNew=!v;
   const f=v?{...v}:{id:uid(),name:"",city:cityPreset?cityPreset.city:"",country:cityPreset?cityPreset.country:"",address:"",notes:"",gigs:[],lat:null,lng:null,createdAt:Date.now()};
+  if(isNew&&pre)Object.assign(f,pre); // Schnell-Eintrag: Datum, Produktion, Mit dabei vom letzten Eintrag
   if(isNew&&cityPreset){const m=findCity(cityPreset.city);if(m){f.lat=m.lat;f.lng=m.lng}}
   if(isNew&&carry){f.name=carry.name||"";f.address=carry.address||"";f.notes=carry.notes||"";if(carry.lat!=null){f.lat=carry.lat;f.lng=carry.lng;f.coordSrc=carry.coordSrc||"pick"}}
   fillCityLists();
   const render=()=>{
-    openSheet(isNew?"Neue Venue":"Venue bearbeiten",`<form id="vf" autocomplete="off">
+    openSheet(isNew?(pre?"Nächster Einsatz":"Neue Venue"):"Venue bearbeiten",`<form id="vf" autocomplete="off">
       ${isNew&&SHOW_PLACES?`<label class="f">Kategorie</label><div class="catpick"><button type="button" data-back>${ic("pin")} Anderer Ort …</button><button type="button" class="on" style="background:var(--venue);border-color:var(--vtext)">${ic("mic")} Venue</button></div>`:""}
       <label class="f">Name der Venue *</label><input class="in" name="name" value="${esc(f.name)}" placeholder="z. B. Olympiahalle" required autocomplete="off"><div class="namesug"></div>
       <div class="row"><div><label class="f">Stadt *</label><input class="in" name="city" list="cityList" value="${esc(f.city)}" placeholder="Stadt" required></div>
@@ -836,23 +846,139 @@ function openVenueForm(v,cityPreset,carry){
       <label class="f">Adresse</label><input class="in" name="address" value="${esc(f.address||"")}" placeholder="optional">
       ${isNew?`<div class="row"><div><label class="f">Erster Einsatz – Datum</label><input class="in" type="date" name="_gdate" value="${esc(f._gdate||today())}"></div></div><label class="f">Produktion / Tour</label>${prodFieldHtml('name="_gprod"',f._kind,f._gprod)}<label class="f">${ic("users")} Mit dabei</label>${crewFieldHtml(f._crew)}`:""}
       <label class="f">Notizen zur Venue</label><textarea class="in" name="notes" placeholder="Ladezone, Catering, Backstage, Parken, Ansprechpartner …">${esc(f.notes||"")}</textarea>
-      <div class="formbtns">${isNew?"":`<button type="button" class="btn danger" data-del>Löschen</button>`}<button type="submit" class="btn v">Speichern</button></div>
+      <div class="formbtns">${isNew?`<button type="submit" class="btn" data-next>Speichern &amp; nächster</button>`:`<button type="button" class="btn danger" data-del>Löschen</button>`}<button type="submit" class="btn v">Speichern</button></div>
+    ${isNew&&f._existing?`<div class="pfhint" style="text-align:center">Wird bei deiner Venue „${esc(f.name)}“ eingetragen.</div>`:""}
     </form>`);
     const form=$("#vf");form._reopen=nf=>{Object.assign(f,nf);render()};
     const bk=form.querySelector("[data-back]");if(bk)bk.onclick=()=>{const v=readForm(form);openPlaceForm(null,v.city.trim()?{city:v.city.trim(),country:v.country.trim()}:null,{name:v.name,address:v.address,notes:v.notes,lat:f.lat,lng:f.lng})};
     wireCityFields(form,f);
     if(isNew)wireNameSuggest(form,f);
     const del=form.querySelector("[data-del]");if(del)del.onclick=async()=>{if(!await confirmDlg(`Venue „${f.name}“ mit allen ${(f.gigs||[]).length} Einsätzen löschen?`))return;try{await remove("venues",f.id);closeSheet();toast("Gelöscht")}catch(_){}};
-    form.onsubmit=async ev=>{ev.preventDefault();const val=readForm(form);
-      const out={...f,name:val.name.trim(),city:val.city.trim(),country:val.country.trim(),address:val.address.trim(),notes:val.notes};delete out._gprod;delete out._gdate;delete out._kind;delete out._crew;
+    let goNext=false;const nb=form.querySelector("[data-next]");if(nb)nb.onclick=()=>{goNext=true};
+    form.onsubmit=async ev=>{ev.preventDefault();const val=readForm(form);const next=goNext;goNext=false;
+      const nextPre=()=>({_gdate:addDays(val._gdate||today(),1),_gprod:(val._gprod||"").trim(),_kind:prodKind(form),_crew:readCrew(form).map(c=>c.id)});
+      // eigene, schon vorhandene Venue gewählt → nur Einsatz anhängen
+      if(isNew&&f._existing){const ex=state.venues.find(x=>x.id===f._existing);const prod=(val._gprod||"").trim();
+        if(ex){if(!prod){toast("Bitte die Produktion eintragen");return}
+          if((ex.gigs||[]).some(g=>g.date===val._gdate&&g.production===prod)){toast("Diesen Einsatz gibt es schon");return}
+          const kind=prodKind(form),crew=readCrew(form);const gig={id:uid(),date:val._gdate,production:prod,note:"",kind,with:crew};
+          const n={...ex,gigs:[...(ex.gigs||[]),gig]};
+          try{await save("venues",n);if(gig.date>=addDays(today(),-10))notifyCrew(n,gig);afterGigSaved(kind,prod,crew,gig.date);toast(`${ex.name}: jetzt ${n.gigs.length}×`);
+            if(next)openVenueForm(null,null,null,nextPre());else closeSheet()}catch(_){}
+          return}}
+      const out={...f,name:val.name.trim(),city:val.city.trim(),country:val.country.trim(),address:val.address.trim(),notes:val.notes};delete out._gprod;delete out._gdate;delete out._kind;delete out._crew;delete out._existing;
       if(!out.name||!out.city||!out.country){toast("Name, Stadt und Land sind Pflicht");return}
-      if(isNew&&val._gprod&&val._gprod.trim()){const kind=prodKind(form),crew=readCrew(form);out.gigs=[{id:uid(),date:val._gdate,production:val._gprod.trim(),note:"",kind,with:crew}];afterGigSaved(kind,val._gprod.trim(),crew)}
+      if(isNew&&val._gprod&&val._gprod.trim()){const kind=prodKind(form),crew=readCrew(form);out.gigs=[{id:uid(),date:val._gdate,production:val._gprod.trim(),note:"",kind,with:crew}];afterGigSaved(kind,val._gprod.trim(),crew,val._gdate)}
       if(out.lat==null){const m=findCity(out.city);if(m){out.lat=m.lat;out.lng=m.lng}}
-      try{await save("venues",out);if(isNew&&(out.gigs||[]).length)notifyCrew(out,out.gigs[0]);openVenues.add(out.id);openCountries.add(out.country);toast(isNew&&!(out.gigs||[]).length?"Venue gespeichert – ohne Einsatz (keine Produktion eingetragen)":"Venue gespeichert");
-        if(currentCity&&norm(currentCity.city)===norm(out.city))openCity(currentCity);else closeSheet()}catch(_){}
+      try{await save("venues",out);if(isNew&&(out.gigs||[]).length&&out.gigs[0].date>=addDays(today(),-10))notifyCrew(out,out.gigs[0]);openVenues.add(out.id);openCountries.add(out.country);toast(isNew&&!(out.gigs||[]).length?"Venue gespeichert – ohne Einsatz (keine Produktion eingetragen)":"Venue gespeichert");
+        if(next&&isNew)openVenueForm(null,null,null,nextPre());
+        else if(currentCity&&norm(currentCity.city)===norm(out.city))openCity(currentCity);else closeSheet()}catch(_){}
     };
   };
   render();
+}
+
+/* ---------- Mehrere Termine auf einmal (Text einfügen) ---------- */
+const MONTHS={jan:1,januar:1,january:1,feb:2,februar:2,february:2,mar:3,mrz:3,maerz:3,marz:3,march:3,apr:4,april:4,mai:5,may:5,jun:6,juni:6,june:6,jul:7,juli:7,july:7,aug:8,august:8,sep:9,sept:9,september:9,okt:10,oct:10,oktober:10,october:10,nov:11,november:11,dez:12,dec:12,dezember:12,december:12};
+const WEEKDAYS=/\b(mo|di|mi|do|fr|sa|so|mon|tue|wed|thu|fri|sat|sun|montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonntag|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b\.?/gi;
+function parseDateIn(line,defYear){
+  const pad=n=>String(n).padStart(2,"0");const fy=y=>{y=+y;return y<100?2000+y:y};
+  let m=line.match(/\b(\d{4})-(\d{1,2})-(\d{1,2})\b/);if(m)return {date:`${m[1]}-${pad(m[2])}-${pad(m[3])}`,raw:m[0]};
+  m=line.match(/\b(\d{1,2})[.\/](\d{1,2})[.\/](\d{2,4})\b/);if(m)return {date:`${fy(m[3])}-${pad(m[2])}-${pad(m[1])}`,raw:m[0]};
+  m=line.match(/\b(\d{1,2})\.\s?([A-Za-zäÄ]{3,9})\.?\s*(\d{4})?/);
+  if(m){const mo=MONTHS[norm(m[2]).replace(/[^a-z]/g,"")];if(mo)return {date:`${m[3]||defYear}-${pad(mo)}-${pad(m[1])}`,raw:m[0]}}
+  m=line.match(/\b(\d{1,2})\s+([A-Za-zäÄ]{3,9})\.?\s*(\d{4})?/);
+  if(m){const mo=MONTHS[norm(m[2]).replace(/[^a-z]/g,"")];if(mo)return {date:`${m[3]||defYear}-${pad(mo)}-${pad(m[1])}`,raw:m[0]}}
+  m=line.match(/\b(\d{1,2})\.(\d{1,2})\.(?!\d)/);if(m)return {date:`${defYear}-${pad(m[2])}-${pad(m[1])}`,raw:m[0]};
+  return null;
+}
+function importPool(){
+  const own=state.venues.filter(v=>v.lat!=null).map(v=>({kind:"own",v,name:v.name,city:v.city,country:v.country}));
+  const oth=otherVenues().map(c=>({kind:"other",c,name:c.name,city:c.city,country:c.country}));
+  return [...own,...oth];
+}
+function matchLine(rest,pool){
+  const t=" "+norm(rest).replace(/[^a-z0-9]+/g," ")+" ";
+  const has=s=>{const n=norm(s).replace(/[^a-z0-9]+/g," ").trim();return n.length>=3&&t.includes(" "+n+" ")};
+  const scored=pool.map(p=>{const nameHit=has(p.name),cityHit=has(p.city);
+    return {p,score:(nameHit?(norm(p.name).length>=6?4:3):0)+(cityHit?2:0)+(p.kind==="own"?0.5:0),nameHit,cityHit}}).filter(x=>x.score>=2).sort((a,b)=>b.score-a.score);
+  return scored;
+}
+function guessNew(rest){
+  // „Stadt – Halle“ oder „Halle, Stadt“: den Teil, der eine bekannte Stadt ist, als Stadt nehmen
+  const parts=rest.split(/\s+[–—-]\s+|\s*[|,;\/]\s*|\s{2,}|\t/).map(x=>x.trim()).filter(Boolean);
+  let city="",country="",name="";
+  for(const p of parts){const m=findCity(p);if(m&&!city){city=m.city;country=m.country}else name=name?name+" "+p:p}
+  if(!city&&parts.length){ // Stadt vielleicht im Text: erstes Wort prüfen
+    const w=parts[0].split(" ");for(let i=w.length;i>0&&!city;i--){const m=findCity(w.slice(0,i).join(" "));if(m){city=m.city;country=m.country;name=[w.slice(i).join(" "),...parts.slice(1)].join(" ").trim()}}}
+  return {name:name||"",city,country};
+}
+let importRows=[];
+function openImport(){
+  openSheet("Mehrere Termine eintragen",`<p class="hint">Kopiere Tourdaten (z. B. von der Tour-Webseite, aus einer Mail oder dem Tourplan) hier hinein – <b>eine Zeile pro Termin</b>, mit Datum, Stadt und Halle in beliebiger Reihenfolge.</p>
+    <textarea class="in" id="impLines" style="min-height:150px;font-size:13.5px" placeholder="15.03.2025 Hamburg – Barclays Arena&#10;16.03.2025 Berlin, Uber Arena&#10;Sa 18. März 2025 München Olympiahalle"></textarea>
+    <div class="row" style="margin-top:8px"><div><label class="f">Jahr, falls nicht angegeben</label><input class="in" id="impYear" type="number" value="${new Date().getFullYear()}"></div></div>
+    <div class="formbtns"><button class="btn v" data-act="impParse">Termine erkennen</button></div>`,"import");
+}
+function parseImport(){
+  const lines=$("#impLines").value.split(/\n/).map(x=>x.trim()).filter(Boolean);const y=+$("#impYear").value||new Date().getFullYear();
+  const pool=importPool();
+  importRows=lines.map(line=>{const d=parseDateIn(line,y);if(!d)return {line,skip:true};
+    let rest=line.replace(d.raw," ").replace(WEEKDAYS," ").replace(/\b(\d{1,2}[:.]\d{2})\s*(uhr|h)?\b/gi," ").replace(/\s+/g," ").trim();
+    rest=rest.replace(/^[\s–—\-|,:;]+|[\s–—\-|,:;]+$/g,"");
+    const cands=matchLine(rest,pool);const best=cands[0];
+    const sure=best&&best.nameHit;
+    return {line,date:d.date,rest,cands:cands.slice(0,6),sel:sure?0:(best?0:-1),guess:guessNew(rest),on:true,unsure:!sure}});
+  renderImport();
+}
+function impVenueLabel(c){return `${c.p.name} · ${c.p.city}${c.p.kind==="own"?" (deine)":""}`}
+function renderImport(){
+  const ok=importRows.filter(r=>!r.skip);const skipped=importRows.length-ok.length;
+  const rows=ok.map(r=>{const i=importRows.indexOf(r);
+    const opts=r.cands.map((c,k)=>`<option value="${k}" ${r.sel===k?"selected":""}>${esc(impVenueLabel(c))}</option>`).join("")+`<option value="-1" ${r.sel===-1?"selected":""}>➕ Neue Venue anlegen …</option>`;
+    return `<div class="improw ${r.on?"":"off"} ${r.unsure&&r.sel!==-1?"unsure":""}" data-ir="${i}">
+      <label class="impchk"><input type="checkbox" data-irf="on" ${r.on?"checked":""}></label>
+      <div class="impbody"><div class="row"><input class="in" type="date" data-irf="date" value="${r.date}"><select class="in" data-irf="sel">${opts}</select></div>
+      ${r.sel===-1?`<div class="row" style="margin-top:6px"><input class="in" data-irf="nname" placeholder="Name der Halle" value="${esc(r.guess.name)}"><input class="in" data-irf="ncity" placeholder="Stadt" value="${esc(r.guess.city)}"></div>`:""}
+      <small class="impline">${esc(r.line)}${r.unsure&&r.sel!==-1?" – bitte Halle prüfen":""}</small></div></div>`}).join("");
+  $("#sheetTitle").textContent=`${ok.length} Termine erkannt`;
+  $("#sheetBody").innerHTML=`${skipped?`<div class="trk-warn">${skipped} Zeile${skipped>1?"n":""} ohne erkennbares Datum übersprungen.</div>`:""}
+    <label class="f">Produktion / Tour für alle *</label><input class="in" id="impProd" list="prodList" placeholder="z. B. Eisbrecher – Kaltfront 2025">
+    <div class="seg" id="impKind" style="margin-top:6px"><button type="button" data-ik="tour" class="on">${ic("ticket")} Tour</button><button type="button" data-ik="single">${ic("mic")} Einzeljobs</button></div>
+    ${acceptedFriends().length?`<label class="f">${ic("users")} Mit dabei (für alle)</label>${crewFieldHtml([])}`:""}
+    <div class="secttl">Termine</div><div id="impList">${rows}</div>
+    <div class="formbtns"><button class="btn" data-act="impBack">Zurück</button><button class="btn v" data-act="impSave">${ok.length} Einsätze speichern</button></div>`;
+  $("#impKind").onclick=e=>{const b=e.target.closest("[data-ik]");if(!b)return;$("#impKind").querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b))};
+  $("#impList").onchange=e=>{const row=e.target.closest("[data-ir]");if(!row)return;const r=importRows[+row.dataset.ir];const f=e.target.dataset.irf;
+    if(f==="on"){r.on=e.target.checked;row.classList.toggle("off",!r.on)}else if(f==="date")r.date=e.target.value;
+    else if(f==="sel"){r.sel=+e.target.value;r.unsure=false;const prod=$("#impProd").value;renderImport();$("#impProd").value=prod}
+    else if(f==="nname")r.guess.name=e.target.value;else if(f==="ncity")r.guess.city=e.target.value;
+    const n=importRows.filter(x=>!x.skip&&x.on).length;const sb2=document.querySelector('[data-act="impSave"]');if(sb2)sb2.textContent=`${n} Einsätze speichern`};
+}
+async function saveImport(){
+  const production=($("#impProd").value||"").trim();if(!production){toast("Bitte die Produktion / Tour eintragen");$("#impProd").focus();return}
+  const kind=$("#impKind .on").dataset.ik;const crew=readCrew($("#sheetBody"));
+  const rows=importRows.filter(r=>!r.skip&&r.on);if(!rows.length){toast("Keine Termine ausgewählt");return}
+  const changed=new Map(); // venueId -> venue
+  const getOwn=id=>changed.get(id)||state.venues.find(v=>v.id===id);
+  let added=0,dup=0;const bad=[];
+  for(const r of rows){
+    let v=null;
+    if(r.sel>=0){const c=r.cands[r.sel].p;
+      if(c.kind==="own")v=getOwn(c.v.id);
+      else{const o=c.c;v=[...changed.values()].find(x=>x.lat!=null&&distKm(x,o)<0.15)||state.venues.find(x=>x.lat!=null&&distKm(x,o)<0.15);
+        if(!v)v={id:uid(),name:o.name,city:o.city,country:o.country,address:o.address||"",notes:"",gigs:[],lat:o.lat,lng:o.lng,coordSrc:"geo",createdAt:Date.now()};}}
+    else{const name=(r.guess.name||"").trim(),city=(r.guess.city||"").trim();if(!name||!city){bad.push(r.line);continue}
+      v=[...changed.values(),...state.venues].find(x=>norm(x.name)===norm(name)&&norm(x.city)===norm(city));
+      if(!v){const m=findCity(city);v={id:uid(),name,city:m?m.city:city,country:m?m.country:(r.guess.country||"Deutschland"),address:"",notes:"",gigs:[],lat:m?m.lat:null,lng:m?m.lng:null,coordSrc:m?"list":undefined,createdAt:Date.now()}}}
+    v={...v,gigs:[...(v.gigs||[])]};
+    if(v.gigs.some(g=>g.date===r.date&&g.production===production)){dup++;changed.set(v.id,v);continue}
+    v.gigs.push({id:uid(),date:r.date,production,note:"",kind,with:crew});added++;changed.set(v.id,v);
+  }
+  if(bad.length){toast(`Bei ${bad.length} Zeile(n) fehlt Hallenname oder Stadt`);return}
+  const btn=document.querySelector('[data-act="impSave"]');if(btn){btn.disabled=true;btn.textContent="Speichere …"}
+  for(const v of changed.values()){try{await save("venues",v)}catch(_){}}
+  closeSheet();setTab("venues");toast(`${added} Einsätze eingetragen${dup?` · ${dup} gab es schon`:""}`);
 }
 
 /* ---------- Produktionen / Touren ---------- */
