@@ -116,13 +116,23 @@ async function loadDirectory(){
 const DIR_MIN_ZOOM=9;
 const LABEL_ZOOM=8; // ab dieser Zoomstufe stehen die Städtenamen dauerhaft da // Verzeichnis-Venues erst beim Reinzoomen zeigen
 // Venues anderer, in denen ich selbst noch nicht war (doppelte zusammengefasst)
+// (zwischengespeichert + Rasterindex statt jeder-gegen-jeden – das war beim Zoomen der teuerste Teil)
+let _ovMemo={key:null,out:[]};
 function otherVenues(){
-  const mine=state.venues.filter(v=>v.lat!=null&&isFinite(v.lat));
-  const same=(a,b)=>distKm(a,b)<0.15||(norm(a.name)===norm(b.name)&&norm(a.city)===norm(b.city));
+  const vs=state.venues;let sig=vs.length+"|";for(const v of vs)sig+=(v.lat||0).toFixed(4)+(v.name||"").length;
+  const key=[sig,state.catalog,state.directory];
+  if(_ovMemo.key&&_ovMemo.key[0]===sig&&_ovMemo.key[1]===state.catalog&&_ovMemo.key[2]===state.directory)return _ovMemo.out;
+  const cell=p=>Math.floor(p.lat*50)+":"+Math.floor(p.lng*50); // ~2 km Raster
+  const idx=new Map(),names=new Set();
+  const addIdx=p=>{if(p.lat==null||!isFinite(p.lat))return;const k=cell(p);if(!idx.has(k))idx.set(k,[]);idx.get(k).push(p);names.add(norm(p.name)+"|"+norm(p.city))};
+  const near=p=>{if(p.lat==null||!isFinite(p.lat))return false;const r=Math.floor(p.lat*50),c=Math.floor(p.lng*50);
+    for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){const l=idx.get((r+i)+":"+(c+j));if(l&&l.some(q=>distKm(q,p)<0.15))return true}return false};
+  vs.forEach(addIdx);
   const out=[];
   // zuerst Venues der Kollegen, dann das Verzeichnis großer Veranstaltungsorte
-  for(const c of [...state.catalog,...state.directory.map(d=>({...d,src:"dir"}))]){if(mine.some(v=>same(v,c)))continue;if(out.some(o=>same(o,c)))continue;out.push(c)}
-  return out;
+  for(const c of [...state.catalog,...state.directory.map(d=>({...d,src:"dir"}))]){
+    if(names.has(norm(c.name)+"|"+norm(c.city))||near(c))continue;out.push(c);addIdx(c)}
+  _ovMemo={key,out};return out;
 }
 function otherMarker(c){
   const z=map.getZoom(),size=z>=DETAIL_ZOOM?14:9;
@@ -233,7 +243,8 @@ function initMap(){
   layerOthers=L.layerGroup().addTo(map);
   layerCities=L.layerGroup().addTo(map);
   layerItems=L.layerGroup().addTo(map);
-  map.on("zoomend",()=>{applyMapLayers();renderMap()});
+  map.on("zoomend",()=>{applyMapLayers();renderMap("view")});
+  map.on("moveend",()=>{if(_rmBounds&&!_rmBounds.contains(map.getBounds()))renderMap("view")});
   map.on("click",async e=>{
     if(!pickCb)return;
     const cb=pickCb;endPick();
@@ -267,21 +278,29 @@ function itemMarker(it,kind,pos){
   m.on("click",()=>{if(pickCb)return; kind==="venue"?openVenueDetail(it.id):openPlaceDetail(it.id)});
   return m;
 }
-function renderMap(){
+let _rmBand=null,_rmBounds=null;
+function renderMap(reason){
   if(!map)return;
+  const z=map.getZoom();
+  const band=[z>=LABEL_ZOOM,z>=DIR_MIN_ZOOM,z>=DETAIL_ZOOM,z>=14,tourFilter,!!pickCb].join();
+  if(reason==="view"&&band===_rmBand&&(!_rmBounds||_rmBounds.contains(map.getBounds())))return;
+  _rmBand=band;
+  // ab DIR_MIN_ZOOM nur Marker im (großzügigen) Ausschnitt zeichnen
+  const cull=z>=DIR_MIN_ZOOM;_rmBounds=cull?map.getBounds().pad(0.75):null;
+  const vis=p=>!cull||(p.lat!=null&&_rmBounds.contains([p.lat,p.lng]));
   layerCities.clearLayers();layerItems.clearLayers();layerRoute.clearLayers();layerOthers.clearLayers();
-  if(!tourFilter)otherVenues().filter(c=>c.src!=="dir"||map.getZoom()>=DIR_MIN_ZOOM).forEach(c=>otherMarker(c).addTo(layerOthers));
+  if(!tourFilter)otherVenues().filter(c=>(c.src!=="dir"||z>=DIR_MIN_ZOOM)&&vis(c)).forEach(c=>otherMarker(c).addTo(layerOthers));
   let groups=cityGroups();
   const tour=tourFilter?tourGigs(tourFilter):null;
   let ids=null;
   if(tour){ids=new Set(tour.map(g=>g.vid));groups=groups.filter(g=>g.venues.some(v=>ids.has(v.id))).map(g=>({...g,places:[],venues:g.venues.filter(v=>ids.has(v.id))}));}
   if(map.getZoom()<DETAIL_ZOOM){
-    groups.forEach(g=>{const n=g.places.length+g.venues.length;cityMarker(g,tour?g.city:(n>1?`${g.city}`:g.city)).addTo(layerCities)});
+    groups.filter(vis).forEach(g=>{const n=g.places.length+g.venues.length;cityMarker(g,tour?g.city:(n>1?`${g.city}`:g.city)).addTo(layerCities)});
   }else{
     // einzelne Orte; gleiche Koordinaten leicht auffächern
     const seen=new Map();
     const place=(it,kind)=>{
-      if(it.lat==null||!isFinite(it.lat))return;
+      if(it.lat==null||!isFinite(it.lat)||!vis(it))return;
       const k=it.lat.toFixed(4)+","+it.lng.toFixed(4);const n=seen.get(k)||0;seen.set(k,n+1);
       const ang=n*2.399, r=n?0.0009*Math.sqrt(n):0;
       itemMarker(it,kind,[it.lat+r*Math.sin(ang),it.lng+r*Math.cos(ang)*1.5]).addTo(layerItems);
