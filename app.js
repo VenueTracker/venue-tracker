@@ -584,10 +584,10 @@ function getTourCrew(){const m=state.user&&state.user.user_metadata;return getCu
 function setTourCrew(ids){ids=ids.map(c=>c.id||c);const cur=getTourCrew();if(cur.length===ids.length&&cur.every(x=>ids.includes(x)))return;
   state.user={...state.user,user_metadata:{...(state.user.user_metadata||{}),tourCrew:ids}};sb.auth.updateUser({data:{tourCrew:ids}}).catch(()=>{})}
 function acceptedFriends(){return friends.filter(f=>f.status==="accepted")}
-function crewFieldHtml(){
+function crewFieldHtml(preIds){
   const fr=acceptedFriends();
   if(!fr.length)return `<div class="crew-field" data-crew><small class="pfhint">Noch keine Freunde – tippe oben auf deinen Namen, um Kollegen hinzuzufügen.</small></div>`;
-  const pre=getTourCrew();
+  const pre=preIds||getTourCrew();
   return `<div class="crew-field" data-crew>${fr.map(f=>`<button type="button" class="cchip ${pre.includes(f.other_id)?"on":""}" data-cw="${f.other_id}" data-cn="${esc(f.username)}">${esc(f.username)}</button>`).join("")}</div>`;
 }
 function readCrew(container){return [...container.querySelectorAll("[data-crew] .cchip.on")].map(b=>({id:b.dataset.cw,name:b.dataset.cn}))}
@@ -691,7 +691,7 @@ function wireCityFields(form,f){
     upd()});
   countryIn.addEventListener("input",()=>countryIn.dataset.auto="0");
   form.querySelector('[data-pick]').onclick=()=>{
-    const snapshot=readForm(form);
+    const snapshot=readForm(form);snapshot._kind=prodKind(form);snapshot._crew=readCrew(form).map(c=>c.id);
     startPick(pt=>{
       if(pt){
         f.lat=pt.lat;f.lng=pt.lng;f.coordSrc="pick";
@@ -781,7 +781,7 @@ function openVenueForm(v,cityPreset,carry){
       <div><label class="f">Land *</label><input class="in" name="country" value="${esc(f.country)}" placeholder="Land" required></div></div>
       <div class="coord"><span class="st"></span><button type="button" class="btn" data-geo>🔎 Genau finden</button><button type="button" class="btn" data-pick>📍 Auf Karte</button></div><div class="georesults"></div>
       <label class="f">Adresse</label><input class="in" name="address" value="${esc(f.address||"")}" placeholder="optional">
-      ${isNew?`<div class="row"><div><label class="f">Erster Einsatz – Datum</label><input class="in" type="date" name="_gdate" value="${today()}"></div></div><label class="f">Produktion / Tour</label>${prodFieldHtml('name="_gprod"')}<label class="f">👥 Mit dabei</label>${crewFieldHtml()}`:""}
+      ${isNew?`<div class="row"><div><label class="f">Erster Einsatz – Datum</label><input class="in" type="date" name="_gdate" value="${esc(f._gdate||today())}"></div></div><label class="f">Produktion / Tour</label>${prodFieldHtml('name="_gprod"',f._kind,f._gprod)}<label class="f">👥 Mit dabei</label>${crewFieldHtml(f._crew)}`:""}
       <label class="f">Notizen zur Venue</label><textarea class="in" name="notes" placeholder="Ladezone, Catering, Backstage, Parken, Ansprechpartner …">${esc(f.notes||"")}</textarea>
       <div class="formbtns">${isNew?"":`<button type="button" class="btn danger" data-del>Löschen</button>`}<button type="submit" class="btn v">Speichern</button></div>
     </form>`);
@@ -790,11 +790,11 @@ function openVenueForm(v,cityPreset,carry){
     wireCityFields(form,f);
     const del=form.querySelector("[data-del]");if(del)del.onclick=async()=>{if(!await confirmDlg(`Venue „${f.name}“ mit allen ${(f.gigs||[]).length} Einsätzen löschen?`))return;try{await remove("venues",f.id);closeSheet();toast("Gelöscht")}catch(_){}};
     form.onsubmit=async ev=>{ev.preventDefault();const val=readForm(form);
-      const out={...f,name:val.name.trim(),city:val.city.trim(),country:val.country.trim(),address:val.address.trim(),notes:val.notes};
+      const out={...f,name:val.name.trim(),city:val.city.trim(),country:val.country.trim(),address:val.address.trim(),notes:val.notes};delete out._gprod;delete out._gdate;delete out._kind;delete out._crew;
       if(!out.name||!out.city||!out.country){toast("Name, Stadt und Land sind Pflicht");return}
       if(isNew&&val._gprod&&val._gprod.trim()){const kind=prodKind(form),crew=readCrew(form);out.gigs=[{id:uid(),date:val._gdate,production:val._gprod.trim(),note:"",kind,with:crew}];afterGigSaved(kind,val._gprod.trim(),crew)}
       if(out.lat==null){const m=findCity(out.city);if(m){out.lat=m.lat;out.lng=m.lng}}
-      try{await save("venues",out);openVenues.add(out.id);openCountries.add(out.country);toast("Venue gespeichert");
+      try{await save("venues",out);openVenues.add(out.id);openCountries.add(out.country);toast(isNew&&!(out.gigs||[]).length?"Venue gespeichert – ohne Einsatz (keine Produktion eingetragen)":"Venue gespeichert");
         if(currentCity&&norm(currentCity.city)===norm(out.city))openCity(currentCity);else closeSheet()}catch(_){}
     };
   };
