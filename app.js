@@ -332,6 +332,35 @@ $("#pickCancel").onclick=()=>{const cb=pickCb;endPick();if(cb)cb(null)};
 
 /* Kartensuche: eigene Vorschlagsliste (funktioniert in allen Browsern, anders als <datalist>) */
 let msugItems=[],msugTok=0,msugTimer=null;
+/* Länder in der Kartensuche – auch englische Namen und gängige Kürzel */
+const COUNTRY_ALIAS={"uk":"Vereinigtes Königreich","gb":"Vereinigtes Königreich","grossbritannien":"Vereinigtes Königreich","great britain":"Vereinigtes Königreich","england":"Vereinigtes Königreich","schottland":"Vereinigtes Königreich","scotland":"Vereinigtes Königreich","wales":"Vereinigtes Königreich","nordirland":"Vereinigtes Königreich","northern ireland":"Vereinigtes Königreich","britain":"Vereinigtes Königreich",
+  "usa":"Vereinigte Staaten","us":"Vereinigte Staaten","amerika":"Vereinigte Staaten","america":"Vereinigte Staaten","united states":"Vereinigte Staaten","vereinigte staaten von amerika":"Vereinigte Staaten",
+  "holland":"Niederlande","ch":"Schweiz","at":"Österreich","de":"Deutschland","nl":"Niederlande","cz":"Tschechien","czech republic":"Tschechien","uae":"VAE","emirates":"VAE"};
+function countryMatches(q){
+  const n=norm(q).trim();if(n.length<2)return [];
+  const all=new Map();const add=c=>{if(c&&!all.has(norm(c)))all.set(norm(c),c)};
+  state.venues.forEach(v=>add(v.country));otherVenues().forEach(c=>add(c.country));
+  const hits=new Set();
+  for(const [k,c] of all){const names=[c,(typeof COUNTRY_EN!=="undefined"&&COUNTRY_EN[c])||""].filter(Boolean);
+    if(names.some(x=>norm(x).startsWith(n)&&n.length>=3))hits.add(c)}
+  const al=COUNTRY_ALIAS[n]||Object.entries(COUNTRY_ALIAS).find(([k])=>n.length>=3&&k.startsWith(n))?.[1];
+  if(al){const c=[...all.values()].find(x=>norm(x)===norm(al)||norm(x).startsWith(norm(al)));if(c)hits.add(c)}
+  return [...hits].map(c=>{const own=state.venues.filter(v=>norm(v.country)===norm(c)).length,oth=otherVenues().filter(x=>norm(x.country)===norm(c)).length;
+    return {k:"country",name:c,sub:`${own} Venue${own===1?"":"s"}${oth?` · ${oth} weitere`:""}`,own,oth}}).filter(x=>x.own||x.oth).sort((a,b)=>b.own-a.own);
+}
+function openCountry(c){
+  const by=(x,y)=>x.name.localeCompare(y.name,"de",{sensitivity:"base"});
+  const own=state.venues.filter(v=>norm(v.country)===norm(c)).sort(by);
+  const oth=otherVenues().filter(x=>norm(x.country)===norm(c)).sort(by);
+  const cities=new Set(own.map(v=>norm(v.city))).size;
+  let h=`<div class="cityhead">${own.length} Venue${own.length===1?"":"s"}${cities?` · ${cities} Städte`:""} · alphabetisch</div>`;
+  if(own.length)h+=`<div class="secttl">${ic("arena")} Deine Venues</div><div class="list-card">`+own.map(v=>venueRow(v,false)).join("")+`</div>`;
+  if(oth.length)h+=`<div class="secttl">${ic("dot","muted")} Weitere Hallen (Kollegen &amp; Verzeichnis)</div><div class="list-card">`+oth.map((x,i)=>`<button type="button" class="orow" data-oc="${i}"><span><b>${esc(x.name)}</b><small>${esc(x.city)}</small></span>›</button>`).join("")+`</div>`;
+  openSheet(c,h,"country");
+  $("#sheetBody").querySelectorAll("[data-oc]").forEach(b=>b.onclick=()=>{const x=oth[+b.dataset.oc];flyTo(x,14);setTimeout(()=>openOtherVenue(x),700)});
+  const pts=own.filter(v=>v.lat!=null&&isFinite(v.lat)).map(v=>[v.lat,v.lng]);
+  if(map&&pts.length)map.fitBounds(L.latLngBounds(pts),{padding:[40,40],maxZoom:9,animate:true});
+}
 function msugLocal(q){
   const n=norm(q),hit=t=>{const s=norm(t);let i=s.indexOf(n);while(i>=0){if(i===0||/[\s\-(\/'.,&]/.test(s[i-1]))return true;i=s.indexOf(n,i+1)}return false},starts=t=>norm(t).startsWith(n);
   const score=(name,city,al)=>(starts(name)?0:hit(name)?1:al.some(hit)?2:3);
@@ -344,18 +373,19 @@ function msugLocal(q){
   const seen=new Set(),cities=[];
   for(const g of [...state.venues.filter(v=>v.lat!=null&&isFinite(v.lat)),...GAZ]){const k=norm(g.city);if(!g.city||seen.has(k)||!hit(g.city))continue;seen.add(k);cities.push({k:"city",name:g.city,sub:g.country,lat:g.lat,lng:g.lng,r:starts(g.city)?0:1})}
   cities.sort((a,b)=>a.r-b.r||a.name.length-b.name.length);
-  return [...cities.slice(0,3),...mine,...oth];
+  return [...countryMatches(q).slice(0,2),...cities.slice(0,3),...mine,...oth];
 }
 function msugRender(){
   const box=$("#qMapSug");if(!msugItems.length){box.hidden=true;box.innerHTML="";return}
-  const lab={mine:"Meine Venue",other:"Venue",city:"Stadt",addr:"Adresse",load:""};
-  const ico={mine:"pin",other:"pin",city:"map",addr:"route",load:"route"};
+  const lab={mine:"Meine Venue",other:"Venue",city:"Stadt",addr:"Adresse",country:"Land",load:""};
+  const ico={mine:"arena",other:"pin",city:"map",addr:"route",country:"globe",load:"route"};
   box.innerHTML=msugItems.map((x,i)=>x.k==="load"?`<div class="msugrow load">Suche weitere Treffer …</div>`
     :`<button type="button" class="msugrow ${x.k}" data-i="${i}">${ic(ico[x.k])}<span class="msn"><b>${esc(x.name)}</b><small>${esc([x.sub,x.was?`früher: ${x.was}`:""].filter(Boolean).join(" · "))}</small></span><em>${lab[x.k]}</em></button>`).join("");
   box.hidden=false;
 }
 function msugPick(x){
   if(!x)return;const inp=$("#qMap");inp.value="";inp.blur();msugItems=[];msugRender();
+  if(x.k==="country"){openCountry(x.name);return}
   if(x.k==="city")flyTo(x,12);else flyTo(x,15);
   if(x.k==="mine")setTimeout(()=>openVenueDetail(x.id),850);
   else if(x.k==="other")setTimeout(()=>openOtherVenue(x.c),850);
@@ -1643,8 +1673,9 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if
 document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle("on",b.dataset.lang===LANG));
 
 /* ---------- Version & Neuigkeiten ---------- */
-const APP_VERSION="0.9.14";
+const APP_VERSION="0.9.15";
 const CHANGELOG=[
+ {v:"0.9.15",d:"05.12.2026",items:["Kartensuche: Land eingeben (auch UK, USA, England …) zeigt alle Venues des Landes alphabetisch"]},
  {v:"0.9.14",d:"05.12.2026",items:["Tour-Import: eine neu angelegte Halle kann bei den Folgeterminen direkt ausgewählt werden – oder mit einem Tipp für alle Termine in der Stadt übernommen"]},
  {v:"0.9.13",d:"05.12.2026",items:["Tour-Import erkennt mehr Datumsformate: US-Datum (MM/TT/JJ), ISO, „Dec 5, 2026“, „5th December“ – mit Umschalter Tag/Monat"]},
  {v:"0.9.12",d:"05.12.2026",items:["Touren nachträglich bearbeiten: „+ Show“ fügt auch beendeten Touren weitere Shows hinzu"]},
