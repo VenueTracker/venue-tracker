@@ -366,3 +366,21 @@ header{gap:8px}
 header h1{white-space:nowrap;flex:1 0 auto}
 .uname{max-width:28vw}
 @media (max-width:390px){header h1{font-size:20px}}
+/* Einfarbige Symbole */
+.ic{width:1.15em;height:1.15em;vertical-align:-.2em;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.ic.muted{color:#8a97a5}
+header .hbtn .ic{width:19px;height:19px;vertical-align:0}
+.mapbtn{display:flex;align-items:center;justify-content:center}
+.mapbtn .ic{width:21px;height:21px}
+nav.tabs button b{display:flex;height:22px;align-items:center}
+nav.tabs button b .ic{width:22px;height:22px}
+nav.tabs button.active b{color:#c9a7ff}
+.vt-pin{color:#fff}.vt-pin .ic{width:16px;height:16px}
+.ico{color:#c9a7ff}.ico .ic{width:19px;height:19px}
+.trk-head .ico .ic{width:24px;height:24px}
+.fgo{color:#8fa0b2}.fgo .ic{width:20px;height:20px}
+.thumb .ic{width:15px;height:15px}
+.btn .ic{width:16px;height:16px}
+.trk-k .ic{width:15px;height:15px}
+/* Lupe in Suchfeldern */
+.search,#fq{padding-left:38px !important;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%237d8fa1' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E") !important;background-repeat:no-repeat !important;background-position:12px 50% !important;background-size:17px 17px !important}

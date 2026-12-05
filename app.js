@@ -3,14 +3,14 @@
 const SHOW_PLACES=false;
 /* ---------- Kategorien ---------- */
 const CATS = {
-  hotel:{label:"Hotel",icon:"🛏",color:"#2f6fdf"},
-  restaurant:{label:"Restaurant",icon:"🍽",color:"#d9542b"},
-  cafe:{label:"Café",icon:"☕",color:"#8a5a2b"},
-  bar:{label:"Bar",icon:"🍺",color:"#c98a10"},
-  waschsalon:{label:"Waschsalon",icon:"🧺",color:"#1f9aa6"},
-  supermarkt:{label:"Einkauf",icon:"🛒",color:"#3d8b3d"},
-  gym:{label:"Gym/Sport",icon:"🏋",color:"#b0306a"},
-  sonstiges:{label:"Sonstiges",icon:"📍",color:"#6b737a"}
+  hotel:{label:"Hotel",icon:ic("bed"),color:"#2f6fdf"},
+  restaurant:{label:"Restaurant",icon:ic("utensils"),color:"#d9542b"},
+  cafe:{label:"Café",icon:ic("coffee"),color:"#8a5a2b"},
+  bar:{label:"Bar",icon:ic("beer"),color:"#c98a10"},
+  waschsalon:{label:"Waschsalon",icon:ic("laundry"),color:"#1f9aa6"},
+  supermarkt:{label:"Einkauf",icon:ic("cart"),color:"#3d8b3d"},
+  gym:{label:"Gym/Sport",icon:ic("dumbbell"),color:"#b0306a"},
+  sonstiges:{label:"Sonstiges",icon:ic("pin"),color:"#6b737a"}
 };
 const VENUE_COLOR = "#7b3fd1";
 
@@ -121,7 +121,7 @@ function otherMarker(c){
 }
 function openOtherVenue(c){
   openSheet(c.name,`<div class="cityhead">${esc([c.address,c.city,c.country].filter(Boolean).join(", "))}</div>
-    <div class="othernote">⚪ Hier war schon ein Kollege – du noch nicht.</div>
+    <div class="othernote">${ic("dot","muted")} Hier war schon ein Kollege – du noch nicht.</div>
     <div class="formbtns"><a class="btn" href="${esc(mapsLink(c.name,c.address,c.city,c.country))}" target="_blank" rel="noopener">↗ Maps</a><button class="btn v" data-act="trackOther" data-id="${esc(c.id)}">+ Einsatz hier eintragen</button></div>`,"other");
 }
 
@@ -186,7 +186,7 @@ function setMapStyle(st){
   mapStyle=st;lsSet("vt-mapstyle",st);
   if(!map)return;
   applyMapLayers();
-  const b=document.getElementById("styleBtn");if(b){b.textContent=st==="streets"?"🌍":"🛣";b.title=st==="streets"?"Atlas-Ansicht":"Straßenkarte"}
+  const b=document.getElementById("styleBtn");if(b){b.innerHTML=st==="streets"?ic("globe"):ic("route");b.title=st==="streets"?"Atlas-Ansicht":"Straßenkarte"}
 }
 // Atlas-Ansicht: beim Reinzoomen automatisch Straßen zeigen, damit man sieht, wo die Venue genau liegt
 function applyMapLayers(){
@@ -238,7 +238,7 @@ function cityMarker(g,label){
   return m;
 }
 function itemMarker(it,kind,pos){
-  const c=kind==="venue"?{icon:"🎤",color:VENUE_COLOR}:(CATS[it.cat]||CATS.sonstiges);
+  const c=kind==="venue"?{icon:ic("mic"),color:VENUE_COLOR}:(CATS[it.cat]||CATS.sonstiges);
   const html=`<div class="vt-pin" style="background:${c.color};box-shadow:0 0 12px ${c.color}">${c.icon}</div>`;
   const m=L.marker(pos,{icon:L.divIcon({className:"vt-ico",html,iconSize:[30,30],iconAnchor:[15,15]}),riseOnHover:true});
   m.bindTooltip(esc(it.name),{permanent:map.getZoom()>=14,direction:"right",offset:[15,0],className:"vt-label small"});
@@ -323,7 +323,7 @@ function openNearby(me){
   const items=[...state.venues.map(v=>({k:"venue",it:v})),...(SHOW_PLACES?state.places:[]).map(p=>({k:"place",it:p}))]
     .filter(x=>x.it.lat!=null&&isFinite(x.it.lat)).map(x=>({...x,d:distKm(me,x.it)})).filter(x=>x.d<=50).sort((a,b)=>a.d-b.d);
   const fmtD=d=>d<1?Math.round(d*1000)+" m":d.toFixed(d<10?1:0).replace(".",",")+" km";
-  const rows=items.map(x=>{const it=x.it;const c=x.k==="venue"?{icon:"🎤",color:VENUE_COLOR,label:"Venue"}:(CATS[it.cat]||CATS.sonstiges);
+  const rows=items.map(x=>{const it=x.it;const c=x.k==="venue"?{icon:ic("mic"),color:VENUE_COLOR,label:"Venue"}:(CATS[it.cat]||CATS.sonstiges);
     const extra=x.k==="venue"?`${(it.gigs||[]).length}× gearbeitet`:(it.rating?"★".repeat(it.rating):c.label);
     return `<li data-act="${x.k==="venue"?"venueDetail":"placeDetail"}" data-id="${esc(it.id)}"><span class="n" style="background:${c.color}22;color:${c.color}">${c.icon}</span><span class="v"><b>${esc(it.name)}</b><small>${esc(it.city)} · ${esc(extra)}</small></span><span class="d">${fmtD(x.d)}</span></li>`}).join("");
   openSheet("In der Nähe",items.length?`<div class="cityhead">${items.length} Einträge im Umkreis von 50 km</div><ul class="tourlist near">${rows}</ul>`
@@ -355,7 +355,7 @@ $("#scrim").onclick=()=>{if(!$("#dialog").classList.contains("on"))closeSheet()}
 
 /* ---------- Ort-Darstellung ---------- */
 function starStr(n){n=+n||0;return n?`<span class="stars">${"★".repeat(n)}${"☆".repeat(5-n)}</span>`:""}
-function thumbStr(v){return v==="ja"?`<span class="thumb" title="Gerne wieder">👍</span>`:v==="nein"?`<span class="thumb" title="Lieber nicht">👎</span>`:""}
+function thumbStr(v){return v==="ja"?`<span class="thumb" title="Gerne wieder">${ic("thumbup")}</span>`:v==="nein"?`<span class="thumb" title="Lieber nicht">${ic("thumbdown")}</span>`:""}
 function placeItem(p,showCity){
   const c=CATS[p.cat]||CATS.sonstiges;
   const meta=[showCity?esc(p.city):"",p.address?esc(p.address):"",p.lastVisit?"zuletzt "+fmtDate(p.lastVisit):"",p.visits>1?p.visits+"× dort":""].filter(Boolean).join(" · ");
@@ -378,8 +378,8 @@ function cityHtml(g){
   const vs=state.venues.filter(v=>norm(v.city)===norm(g.city)&&norm(v.country)===norm(g.country));
   ps.sort((a,b)=>Object.keys(CATS).indexOf(a.cat)-Object.keys(CATS).indexOf(b.cat)||(b.rating||0)-(a.rating||0));
   let h=`<div class="cityhead">${esc(g.country)}${SHOW_PLACES?` · ${ps.length} Orte`:""}${vs.length?` · ${vs.length} Venue${vs.length>1?"s":""}`:""}</div>`;
-  if(vs.length){h+=`<div class="secttl">🎤 Venues</div><div class="list-card">`+vs.map(v=>venueRow(v,true)).join("")+`</div>`}
-  if(ps.length){h+=`<div class="secttl">📍 Orte</div><div class="list-card">`+ps.map(p=>placeItem(p,false)).join("")+`</div>`}
+  if(vs.length){h+=`<div class="secttl">${ic("mic")} Venues</div><div class="list-card">`+vs.map(v=>venueRow(v,true)).join("")+`</div>`}
+  if(ps.length){h+=`<div class="secttl">${ic("pin")} Orte</div><div class="list-card">`+ps.map(p=>placeItem(p,false)).join("")+`</div>`}
   h+=`<div class="formbtns">${SHOW_PLACES?`<button class="btn primary" data-act="newPlaceIn">+ Ort hier</button>`:""}<button class="btn v" data-act="newVenueIn">+ Venue hier</button></div>`;
   return h;
 }
@@ -392,7 +392,7 @@ function renderCatFilter(){
   const counts={};state.places.forEach(p=>counts[p.cat]=(counts[p.cat]||0)+1);
   let h=`<button class="chip ${catSel==="alle"?"on":""}" data-cat="alle">Alle (${state.places.length})</button>`;
   for(const [k,c] of Object.entries(CATS)) if(counts[k]) h+=`<button class="chip ${catSel===k?"on":""}" data-cat="${k}">${c.icon} ${c.label} (${counts[k]})</button>`;
-  h+=`<button class="chip" data-cat="__venues" style="color:var(--vtext);border-color:rgba(155,107,255,.35)">🎤 Venue (${state.venues.length}) →</button>`;
+  h+=`<button class="chip" data-cat="__venues" style="color:var(--vtext);border-color:rgba(155,107,255,.35)">${ic("mic")} Venue (${state.venues.length}) →</button>`;
   $("#catFilter").innerHTML=h;
 }
 $("#catFilter").onclick=e=>{const b=e.target.closest("[data-cat]");if(!b)return;if(b.dataset.cat==="__venues"){setTab("venues");return}catSel=b.dataset.cat;renderCatFilter();renderPlaces()};
@@ -424,15 +424,15 @@ function venueRow(v,inCity){
   const prodChips=Object.entries(s.prods).sort((a,b)=>b[1]-a[1]).map(([p,n])=>`<span class="prod">${esc(p)}${n>1?` · ${n}×`:""}</span>`).join("");
   const isOpen=openVenues.has(v.id);
   return `<details class="venue" data-vid="${v.id}" ${isOpen?"open":""}><summary>
-    <div class="ico" style="background:#7b3fd11f">🎤</div>
+    <div class="ico" style="background:#7b3fd11f">${ic("mic")}</div>
     <span class="t" style="flex:1;min-width:0"><b>${esc(v.name)}</b><small style="display:block;color:var(--muted);font-size:12px">${inCity?"":esc(v.city)}${!inCity&&s.count?" · ":""}${s.count?Object.keys(s.prods).length+" Produktion"+(Object.keys(s.prods).length>1?"en":""):""}</small></span>
     <span class="badge v">${s.count}×</span></summary>
     <div class="vbody">
       ${prodChips?`<div class="prods">${prodChips}</div>`:""}
-      ${gigs.length?`<ul class="gigs">${gigs.map(g=>`<li><span class="d">${g.date?fmtDate(g.date):"–"}</span><span class="p">${esc(g.production||"–")}${g.note?`<small>${esc(g.note)}</small>`:""}${crewText(g)?`<small class="crew">👥 ${esc(crewText(g))}</small>`:""}</span><button data-act="delGig" data-id="${v.id}" data-gid="${g.id}" aria-label="Einsatz löschen">✕</button></li>`).join("")}</ul>`:`<div class="meta" style="color:var(--muted);font-size:13px">Noch keine Einsätze eingetragen.</div>`}
+      ${gigs.length?`<ul class="gigs">${gigs.map(g=>`<li><span class="d">${g.date?fmtDate(g.date):"–"}</span><span class="p">${esc(g.production||"–")}${g.note?`<small>${esc(g.note)}</small>`:""}${crewText(g)?`<small class="crew">${ic("users")} ${esc(crewText(g))}</small>`:""}</span><button data-act="delGig" data-id="${v.id}" data-gid="${g.id}" aria-label="Einsatz löschen">✕</button></li>`).join("")}</ul>`:`<div class="meta" style="color:var(--muted);font-size:13px">Noch keine Einsätze eingetragen.</div>`}
       ${v.notes?`<div class="notes" style="font-size:13.5px;margin-top:8px;white-space:pre-wrap">${esc(v.notes)}</div>`:""}
       <div class="addgig" data-vid="${v.id}">
-        <input class="in" type="date" data-f="date" value="${today()}">${prodFieldHtml('data-f="production"')}${acceptedFriends().length?`<div class="crewlbl">👥 Mit dabei</div>${crewFieldHtml()}`:""}
+        <input class="in" type="date" data-f="date" value="${today()}">${prodFieldHtml('data-f="production"')}${acceptedFriends().length?`<div class="crewlbl">${ic("users")} Mit dabei</div>${crewFieldHtml()}`:""}
         <input class="in" data-f="note" placeholder="Notiz (optional)" style="margin-top:6px">
         <div class="actions"><button class="btn v" data-act="addGig" data-id="${v.id}">+ Einsatz eintragen</button>
         <a class="btn" href="${esc(mapsLink(v.name,v.address,v.city,v.country))}" target="_blank" rel="noopener">↗ Maps</a>
@@ -483,7 +483,7 @@ function mergeTrackOpts(known,osm){
 }
 async function trackHere(){
   if(trackBusy)return;trackBusy=true;
-  toast("📍 Suche Venue in deiner Nähe …");
+  toast("Suche Venue in deiner Nähe …");
   try{
     let me;try{me=await getPos(10000)}catch(_){openVenueForm();return}
     const known=state.venues.filter(v=>v.lat!=null&&isFinite(v.lat)).map(v=>({v,d:distKm(me,v)})).filter(x=>x.d<=TRACK_RADIUS_KM).sort((a,b)=>a.d-b.d);
@@ -510,7 +510,7 @@ function updateTrackAlts(opts){const el=$("#trackPop");const first=el._opts[0];
 function showTrackPop(opts,me){
   const first=opts[0];
   const el=$("#trackPop");el._opts=opts;
-  el.innerHTML=`<div class="trk-k">🎤 Venue tracken</div><div class="trk-n">${esc(trkName(first))}</div><div class="trk-c">${esc(trkCity(first))}${trkCity(first)?" · ":""}${trkDist(first.d)} entfernt${first.kind==="known"?` · schon ${(first.v.gigs||[]).length}× gearbeitet`:""}</div>
+  el.innerHTML=`<div class="trk-k">${ic("mic")} Venue tracken</div><div class="trk-n">${esc(trkName(first))}</div><div class="trk-c">${esc(trkCity(first))}${trkCity(first)?" · ":""}${trkDist(first.d)} entfernt${first.kind==="known"?` · schon ${(first.v.gigs||[]).length}× gearbeitet`:""}</div>
     <div class="formbtns"><button class="btn" data-x>Andere Venue</button><button class="btn v" data-i="0">Track</button></div>
     <div class="trk-more">${altsHtml(opts)}</div>`;
   el.classList.add("on");$("#scrim").classList.add("on");
@@ -531,11 +531,11 @@ async function openTrackForm(opt,me,pre){
     v={id:uid(),name:o.name,city:city||"",country:country||"",address:address||"",notes:"",gigs:[],lat:o.lat,lng:o.lng,coordSrc:"geo",createdAt:Date.now(),_new:true}}
   const t=pre.date||today();const dup=(v.gigs||[]).some(g=>g.date===t);
   openSheet("Einsatz tracken",`<form id="tf" autocomplete="off">
-    <div class="trk-head"><div class="ico" style="background:#7b3fd11f">🎤</div><div><b>${esc(v.name)}</b><small>${esc([v.address,v.city,v.country].filter(Boolean).join(", "))}${v._new?" · neue Venue":` · bisher ${(v.gigs||[]).length}×`}</small></div></div>
+    <div class="trk-head"><div class="ico" style="background:#7b3fd11f">${ic("mic")}</div><div><b>${esc(v.name)}</b><small>${esc([v.address,v.city,v.country].filter(Boolean).join(", "))}${v._new?" · neue Venue":` · bisher ${(v.gigs||[]).length}×`}</small></div></div>
     ${v._new&&(!v.city||!v.country)?`<div class="row"><div><label class="f">Stadt *</label><input class="in" name="city" value="${esc(v.city)}" required></div><div><label class="f">Land *</label><input class="in" name="country" value="${esc(v.country)}" required></div></div>`:""}
     <label class="f">Datum</label><input class="in" type="date" name="date" value="${t}">
     ${dup?`<div class="trk-warn">Für ${pre.date?"diesen Tag":"heute"} ist hier schon ein Einsatz eingetragen.</div>`:""}
-    <label class="f">Produktion / Tour</label>${pre.production&&pre.production!==getCurrentTour()?prodFieldHtml('name="production"',"single",pre.production):prodFieldHtml('name="production"')}<label class="f">👥 Mit dabei</label>${crewFieldHtml(pre.crew)}
+    <label class="f">Produktion / Tour</label>${pre.production&&pre.production!==getCurrentTour()?prodFieldHtml('name="production"',"single",pre.production):prodFieldHtml('name="production"')}<label class="f">${ic("users")} Mit dabei</label>${crewFieldHtml(pre.crew)}
     <label class="f">Notiz (optional)</label><input class="in" name="note" placeholder="z. B. Aufbau, Probe, Show">
     <div class="formbtns"><button type="button" class="btn" data-edit>Venue bearbeiten</button><button type="submit" class="btn v">✓ Einsatz speichern</button></div>
   </form>`,"form");
@@ -569,9 +569,9 @@ async function setCurrentTour(name){
 function prodFieldHtml(attr,mode,val){
   const t=getCurrentTour();mode=mode||(t?"tour":"single");
   if(mode==="tour"&&t) return `<div class="prodfield tourlock" data-prodfield="${esc(attr)}" data-kind="tour"><input type="hidden" ${attr} value="${esc(t)}">
-    <span class="tl">🎟 <b>${esc(t)}</b></span><button type="button" class="btn sm" data-pk="single" title="Nur dieser Eintrag ist ein Einzeljob, die Tour läuft weiter">Einzeljob</button><button type="button" class="btn sm" data-act="endTour">Tour vorbei</button></div>`;
+    <span class="tl">${ic("ticket")} <b>${esc(t)}</b></span><button type="button" class="btn sm" data-pk="single" title="Nur dieser Eintrag ist ein Einzeljob, die Tour läuft weiter">Einzeljob</button><button type="button" class="btn sm" data-act="endTour">Tour vorbei</button></div>`;
   return `<div class="prodfield" data-prodfield="${esc(attr)}" data-kind="${mode}">
-    <div class="seg"><button type="button" data-pk="single" class="${mode==="single"?"on":""}">🎤 Einzeljob</button><button type="button" data-pk="tour" class="${mode==="tour"?"on":""}">🎟 ${t?"Laufende Tour":"Tour starten"}</button></div>
+    <div class="seg"><button type="button" data-pk="single" class="${mode==="single"?"on":""}">${ic("mic")} Einzeljob</button><button type="button" data-pk="tour" class="${mode==="tour"?"on":""}">${ic("ticket")} ${t?"Laufende Tour":"Tour starten"}</button></div>
     <input class="in" ${attr} list="prodList" value="${esc(val||"")}" placeholder="${mode==="tour"?"Name der Tour":"Produktion / Veranstaltung"}">
     <small class="pfhint">${mode==="tour"?"Die Tour bleibt bei den nächsten Einträgen drin, bis du „Tour vorbei“ drückst.":t?`Nur dieser Eintrag – die Tour „${esc(t)}“ läuft weiter.`:"Wird nur für diesen Eintrag gespeichert."}</small></div>`;
 }
@@ -608,7 +608,7 @@ function openFriendDetail(id){
   const venues=new Set(rows.map(r=>r.v.id)).size,prods=new Set(rows.map(r=>r.g.production)).size;
   openSheet(name,rows.length?`<div class="cityhead">${rows.length} gemeinsame Einsätze · ${venues} Venue${venues>1?"s":""} · ${prods} Produktion${prods>1?"en":""}</div>
     <ul class="tourlist">${rows.map(r=>`<li data-act="venueDetail" data-id="${esc(r.v.id)}"><span class="d">${r.g.date?fmtDate(r.g.date):"–"}</span><span class="v"><b>${esc(r.v.name)}</b><small>${esc(r.v.city)} · ${esc(r.g.production||"–")}</small></span></li>`).join("")}</ul>`
-    :`<div class="empty"><b>Noch nichts zusammen eingetragen</b>Wähle ${esc(name)} beim nächsten Einsatz unter „👥 Mit dabei“ aus.</div>`,"friend");
+    :`<div class="empty"><b>Noch nichts zusammen eingetragen</b>Wähle ${esc(name)} beim nächsten Einsatz unter „Mit dabei“ aus.</div>`,"friend");
 }
 function refreshProdFields(mode){document.querySelectorAll("[data-prodfield]").forEach(el=>{const a=el.dataset.prodfield;const inp=el.querySelector("input:not([type=hidden])");
   const tmp=document.createElement("div");tmp.innerHTML=prodFieldHtml(a,mode,inp?inp.value:"");el.replaceWith(tmp.firstElementChild)})}
@@ -616,7 +616,7 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-pk]");if(!
   const inp=el.querySelector("input:not([type=hidden])");const tmp=document.createElement("div");tmp.innerHTML=prodFieldHtml(el.dataset.prodfield,b.dataset.pk,inp?inp.value:"");
   const n=tmp.firstElementChild;el.replaceWith(n);const ni=n.querySelector("input:not([type=hidden])");if(ni&&b.dataset.pk==="single"||ni&&!getCurrentTour())ni.focus()});
 function renderTourNow(){const el=$("#tourNow");if(!el)return;const t=getCurrentTour();
-  el.innerHTML=t?`<div class="tournow"><span>🎟 Laufende Tour: <b>${esc(t)}</b></span><button class="btn sm" data-act="endTour">Tour vorbei</button></div>`:"";}
+  el.innerHTML=t?`<div class="tournow"><span>${ic("ticket")} Laufende Tour: <b>${esc(t)}</b></span><button class="btn sm" data-act="endTour">Tour vorbei</button></div>`:"";}
 async function endTourDlg(){const t=getCurrentTour();if(!t)return;
   if(!await confirmDlg(`Tour „${t}“ beenden? Neue Einsätze fragen dann wieder nach der Produktion.`,"Tour beenden"))return;
   await setCurrentTour("");setTourCrew([]);toast("Tour beendet");}
@@ -705,7 +705,7 @@ function wireCityFields(form,f){
         if(pt.city&&!snapshot.city.trim())snapshot.city=pt.city;
         if(pt.country&&!(snapshot.country||"").trim())snapshot.country=pt.country;
         if(pt.address&&snapshot.address!==undefined&&!snapshot.address.trim())snapshot.address=pt.address;
-        toast("📍 Punkt gesetzt"+(pt.city?" – "+pt.city:""));
+        toast("Punkt gesetzt"+(pt.city?" – "+pt.city:""));
       }
       Object.assign(f,snapshot,{lat:f.lat,lng:f.lng}); form._reopen(f) },snapshot.city);
   };
@@ -723,9 +723,9 @@ function wireCityFields(form,f){
         const ai=form.querySelector('[name="address"]');if(ai&&!ai.value.trim()&&x.address)ai.value=x.address;
         if(!cityIn.value.trim()&&x.city)cityIn.value=x.city;
         if(!countryIn.value.trim()&&x.country)countryIn.value=x.country;
-        geoBox.innerHTML="";upd();toast("📍 Genau gefunden");});
+        geoBox.innerHTML="";upd();toast("Genau gefunden");});
     }catch(_){geoBox.innerHTML=`<div class="hint">Suche gerade nicht möglich (offline?).</div>`}
-    finally{geoBtn.disabled=false;geoBtn.textContent="🔎 Genau finden"}
+    finally{geoBtn.disabled=false;geoBtn.innerHTML=ic("search")+" Genau finden"}
   };
   upd();
 }
@@ -740,15 +740,15 @@ function openPlaceForm(p,cityPreset,carry){
   const render=()=>{
     openSheet(isNew?"Neuer Ort":"Ort bearbeiten",`<form id="pf" autocomplete="off">
       <label class="f">Kategorie</label>
-      <div class="catpick">${Object.entries(CATS).map(([k,c])=>`<button type="button" data-c="${k}" class="${f.cat===k?"on":""}">${c.icon} ${c.label}</button>`).join("")}${isNew?`<button type="button" data-venue style="border-color:rgba(155,107,255,.35);color:var(--vtext)">🎤 Venue</button>`:""}</div>
+      <div class="catpick">${Object.entries(CATS).map(([k,c])=>`<button type="button" data-c="${k}" class="${f.cat===k?"on":""}">${c.icon} ${c.label}</button>`).join("")}${isNew?`<button type="button" data-venue style="border-color:rgba(155,107,255,.35);color:var(--vtext)">${ic("mic")} Venue</button>`:""}</div>
       <label class="f">Name *</label><input class="in" name="name" value="${esc(f.name)}" placeholder="z. B. Motel One Hauptbahnhof" required>
       <div class="row"><div><label class="f">Stadt *</label><input class="in" name="city" list="cityList" value="${esc(f.city)}" placeholder="Stadt" required></div>
       <div><label class="f">Land</label><input class="in" name="country" value="${esc(f.country)}" placeholder="Land"></div></div>
-      <div class="coord"><span class="st"></span><button type="button" class="btn" data-geo>🔎 Genau finden</button><button type="button" class="btn" data-pick>📍 Auf Karte</button></div><div class="georesults"></div>
+      <div class="coord"><span class="st"></span><button type="button" class="btn" data-geo>${ic("search")} Genau finden</button><button type="button" class="btn" data-pick>${ic("pin")} Auf Karte</button></div><div class="georesults"></div>
       <label class="f">Adresse / Lage</label><input class="in" name="address" value="${esc(f.address)}" placeholder="optional, z. B. Straße oder 'neben der Halle'">
       <label class="f">Bewertung</label><div class="starpick">${[1,2,3,4,5].map(i=>`<button type="button" data-s="${i}" class="${i<=f.rating?"on":""}">★</button>`).join("")}</div>
       <label class="f">Würde ich wieder hingehen?</label>
-      <div class="seg">${[["ja","👍 Ja"],["","– offen"],["nein","👎 Nein"]].map(([v,l])=>`<button type="button" data-a="${v}" class="${(f.again||"")===v?"on":""}">${l}</button>`).join("")}</div>
+      <div class="seg">${[["ja",ic("thumbup")+" Ja"],["","– offen"],["nein",ic("thumbdown")+" Nein"]].map(([v,l])=>`<button type="button" data-a="${v}" class="${(f.again||"")===v?"on":""}">${l}</button>`).join("")}</div>
       <div class="row"><div><label class="f">Zuletzt dort</label><input class="in" type="date" name="lastVisit" value="${esc(f.lastVisit||"")}"></div>
       <div><label class="f">Wie oft</label><input class="in" type="number" min="1" name="visits" value="${esc(f.visits||1)}"></div></div>
       <label class="f">Bemerkungen</label><textarea class="in" name="notes" placeholder="Was war gut/schlecht? Was hast du dort gemacht? Tipps fürs nächste Mal …">${esc(f.notes)}</textarea>
@@ -782,13 +782,13 @@ function openVenueForm(v,cityPreset,carry){
   fillCityLists();
   const render=()=>{
     openSheet(isNew?"Neue Venue":"Venue bearbeiten",`<form id="vf" autocomplete="off">
-      ${isNew&&SHOW_PLACES?`<label class="f">Kategorie</label><div class="catpick"><button type="button" data-back>📍 Anderer Ort …</button><button type="button" class="on" style="background:var(--venue);border-color:var(--vtext)">🎤 Venue</button></div>`:""}
+      ${isNew&&SHOW_PLACES?`<label class="f">Kategorie</label><div class="catpick"><button type="button" data-back>${ic("pin")} Anderer Ort …</button><button type="button" class="on" style="background:var(--venue);border-color:var(--vtext)">${ic("mic")} Venue</button></div>`:""}
       <label class="f">Name der Venue *</label><input class="in" name="name" value="${esc(f.name)}" placeholder="z. B. Olympiahalle" required>
       <div class="row"><div><label class="f">Stadt *</label><input class="in" name="city" list="cityList" value="${esc(f.city)}" placeholder="Stadt" required></div>
       <div><label class="f">Land *</label><input class="in" name="country" value="${esc(f.country)}" placeholder="Land" required></div></div>
-      <div class="coord"><span class="st"></span><button type="button" class="btn" data-geo>🔎 Genau finden</button><button type="button" class="btn" data-pick>📍 Auf Karte</button></div><div class="georesults"></div>
+      <div class="coord"><span class="st"></span><button type="button" class="btn" data-geo>${ic("search")} Genau finden</button><button type="button" class="btn" data-pick>${ic("pin")} Auf Karte</button></div><div class="georesults"></div>
       <label class="f">Adresse</label><input class="in" name="address" value="${esc(f.address||"")}" placeholder="optional">
-      ${isNew?`<div class="row"><div><label class="f">Erster Einsatz – Datum</label><input class="in" type="date" name="_gdate" value="${esc(f._gdate||today())}"></div></div><label class="f">Produktion / Tour</label>${prodFieldHtml('name="_gprod"',f._kind,f._gprod)}<label class="f">👥 Mit dabei</label>${crewFieldHtml(f._crew)}`:""}
+      ${isNew?`<div class="row"><div><label class="f">Erster Einsatz – Datum</label><input class="in" type="date" name="_gdate" value="${esc(f._gdate||today())}"></div></div><label class="f">Produktion / Tour</label>${prodFieldHtml('name="_gprod"',f._kind,f._gprod)}<label class="f">${ic("users")} Mit dabei</label>${crewFieldHtml(f._crew)}`:""}
       <label class="f">Notizen zur Venue</label><textarea class="in" name="notes" placeholder="Ladezone, Catering, Backstage, Parken, Ansprechpartner …">${esc(f.notes||"")}</textarea>
       <div class="formbtns">${isNew?"":`<button type="button" class="btn danger" data-del>Löschen</button>`}<button type="submit" class="btn v">Speichern</button></div>
     </form>`);
@@ -829,7 +829,7 @@ function renderProdPanel(){
   if(!prodOpen){el.innerHTML="";return}
   const ps=allProductions();
   el.innerHTML=ps.map(p=>`<button class="prodrow" data-act="openTour" data-p="${esc(p.name)}">
-    <div class="ico" style="background:#7b3fd11f">🎟</div>
+    <div class="ico" style="background:#7b3fd11f">${ic("ticket")}</div>
     <span class="t"><b>${esc(p.name)}</b><small>${fmtRange(p.first,p.last)} · ${p.countries>1?p.countries+" Länder":esc(p.gigs[0].country)}</small></span>
     <span class="badge v">${p.gigs.length} Show${p.gigs.length>1?"s":""}</span></button>`).join("")||`<div class="empty">Noch keine Produktionen.</div>`;
 }
@@ -841,7 +841,7 @@ function openTour(name){
     return h+`<li data-act="tourCity" data-city="${esc(g.city)}" data-country="${esc(g.country)}"><span class="n">${i+1}</span><span class="d">${g.date?fmtDate(g.date):"–"}</span>
       <span class="v"><b>${esc(g.venue)}</b><small>${esc(g.city)}, ${esc(g.country)}${g.note?" · "+esc(g.note):""}</small></span></li>`}).join("");
   openSheet(p.name,`<div class="cityhead">${fmtRange(p.first,p.last)} · ${p.gigs.length} Shows · ${p.venues} Venues · ${p.countries} Land${p.countries>1?"/Länder":""}</div>
-    <div class="formbtns" style="margin:4px 0 14px"><button class="btn v" data-act="tourMap" data-p="${esc(p.name)}">🗺 Tour auf der Karte zeigen</button></div>
+    <div class="formbtns" style="margin:4px 0 14px"><button class="btn v" data-act="tourMap" data-p="${esc(p.name)}">${ic("map")} Tour auf der Karte zeigen</button></div>
     <ul class="tourlist">${rows}</ul>`,"tour");
   currentTour=p.name;
 }
@@ -849,7 +849,7 @@ let currentTour=null;
 
 function showTourOnMap(name){
   tourFilter=name;closeSheet();setTab("map");
-  $("#tourbarText").textContent="🎟 "+name;$("#tourbar").classList.add("on");
+  $("#tourbarText").innerHTML=ic("ticket")+" "+esc(name);$("#tourbar").classList.add("on");
   renderMap();
   if(!map)return;
   const pts=tourGigs(name).filter(g=>g.lat!=null).map(g=>[g.lat,g.lng]);if(!pts.length)return;
@@ -877,15 +877,15 @@ document.addEventListener("click",async e=>{
 $("#settingsBtn").onclick=()=>{
   openSheet("Einstellungen",`
     <div class="cityhead">Angemeldet als <b>${esc(getUsername()||"–")}</b> · ${esc(state.user&&state.user.email||"")}</div>
-    <div class="formbtns" style="margin:0 0 10px"><button class="btn" data-act="changeName">Benutzernamen ändern</button><button class="btn v" data-act="openFriends">👥 Freunde</button></div>
+    <div class="formbtns" style="margin:0 0 10px"><button class="btn" data-act="changeName">Benutzernamen ändern</button><button class="btn v" data-act="openFriends">${ic("users")} Freunde</button></div>
     <div class="secttl">Daten übernehmen</div>
     <p class="hint">Füge hier die Daten aus deinem alten Tour-Atlas ein (Text kopieren & einfügen) oder wähle eine Backup-Datei.</p>
     <textarea class="in" id="impText" placeholder='{"venues":[…],"places":[…]}' style="min-height:90px;font-family:monospace;font-size:12px"></textarea>
     <div class="authmsg" id="impErr"></div>
-    <div class="formbtns"><label class="btn" style="justify-content:center">📂 Datei wählen<input type="file" id="impFile" accept=".json,application/json" hidden></label><button class="btn primary" id="impGo">Importieren</button></div>
+    <div class="formbtns"><label class="btn" style="justify-content:center">${ic("folder")} Datei wählen<input type="file" id="impFile" accept=".json,application/json" hidden></label><button class="btn primary" id="impGo">Importieren</button></div>
     <div class="secttl">Backup</div>
     <p class="hint">Lädt alle deine Venues und Orte als Datei herunter.</p>
-    <div class="formbtns"><button class="btn" id="expGo">⬇ Backup herunterladen</button></div>
+    <div class="formbtns"><button class="btn" id="expGo">${ic("download")} Backup herunterladen</button></div>
     <div class="secttl">App installieren</div>
     <p class="hint">iPhone: In Safari auf „Teilen“ → „Zum Home-Bildschirm“. Android: Im Chrome-Menü „App installieren“.</p>
     <div class="formbtns"><button class="btn danger" id="logoutGo">Abmelden</button></div>`,"settings");
@@ -977,13 +977,13 @@ function friendRow(f){
 }
 function friendsHtml(){
   const inc=friends.filter(f=>f.status==="pending"&&f.incoming),out=friends.filter(f=>f.status==="pending"&&!f.incoming),acc=friends.filter(f=>f.status==="accepted");
-  return `${inc.length?`<div class="secttl">📨 Anfragen an dich</div><div class="flist">${inc.map(friendRow).join("")}</div>`:""}
-    <div class="secttl">👥 Freunde${acc.length?` (${acc.length})`:""}</div><div class="flist">${acc.map(friendRow).join("")||`<div class="fempty">Noch keine Freunde – such oben nach einem Benutzernamen.</div>`}</div>
-    ${out.length?`<div class="secttl">⏳ Gesendete Anfragen</div><div class="flist">${out.map(friendRow).join("")}</div>`:""}`;
+  return `${inc.length?`<div class="secttl">${ic("inbox")} Anfragen an dich</div><div class="flist">${inc.map(friendRow).join("")}</div>`:""}
+    <div class="secttl">${ic("users")} Freunde${acc.length?` (${acc.length})`:""}</div><div class="flist">${acc.map(friendRow).join("")||`<div class="fempty">Noch keine Freunde – such oben nach einem Benutzernamen.</div>`}</div>
+    ${out.length?`<div class="secttl">${ic("clock")} Gesendete Anfragen</div><div class="flist">${out.map(friendRow).join("")}</div>`:""}`;
 }
 async function openFriends(){
   openSheet(getUsername()||"Freunde",`<div class="cityhead">Dein Benutzername: <b>${esc(getUsername()||"–")}</b></div>
-    <input class="in" id="fq" placeholder="🔍 Benutzer suchen …" autocomplete="off" autocapitalize="off">
+    <input class="in" id="fq" placeholder="Benutzer suchen …" autocomplete="off" autocapitalize="off">
     <div id="fres"></div><div id="fbox"><div class="fempty">Lade …</div></div>`,"friends");
   let tm=null;$("#fq").oninput=()=>{clearTimeout(tm);tm=setTimeout(searchUsers,300)};
   const ok=await loadFriends();
@@ -1003,7 +1003,7 @@ async function searchUsers(){
 }
 document.addEventListener("click",async e=>{const b=e.target.closest("[data-fr]");if(!b)return;const a=b.dataset.fr,fid=+b.dataset.fid;b.disabled=true;let error;
   if(a==="add"){({error}=await sb.from("friendships").insert({requester:state.user.id,addressee:b.dataset.uid}));if(!error)toast("Anfrage gesendet")}
-  else if(a==="accept"){({error}=await sb.from("friendships").update({status:"accepted"}).eq("id",fid));if(!error)toast("Ihr seid jetzt befreundet 🎉")}
+  else if(a==="accept"){({error}=await sb.from("friendships").update({status:"accepted"}).eq("id",fid));if(!error)toast("Ihr seid jetzt befreundet")}
   else{const f=friends.find(x=>x.friendship_id===fid);
     if(a==="remove"&&!await confirmDlg(`${f?f.username:"Freund"} wirklich aus deinen Freunden entfernen?`,"Entfernen")){b.disabled=false;return}
     ({error}=await sb.from("friendships").delete().eq("id",fid));}
@@ -1040,8 +1040,8 @@ function renderFeed(){
     return `<div class="fcard" data-feed="${ix}"><span class="fav">${esc((a.username||"?").slice(0,1).toUpperCase())}</span>
       <div class="fbody"><div class="ft"><b>${esc(a.username)}</b> ${isToday?"ist heute":"war"} ${isToday?"in":"in"} <b>${esc(a.venue_name||"?")}</b></div>
       <div class="fm">${esc([a.city,a.country].filter(Boolean).join(", "))}</div>
-      <div class="ftags">${a.production?`<span class="ftg">${a.kind==="tour"?"🎟":"🎤"} ${esc(a.production)}</span>`:""}${a.with_me?`<span class="ftg me">👥 mit dir</span>`:""}</div></div>
-      ${a.lat!=null?`<span class="fgo">🗺</span>`:""}</div>`}).join("")).join("");
+      <div class="ftags">${a.production?`<span class="ftg">${a.kind==="tour"?ic("ticket"):ic("mic")} ${esc(a.production)}</span>`:""}${a.with_me?`<span class="ftg me">${ic("users")} mit dir</span>`:""}</div></div>
+      ${a.lat!=null?`<span class="fgo">${ic("map")}</span>`:""}</div>`}).join("")).join("");
 }
 document.addEventListener("click",e=>{const c=e.target.closest("[data-feed]");if(!c)return;const a=feed[+c.dataset.feed];if(!a||a.lat==null)return;
   setTab("map");setTimeout(()=>{flyTo({lat:a.lat,lng:a.lng},15)},80)});
@@ -1063,7 +1063,7 @@ function noteHtml(n,i){
     btn=have?`<span class="ftag">✓ Bei dir eingetragen</span>`:`<button class="btn sm v" data-note-copy="${i}">Bei mir eintragen</button>`;
     txt+=`<small class="nsub">${d.date?fmtDate(d.date):""}${d.production?` · ${esc(d.production)}`:""}</small>`}
   else if(n.type==="friend_request"){txt=`${who} möchte mit dir befreundet sein.`;btn=`<button class="btn sm v" data-act="openFriends">Ansehen</button>`}
-  else if(n.type==="friend_accepted"){txt=`${who} hat deine Freundschaftsanfrage angenommen. 🎉`}
+  else if(n.type==="friend_accepted"){txt=`${who} hat deine Freundschaftsanfrage angenommen.`}
   return `<div class="note ${n.read_at?"":"new"}"><span class="fav">${esc((n.username||"?").slice(0,1).toUpperCase())}</span><div class="nbody"><div>${txt}</div><small class="nt">${timeAgo(n.created_at)}</small></div>${btn?`<div class="nbtn">${btn}</div>`:""}</div>`;
 }
 async function openNotes(){
