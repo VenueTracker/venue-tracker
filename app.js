@@ -978,29 +978,57 @@ function parseImport(){
   renderImport();
 }
 function impVenueLabel(c){return `${c.p.name} · ${c.p.city}${c.p.kind==="own"?" (deine)":""}`}
+let impOpts={prod:"",kind:"tour",crew:[]};
+function captureImpOpts(){const p=$("#impProd");if(!p)return;impOpts={prod:p.value,kind:($("#impKind .on")||{dataset:{ik:"tour"}}).dataset.ik,crew:readCrew($("#sheetBody")).map(c=>c.id)}}
 function renderImport(){
+  captureImpOpts();
   const ok=importRows.filter(r=>!r.skip);const skipped=importRows.length-ok.length;
   const rows=ok.map(r=>{const i=importRows.indexOf(r);
     const opts=r.cands.map((c,k)=>`<option value="${k}" ${r.sel===k?"selected":""}>${esc(impVenueLabel(c))}</option>`).join("")+`<option value="-1" ${r.sel===-1?"selected":""}>➕ Neue Venue anlegen …</option>`;
     return `<div class="improw ${r.on?"":"off"} ${r.unsure&&r.sel!==-1?"unsure":""}" data-ir="${i}">
       <label class="impchk"><input type="checkbox" data-irf="on" ${r.on?"checked":""}></label>
       <div class="impbody"><div class="row"><input class="in" type="date" data-irf="date" value="${r.date}"><select class="in" data-irf="sel">${opts}</select></div>
-      ${r.sel===-1?`<div class="row" style="margin-top:6px"><input class="in" data-irf="nname" placeholder="Name der Halle" value="${esc(r.guess.name)}"><input class="in" data-irf="ncity" placeholder="Stadt" value="${esc(r.guess.city)}"></div>`:""}
+      ${r.sel===-1?`<div class="row" style="margin-top:6px"><input class="in" data-irf="nname" placeholder="Name der Halle" value="${esc(r.guess.name)}"><input class="in" data-irf="ncity" placeholder="Stadt" value="${esc(r.guess.city)}"></div>
+        <button type="button" class="btn sm impfindbtn" data-irs="${i}">${ic("search")} In ${esc(r.guess.city||"der Stadt")} nachsehen – heißt die Halle heute anders?</button>
+        ${r.find?`<div class="impfind">${r.find}</div>`:""}`:""}
       <small class="impline">${esc(r.line)}${r.unsure&&r.sel!==-1?" – bitte Halle prüfen":""}</small></div></div>`}).join("");
   $("#sheetTitle").textContent=`${ok.length} Termine erkannt`;
   $("#sheetBody").innerHTML=`${skipped?`<div class="trk-warn">${skipped} Zeile${skipped>1?"n":""} ohne erkennbares Datum übersprungen.</div>`:""}
-    <label class="f">Produktion / Tour für alle *</label><input class="in" id="impProd" list="prodList" placeholder="z. B. Eisbrecher – Kaltfront 2025">
-    <div class="seg" id="impKind" style="margin-top:6px"><button type="button" data-ik="tour" class="on">${ic("ticket")} Tour</button><button type="button" data-ik="single">${ic("mic")} Einzeljobs</button></div>
-    ${acceptedFriends().length?`<label class="f">${ic("users")} Mit dabei (für alle)</label>${crewFieldHtml([])}`:""}
+    <label class="f">Produktion / Tour für alle *</label><input class="in" id="impProd" list="prodList" placeholder="z. B. Eisbrecher – Kaltfront 2025" value="${esc(impOpts.prod)}">
+    <div class="seg" id="impKind" style="margin-top:6px"><button type="button" data-ik="tour" class="${impOpts.kind==="tour"?"on":""}">${ic("ticket")} Tour</button><button type="button" data-ik="single" class="${impOpts.kind==="single"?"on":""}">${ic("mic")} Einzeljobs</button></div>
+    ${acceptedFriends().length?`<label class="f">${ic("users")} Mit dabei (für alle)</label>${crewFieldHtml(impOpts.crew)}`:""}
     <div class="secttl">Termine</div><div id="impList">${rows}</div>
     <div class="formbtns"><button class="btn" data-act="impBack">Zurück</button><button class="btn v" data-act="impSave">${ok.length} Einsätze speichern</button></div>`;
   $("#impKind").onclick=e=>{const b=e.target.closest("[data-ik]");if(!b)return;$("#impKind").querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b))};
   $("#impList").onchange=e=>{const row=e.target.closest("[data-ir]");if(!row)return;const r=importRows[+row.dataset.ir];const f=e.target.dataset.irf;
     if(f==="on"){r.on=e.target.checked;row.classList.toggle("off",!r.on)}else if(f==="date")r.date=e.target.value;
-    else if(f==="sel"){r.sel=+e.target.value;r.unsure=false;const prod=$("#impProd").value;renderImport();$("#impProd").value=prod}
+    else if(f==="sel"){r.sel=+e.target.value;r.unsure=false;r.find=null;renderImport()}
     else if(f==="nname")r.guess.name=e.target.value;else if(f==="ncity")r.guess.city=e.target.value;
     const n=importRows.filter(x=>!x.skip&&x.on).length;const sb2=document.querySelector('[data-act="impSave"]');if(sb2)sb2.textContent=`${n} Einsätze speichern`};
 }
+// Venues in der Stadt zeigen (eigene, Kollegen, Verzeichnis) + Online-Suche, falls der Name veraltet ist
+function venuesInCity(city){const m=findCity(city);const n=norm(city);
+  return importPool().filter(p=>norm(p.city)===n||(m&&(p.v||p.c)&&(p.v||p.c).lat!=null&&distKm(m,p.v||p.c)<15))
+    .filter((p,i,a)=>a.findIndex(q=>norm(q.name)===norm(p.name)&&norm(q.city)===norm(p.city))===i)}
+function impFindHtml(i,list,online){const r=importRows[i];
+  const btn=(lab,sub,k)=>`<button type="button" class="geo-item" data-irpick="${i}" data-k="${k}"><b>${esc(lab)}</b><small>${esc(sub)}</small></button>`;
+  r._found=[...list.map(p=>({p})),...(online||[]).map(o=>({p:{kind:"other",c:o,name:o.name,city:o.city,country:o.country}}))];
+  let h=r._found.map((x,k)=>btn(x.p.name,[x.p.kind==="own"?"deine Venue":(x.p.c&&x.p.c.src==="dir"?"Verzeichnis":(online&&k>=list.length?"online gefunden":"Kollegen")),x.p.city].filter(Boolean).join(" · "),k)).join("");
+  if(!r._found.length)h=`<div class="fempty">In ${esc(r.guess.city)} kennt die App noch keine Halle.</div>`;
+  if(!online)h+=`<button type="button" class="btn sm" data-iron="${i}" style="margin-top:4px">${ic("globe")} Online nach „${esc(r.guess.name||"Halle")}“ in ${esc(r.guess.city)} suchen</button>`;
+  return h;
+}
+document.addEventListener("click",async e=>{
+  const s1=e.target.closest("[data-irs]"),s2=e.target.closest("[data-iron]"),pk=e.target.closest("[data-irpick]");
+  if(s1){const i=+s1.dataset.irs;const r=importRows[i];if(!r.guess.city){toast("Bitte zuerst die Stadt eintragen");return}
+    r.find=impFindHtml(i,venuesInCity(r.guess.city),null);renderImport()}
+  else if(s2){const i=+s2.dataset.iron;const r=importRows[i];s2.disabled=true;s2.textContent="Suche …";
+    let res=[];try{res=(await geocode([r.guess.name,r.guess.city].filter(Boolean).join(" "))).filter(x=>x.name).map(x=>({name:x.name,city:x.city||r.guess.city,country:x.country,address:x.address,lat:x.lat,lng:x.lng}))}catch(_){}
+    if(!res.length&&r.guess.name){try{res=(await geocode(r.guess.city+" Arena")).concat(await geocode(r.guess.city+" Halle")).filter(x=>x.name).map(x=>({name:x.name,city:x.city||r.guess.city,country:x.country,address:x.address,lat:x.lat,lng:x.lng}))}catch(_){}}
+    r.find=impFindHtml(i,venuesInCity(r.guess.city),res.slice(0,6));renderImport()}
+  else if(pk){const i=+pk.dataset.irpick;const r=importRows[i];const x=r._found[+pk.dataset.k];if(!x)return;
+    r.cands=[{p:x.p,score:9,nameHit:true},...r.cands.filter(c=>c.p!==x.p)].slice(0,6);r.sel=0;r.unsure=false;r.find=null;renderImport();toast("Halle übernommen")}
+});
 async function saveImport(){
   const production=($("#impProd").value||"").trim();if(!production){toast("Bitte die Produktion / Tour eintragen");$("#impProd").focus();return}
   const kind=$("#impKind .on").dataset.ik;const crew=readCrew($("#sheetBody"));
