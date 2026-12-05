@@ -304,7 +304,7 @@ $("#pickCancel").onclick=()=>{const cb=pickCb;endPick();if(cb)cb(null)};
 /* Kartensuche: eigene Vorschlagsliste (funktioniert in allen Browsern, anders als <datalist>) */
 let msugItems=[],msugTok=0,msugTimer=null;
 function msugLocal(q){
-  const n=norm(q),hit=t=>norm(t).includes(n),starts=t=>norm(t).startsWith(n);
+  const n=norm(q),hit=t=>{const s=norm(t);let i=s.indexOf(n);while(i>=0){if(i===0||/[\s\-(\/'.,&]/.test(s[i-1]))return true;i=s.indexOf(n,i+1)}return false},starts=t=>norm(t).startsWith(n);
   const score=(name,city,al)=>(starts(name)?0:hit(name)?1:al.some(hit)?2:3);
   const mine=state.venues.filter(v=>v.lat!=null&&isFinite(v.lat)).map(v=>({v,al:venueAliases(v.name,v.city)}))
     .filter(x=>hit(x.v.name)||hit(x.v.city)||x.al.some(hit)).map(x=>({k:"mine",name:x.v.name,sub:x.v.city,lat:x.v.lat,lng:x.v.lng,id:x.v.id,r:score(x.v.name,x.v.city,x.al),was:!hit(x.v.name)&&x.al.find(hit)}))
@@ -337,10 +337,14 @@ $("#qMap").addEventListener("input",()=>{
   msugItems=msugLocal(q);if(q.length>=3)msugItems.push({k:"load"});msugRender();
   if(q.length<3)return;
   msugTimer=setTimeout(async()=>{
-    let r=[];try{r=await geocode(q)}catch(_){}
+    let r=[];try{
+      let vb="-11,71,32,35";if(map&&map.getZoom()>=5){const b=map.getBounds();vb=[b.getWest(),b.getNorth(),b.getEast(),b.getSouth()].map(x=>x.toFixed(3)).join(",")}
+      const d=await fetch(`${NOMI}/search?format=jsonv2&limit=8&addressdetails=1&accept-language=de&viewbox=${vb}&q=${encodeURIComponent(q)}`).then(x=>x.json());
+      r=d.map(x=>({lat:+x.lat,lng:+x.lon,label:x.display_name,name:x.name||"",city:nomiCity(x.address||{}),country:(x.address||{}).country||"",address:nomiAddr(x.address||{})}));
+    }catch(_){}
     if(tok!==msugTok)return;
     const loc=msugItems.filter(x=>x.k!=="load");
-    const add=r.filter(g=>!loc.some(l=>distKm(l,g)<0.3)).slice(0,4).map(g=>({k:"addr",name:g.name||g.label.split(",")[0],sub:[g.address&&g.address!==g.name?g.address:"",g.city,g.country].filter(Boolean).filter((v,i,a)=>a.indexOf(v)===i).join(", "),lat:g.lat,lng:g.lng}));
+    const seenA=new Set();const add=r.filter(g=>!loc.some(l=>distKm(l,g)<0.3)).filter(g=>{const k=norm((g.name||"")+(g.city||""));if(seenA.has(k))return false;seenA.add(k);return true}).slice(0,loc.length>=3?2:4).map(g=>({k:"addr",name:g.name||g.label.split(",")[0],sub:[g.address&&g.address!==g.name?g.address:"",g.city,g.country].filter(Boolean).filter((v,i,a)=>a.indexOf(v)===i).join(", "),lat:g.lat,lng:g.lng}));
     msugItems=[...loc,...add];
     if(!msugItems.length)msugItems=[];msugRender();
     if(!msugItems.length)toast("Nichts gefunden");
