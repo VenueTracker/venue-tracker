@@ -703,6 +703,8 @@ document.addEventListener("click",async e=>{
   else if(act==="visit"){const p=state.places.find(x=>x.id===id);if(!p)return;const n={...p,visits:(+p.visits||1)+1,lastVisit:today()};try{await save("places",n);toast(`${p.name}: ${n.visits}× dort`)}catch(_){}}
   else if(act==="newPlaceIn"&&currentCity){const g=currentCity;openPlaceForm(null,g)}
   else if(act==="newVenueIn"&&currentCity){const g=currentCity;openVenueForm(null,g)}
+  else if(act==="openHelp"){openHelp()}
+  else if(act==="openOnboard"){closeSheet();showOnboarding()}
   else if(act==="endTour"){await endTourDlg();if(sheetMode==="profile")openProfile(state.user.id)}
   else if(act==="startTourDlg"){openSheet("Laufende Tour",`<form id="stf"><label class="f">Name der Tour</label><input class="in" name="t" list="prodList" placeholder="z. B. Let's Dance Tour 2026" required autocomplete="off">
       <p class="pfhint">Die Tour steht dann bei jedem neuen Eintrag schon drin und deine Freunde sehen in deinem Profil, dass du unterwegs bist.</p>
@@ -1148,6 +1150,7 @@ $("#settingsBtn").onclick=()=>{
   openSheet("Einstellungen",`
     <div class="cityhead">Angemeldet als <b>${esc(getUsername()||"–")}</b> · ${esc(state.user&&state.user.email||"")}</div>
     <div class="formbtns" style="margin:0 0 10px"><button class="btn" data-act="changeName">Benutzernamen ändern</button><button class="btn v" data-act="openFriends">${ic("users")} Freunde</button></div>
+    <div class="formbtns" style="margin:0 0 6px"><button class="btn v" data-act="openHelp">${ic("inbox")} Anleitung</button><button class="btn" data-act="openOnboard">Einführung ansehen</button></div>
     <div class="secttl">Tourdaten eintragen</div>
     <p class="hint">Termine aus Webseite, Mail oder Tourplan einfach als Text einfügen – die App erkennt Datum, Stadt und Halle.</p>
     <div class="formbtns"><button class="btn v" data-act="openImport">${ic("inbox")} Mehrere Termine einfügen</button></div>
@@ -1274,6 +1277,53 @@ function openNameSheet(first){
     if(error){err.textContent=/duplicate|unique/i.test(error.message)?"Der Benutzername ist leider schon vergeben.":/relation|does not exist|schema cache/i.test(error.message)?"Benutzernamen sind in der Datenbank noch nicht eingerichtet.":error.message;return}
     await setUsernameMeta(u);closeSheet();toast("Hallo "+u+"!");};
 }
+
+/* ---------- Anleitung & Einführung ---------- */
+const HELP=[
+ {i:"mic",t:"Venue tracken",d:"Tippe unten rechts auf das lila <b>+</b>. Die App sucht über deinen Standort die Halle, in der du gerade bist, und fragt: „Venue tracken: Olympiahalle“. Mit <b>Track</b> landest du auf der Eintragsseite – Datum ist schon heute, du bestätigst nur noch die Produktion. Erlaube dafür einmal den Standortzugriff."},
+ {i:"ticket",t:"Tour oder Einzeljob",d:"Beim Eintragen wählst du <b>Einzeljob</b> (gilt nur für diesen Termin) oder <b>Tour starten</b>. Eine laufende Tour steht bei jedem weiteren Eintrag automatisch drin – bis du <b>Tour vorbei</b> drückst. Deine laufende Tour siehst du auch im Profil."},
+ {i:"inbox",t:"Alte Termine nachtragen",d:"Im Tab <b>Venues</b> oben: <b>Mehrere Termine einfügen</b> – Tourdaten von Webseite, Mail oder Tourplan als Text hineinkopieren, die App erkennt Datum, Stadt und Halle (auch unter alten Hallennamen). Für einzelne Jobs: <b>Einsatz nachtragen</b> und <b>Speichern &amp; nächster</b>."},
+ {i:"map",t:"Karte",d:"Lila Punkte sind deine Venues, die Zahl zeigt wie viele es in der Stadt sind. <b>Graue Punkte</b> sind Hallen, in denen du noch nicht warst – von Kollegen oder aus dem Verzeichnis großer Hallen. Beim Reinzoomen siehst du Straßen und die genaue Lage. Oben: Suche, Kartenstil und „In der Nähe“."},
+ {i:"mic",t:"Venues-Liste",d:"Alle deine Venues nach Land, sortierbar nach <b>meiste Einsätze</b> oder <b>A–Z</b>. Aufklappen zeigt jeden Einsatz; über das Personen-Symbol trägst du Kollegen auch nachträglich ein – für eine Show oder die ganze Tour. Unter <b>Produktionen</b> siehst du jede Tour und kannst sie auf der Karte anzeigen."},
+ {i:"users",t:"Freunde & Mit dabei",d:"Tippe oben auf deinen Namen → <b>Freunde einladen</b> schickt deinen persönlichen Link, z. B. per WhatsApp. Beim Eintragen wählst du unter <b>Mit dabei</b>, wer dabei war – dein Kollege bekommt einen Hinweis und kann den Einsatz mit einem Tipp übernehmen. Jeder trägt in seiner eigenen Liste ein."},
+ {i:"users",t:"Freunde unterwegs",d:"Der dritte Tab zeigt, wo deine Freunde in den letzten 10 Tagen gearbeitet haben. Antippen springt auf der Karte zur Halle."},
+ {i:"bell",t:"Benachrichtigungen",d:"Die Glocke oben zeigt Freundschaftsanfragen und wenn dich jemand als „mit dabei“ einträgt. Einzelne Hinweise löschst du mit ✕."},
+ {i:"camera",t:"Profil",d:"Tippe oben auf deinen Namen: Profilbild, Gewerk, Qualifikationen, Herkunft und „Über mich“. Freunde sehen dein Profil, deine Zahlen und eure gemeinsamen Touren – Fremde nur Name und Bild."},
+ {i:"settings",t:"Privatsphäre & Daten",d:"Andere sehen von deinen Venues nur Name und Ort als grauen Punkt. Einsätze, Produktionen und Notizen sehen nur bestätigte Freunde (Freunde unterwegs, gemeinsame Einsätze) – Notizen niemand. In den Einstellungen kannst du ein Backup herunterladen."},
+ {i:"globe",t:"Als App installieren",d:"iPhone: in Safari auf <b>Teilen → Zum Home-Bildschirm</b>. Android: im Chrome-Menü <b>App installieren</b>. Die App funktioniert auch offline – Einträge werden gespeichert, sobald du wieder Netz hast."}
+];
+function openHelp(){
+  openSheet("Anleitung",`<div class="helplist">${HELP.map((h,k)=>`<details class="helpitem" ${k===0?"open":""}><summary><span class="stic">${ic(h.i)}</span><b>${h.t}</b></summary><p>${h.d}</p></details>`).join("")}</div>
+    <div class="formbtns"><button class="btn" data-act="openOnboard">Einführung nochmal ansehen</button></div>`,"help");
+}
+const ONBOARD=[
+ {i:"mic",t:"Willkommen beim Venue Tracker",d:"Hier sammelst du jede Halle, in der du gearbeitet hast – mit Tour, Datum und Kollegen. Ein kurzer Überblick in 5 Schritten."},
+ {i:"pin",t:"Einsatz in Sekunden",d:"Vor Ort einfach auf das lila <b>+</b> tippen. Die App erkennt die Halle über deinen Standort – du bestätigst nur noch."},
+ {i:"ticket",t:"Tour starten",d:"Wähle beim ersten Eintrag <b>Tour starten</b>. Danach steht die Tour bei jedem Eintrag schon drin, bis du <b>Tour vorbei</b> drückst."},
+ {i:"inbox",t:"Alte Touren nachtragen",d:"Im Tab <b>Venues</b> → <b>Mehrere Termine einfügen</b>: Tourdaten als Text hineinkopieren, die App erkennt Datum, Stadt und Halle."},
+ {i:"users",t:"Kollegen dazuholen",d:"Tippe oben auf deinen Namen → <b>Freunde einladen</b>. Unter <b>Mit dabei</b> markierst du, wer mit dir unterwegs war – und unter <b>Freunde unterwegs</b> siehst du, wo deine Freunde gerade arbeiten."},
+ {i:"camera",t:"Fast fertig!",d:"Füll noch kurz dein <b>Profil</b> aus – Bild, Gewerk und Qualifikationen. Die ganze Anleitung findest du jederzeit in den Einstellungen."}
+];
+let obStep=0;
+function showOnboarding(){obStep=0;renderOnboarding();$("#onboard").classList.add("on")}
+function renderOnboarding(){
+  const s=ONBOARD[obStep],last=obStep===ONBOARD.length-1;
+  $("#onboard").innerHTML=`<div class="obcard"><button class="obskip" data-ob="skip">Überspringen</button>
+    <div class="obicon">${ic(s.i)}</div><h2>${s.t}</h2><p>${s.d}</p>
+    <div class="obdots">${ONBOARD.map((_,k)=>`<i class="${k===obStep?"on":""}"></i>`).join("")}</div>
+    <div class="formbtns">${obStep?`<button class="btn" data-ob="back">Zurück</button>`:""}${last?`<button class="btn" data-ob="profile">Profil ausfüllen</button><button class="btn v" data-ob="done">Los geht's</button>`:`<button class="btn v" data-ob="next">Weiter</button>`}</div></div>`;
+}
+function finishOnboarding(){$("#onboard").classList.remove("on");lsSet("vt-onboarded-"+(state.user?state.user.id:""),1);
+  if(state.user&&!(state.user.user_metadata||{}).onboarded){state.user={...state.user,user_metadata:{...(state.user.user_metadata||{}),onboarded:true}};sb.auth.updateUser({data:{onboarded:true}}).catch(()=>{})}}
+document.addEventListener("click",e=>{const b=e.target.closest("[data-ob]");if(!b)return;const a=b.dataset.ob;
+  if(a==="next"){obStep=Math.min(obStep+1,ONBOARD.length-1);renderOnboarding()}
+  else if(a==="back"){obStep=Math.max(obStep-1,0);renderOnboarding()}
+  else{finishOnboarding();if(a==="profile"&&state.user)openProfile(state.user.id)}});
+// nur einmal pro Konto, direkt nach der Registrierung (Benutzername wählen hat Vorrang)
+function maybeOnboard(){if(!state.user)return;const m=state.user.user_metadata||{};
+  if(m.onboarded||lsGet("vt-onboarded-"+state.user.id,null))return;
+  // bestehende Konten mit vielen Einträgen nicht mehr damit überraschen
+  setTimeout(()=>{if(state.venues.length>20){finishOnboarding();return}if(!lsGet("vt-invite",null))showOnboarding()},1500)}
 
 /* ---------- Profile ---------- */
 const TRADES=["Licht","Audio","Video / LED","Rigging","Fly Tech","Bühnenbau","Backline","FOH","Monitor","Stage Management","Produktionsleitung","Tourmanagement","Strom / Elektrik","Pyro / SFX","Laser","Kamera","Transport / Trucking","Catering","Security","Merch","Sonstiges"];
@@ -1487,7 +1537,7 @@ async function onSession(session){
   if(session&&session.user){
     const first=!state.user||state.user.id!==session.user.id;
     state.user=session.user;$("#auth").classList.remove("on");renderUname();
-    if(first){state.places=[];state.venues=[];loadAll();ensureUsername();loadFriends().then(handleInvite);loadNotes();loadMyProfile()}
+    if(first){state.places=[];state.venues=[];loadAll();ensureUsername();loadFriends().then(handleInvite);loadNotes();loadMyProfile();maybeOnboard()}
   }else{state.user=null;renderUname();renderAuth();
     if(lsGet("vt-invite",null)&&!inviter)resolvePendingInvite().then(i=>{if(i&&!state.user){authMode="signup";renderAuth()}});}
 }

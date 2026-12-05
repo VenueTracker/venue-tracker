@@ -464,3 +464,25 @@ img.fav{object-fit:cover;padding:0;border:0}
 .stt{flex:1;min-width:0}.stt b{display:block;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.stt small{color:#8fa0b2;font-size:12px}
 .sharedtour[open] summary{border-bottom:1px solid rgba(255,255,255,.07)}
 .sharedtour .tourlist{margin:6px 10px 10px}
+
+/* Anleitung */
+.helplist{display:flex;flex-direction:column;gap:6px;margin-bottom:10px}
+.helpitem{border-radius:12px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.07)}
+.helpitem summary{display:flex;align-items:center;gap:10px;padding:10px 12px;cursor:pointer;list-style:none}
+.helpitem summary::-webkit-details-marker{display:none}
+.helpitem p{margin:0;padding:0 14px 12px 54px;font-size:14px;line-height:1.5;color:#c9d3dc}
+.helpitem p b{color:#fff}
+/* Einführung */
+.onboard{position:fixed;inset:0;z-index:90;display:none;align-items:center;justify-content:center;padding:20px;background:rgba(5,10,16,.82);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+.onboard.on{display:flex}
+.obcard{position:relative;width:min(380px,100%);background:#142231;border:1px solid rgba(181,140,255,.3);border-radius:22px;padding:30px 22px 20px;text-align:center;box-shadow:0 30px 80px rgba(0,0,0,.6)}
+.obskip{position:absolute;top:12px;right:14px;border:0;background:none;color:#7d8fa1;font:inherit;font-size:13px}
+.obicon{width:76px;height:76px;border-radius:22px;margin:0 auto 16px;background:#7341cc;color:#fff;display:grid;place-items:center;box-shadow:0 0 30px rgba(155,107,255,.5)}
+.obicon .ic{width:38px;height:38px}
+.obcard h2{font-family:Fraunces,serif;font-size:23px;margin:0 0 10px;color:#fff}
+.obcard p{font-size:15px;line-height:1.55;color:#c9d3dc;margin:0 0 18px}
+.obcard p b{color:#fff}
+.obdots{display:flex;gap:6px;justify-content:center;margin-bottom:16px}
+.obdots i{width:7px;height:7px;border-radius:50%;background:rgba(255,255,255,.2)}
+.obdots i.on{background:#b58cff;width:20px;border-radius:4px}
+.obcard .formbtns{display:flex;gap:8px}.obcard .formbtns .btn{flex:1;justify-content:center}
