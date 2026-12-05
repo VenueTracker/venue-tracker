@@ -432,3 +432,8 @@ img.fav{object-fit:cover;padding:0;border:0}
 #impKind{display:flex;gap:4px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:3px}
 #impKind button{flex:1;border:0;background:none;color:#9fb0c2;padding:8px 6px;border-radius:9px;font:inherit;font-size:13.5px;font-weight:600}
 #impKind button.on{background:#7341cc;color:#fff}
+
+#crewScope{display:flex;gap:4px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:3px;margin-bottom:4px}
+#crewScope button{flex:1;border:0;background:none;color:#9fb0c2;padding:8px 6px;border-radius:9px;font:inherit;font-size:13px;font-weight:600}
+#crewScope button.on{background:#7341cc;color:#fff}
+.gigs li button .ic{width:15px;height:15px}

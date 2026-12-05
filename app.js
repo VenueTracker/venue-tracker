@@ -451,7 +451,7 @@ function venueRow(v,inCity){
     <span class="badge v">${s.count}×</span></summary>
     <div class="vbody">
       ${prodChips?`<div class="prods">${prodChips}</div>`:""}
-      ${gigs.length?`<ul class="gigs">${gigs.map(g=>`<li><span class="d">${g.date?fmtDate(g.date):"–"}</span><span class="p">${esc(g.production||"–")}${g.note?`<small>${esc(g.note)}</small>`:""}${crewText(g)?`<small class="crew">${ic("users")} ${esc(crewText(g))}</small>`:""}</span><button data-act="delGig" data-id="${v.id}" data-gid="${g.id}" aria-label="Einsatz löschen">✕</button></li>`).join("")}</ul>`:`<div class="meta" style="color:var(--muted);font-size:13px">Noch keine Einsätze eingetragen.</div>`}
+      ${gigs.length?`<ul class="gigs">${gigs.map(g=>`<li><span class="d">${g.date?fmtDate(g.date):"–"}</span><span class="p">${esc(g.production||"–")}${g.note?`<small>${esc(g.note)}</small>`:""}${crewText(g)?`<small class="crew">${ic("users")} ${esc(crewText(g))}</small>`:""}</span><button data-act="editCrew" data-id="${v.id}" data-gid="${g.id}" aria-label="Kollegen bearbeiten" title="Kollegen hinzufügen">${ic("users")}</button><button data-act="delGig" data-id="${v.id}" data-gid="${g.id}" aria-label="Einsatz löschen">✕</button></li>`).join("")}</ul>`:`<div class="meta" style="color:var(--muted);font-size:13px">Noch keine Einsätze eingetragen.</div>`}
       ${v.notes?`<div class="notes" style="font-size:13.5px;margin-top:8px;white-space:pre-wrap">${esc(v.notes)}</div>`:""}
       <div class="addgig" data-vid="${v.id}">
         <input class="in" type="date" data-f="date" value="${today()}">${prodFieldHtml('data-f="production"')}${acceptedFriends().length?`<div class="crewlbl">${ic("users")} Mit dabei</div>${crewFieldHtml()}`:""}
@@ -690,6 +690,8 @@ document.addEventListener("click",async e=>{
   else if(act==="newPlaceIn"&&currentCity){const g=currentCity;openPlaceForm(null,g)}
   else if(act==="newVenueIn"&&currentCity){const g=currentCity;openVenueForm(null,g)}
   else if(act==="endTour"){endTourDlg()}
+  else if(act==="editCrew"){openCrewEdit(id,b.dataset.gid,null)}
+  else if(act==="tourCrew"){openCrewEdit(null,null,b.dataset.p)}
   else if(act==="changeName"){openNameSheet(false)}
   else if(act==="openFriends"){openFriends()}
   else if(act==="shareInvite"){shareInvite()}
@@ -878,6 +880,46 @@ function openVenueForm(v,cityPreset,carry,pre){
   render();
 }
 
+/* ---------- Kollegen nachträglich hinzufügen (eine Show oder ganze Tour) ---------- */
+function tourGigRefs(production){const out=[];for(const v of state.venues)for(const g of (v.gigs||[]))if((g.production||"").trim()===production)out.push({v,g});return out}
+function openCrewEdit(vid,gid,production){
+  const fr=acceptedFriends();
+  if(!fr.length){openSheet("Kollegen hinzufügen",`<div class="empty"><b>Noch keine Freunde</b>Lade zuerst Kollegen ein – tippe oben auf deinen Namen und dann auf „Freunde einladen“.</div>`,"form");return}
+  let one=null;if(vid){const v=state.venues.find(x=>x.id===vid);const g=v&&(v.gigs||[]).find(x=>x.id===gid);if(!g)return;one={v,g};production=(g.production||"").trim()}
+  const tour=production?tourGigRefs(production):[];
+  const scope0=one?"one":"tour";
+  const render=scope=>{
+    const refs=scope==="one"?[one]:tour;
+    // vorausgewählt: wer bei allen betroffenen Shows dabei ist
+    const pre=fr.filter(f=>refs.length&&refs.every(r=>(r.g.with||[]).some(c=>c.id===f.other_id))).map(f=>f.other_id);
+    openSheet("Kollegen hinzufügen",`<div class="cityhead">${one&&scope==="one"?`${esc(one.v.name)} · ${fmtDate(one.g.date)}`:`${ic("ticket")} ${esc(production)}`}</div>
+      ${one&&tour.length>1?`<div class="seg" id="crewScope"><button type="button" data-sc="one" class="${scope==="one"?"on":""}">Nur diese Show</button><button type="button" data-sc="tour" class="${scope==="tour"?"on":""}">Ganze Tour (${tour.length} Shows)</button></div>`:(scope==="tour"?`<div class="pfhint">Gilt für alle ${tour.length} Shows dieser Produktion.</div>`:"")}
+      <label class="f">${ic("users")} Wer war dabei?</label>${crewFieldHtml(pre)}
+      <div class="formbtns"><button class="btn" data-act="crewCancel">Abbrechen</button><button class="btn v" id="crewSave">Speichern</button></div>`,"form");
+    const sc=$("#crewScope");if(sc)sc.onclick=e=>{const b=e.target.closest("[data-sc]");if(b)render(b.dataset.sc)};
+    $("#crewSave").onclick=async()=>{
+      const sel=readCrew($("#sheetBody"));const selIds=sel.map(c=>c.id);const removed=pre.filter(id=>!selIds.includes(id));
+      const byVenue=new Map();let changedGigs=0;const fresh=[];
+      for(const r of refs){const v=byVenue.get(r.v.id)||{...r.v,gigs:(r.v.gigs||[]).map(x=>({...x}))};
+        const g=v.gigs.find(x=>x.id===r.g.id);if(!g)continue;
+        const before=(g.with||[]).map(c=>c.id).join(",");
+        let w=(g.with||[]).filter(c=>!removed.includes(c.id));
+        for(const c of sel)if(!w.some(x=>x.id===c.id)){w.push(c);fresh.push({v,g,c})}
+        g.with=w;if(w.map(c=>c.id).join(",")!==before)changedGigs++;byVenue.set(v.id,v)}
+      if(!changedGigs){closeSheet();toast("Nichts geändert");return}
+      $("#crewSave").disabled=true;
+      for(const v of byVenue.values()){try{await save("venues",v)}catch(_){}}
+      // nur für aktuelle Shows benachrichtigen, nicht für jede alte Tour-Show
+      const recent=fresh.filter(x=>x.g.date>=addDays(today(),-10));
+      const byFriend=new Map();recent.forEach(x=>{if(!byFriend.has(x.c.id))byFriend.set(x.c.id,x)});
+      byFriend.forEach(x=>notifyCrew(x.v,{...x.g,with:[x.c]}));
+      closeSheet();toast(`Kollegen bei ${changedGigs} Show${changedGigs>1?"s":""} aktualisiert`);
+    };
+  };
+  render(scope0);
+}
+document.addEventListener("click",e=>{if(e.target.closest('[data-act="crewCancel"]'))closeSheet()});
+
 /* ---------- Mehrere Termine auf einmal (Text einfügen) ---------- */
 const MONTHS={jan:1,januar:1,january:1,feb:2,februar:2,february:2,mar:3,mrz:3,maerz:3,marz:3,march:3,apr:4,april:4,mai:5,may:5,jun:6,juni:6,june:6,jul:7,juli:7,july:7,aug:8,august:8,sep:9,sept:9,september:9,okt:10,oct:10,oktober:10,october:10,nov:11,november:11,dez:12,dec:12,dezember:12,december:12};
 const WEEKDAYS=/\b(mo|di|mi|do|fr|sa|so|mon|tue|wed|thu|fri|sat|sun|montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonntag|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b\.?/gi;
@@ -1014,7 +1056,7 @@ function openTour(name){
     return h+`<li data-act="tourCity" data-city="${esc(g.city)}" data-country="${esc(g.country)}"><span class="n">${i+1}</span><span class="d">${g.date?fmtDate(g.date):"–"}</span>
       <span class="v"><b>${esc(g.venue)}</b><small>${esc(g.city)}, ${esc(g.country)}${g.note?" · "+esc(g.note):""}</small></span></li>`}).join("");
   openSheet(p.name,`<div class="cityhead">${fmtRange(p.first,p.last)} · ${p.gigs.length} Shows · ${p.venues} Venues · ${p.countries} Land${p.countries>1?"/Länder":""}</div>
-    <div class="formbtns" style="margin:4px 0 14px"><button class="btn v" data-act="tourMap" data-p="${esc(p.name)}">${ic("map")} Tour auf der Karte zeigen</button></div>
+    <div class="formbtns" style="margin:4px 0 14px"><button class="btn" data-act="tourCrew" data-p="${esc(p.name)}">${ic("users")} Kollegen</button><button class="btn v" data-act="tourMap" data-p="${esc(p.name)}">${ic("map")} Tour auf der Karte zeigen</button></div>
     <ul class="tourlist">${rows}</ul>`,"tour");
   currentTour=p.name;
 }
