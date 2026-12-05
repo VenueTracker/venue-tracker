@@ -35,7 +35,7 @@ function findCity(name){const n=norm(name);if(!n)return null;
 const sb = window.supabase.createClient(window.VT_CONFIG.SUPABASE_URL, window.VT_CONFIG.SUPABASE_KEY, {
   auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
 });
-const state={places:[],venues:[],user:null};
+const state={places:[],venues:[],user:null,catalog:[]};
 const cacheKey=()=>"vt-cache-"+(state.user?state.user.id:"anon");
 const outboxKey=()=>"vt-outbox-"+(state.user?state.user.id:"anon");
 function lsGet(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}}
@@ -93,6 +93,38 @@ async function fetchAll(kind){
   }
   return out;
 }
+/* ---------- Venues der Kollegen (nur Name & Ort, keine Einsätze) ---------- */
+// Kommt aus der Datenbank-Ansicht public.venue_catalog. Fehlt sie noch, bleibt die Liste einfach leer.
+async function loadCatalog(){
+  const c=lsGet("vt-catalog-"+state.user.id,null);if(c&&!state.catalog.length){state.catalog=c;renderMap();renderLegend()}
+  try{
+    const out=[];let from=0;
+    for(;;){const {data,error}=await sb.from("venue_catalog").select("id,mine,name,city,country,address,lat,lng").range(from,from+999);
+      if(error)throw error;out.push(...data);if(data.length<1000)break;from+=1000}
+    state.catalog=out.filter(x=>!x.mine&&x.lat!=null&&x.name);lsSet("vt-catalog-"+state.user.id,state.catalog);renderMap();renderLegend();
+  }catch(e){console.warn("Kollegen-Venues nicht geladen",e)}
+}
+// Venues anderer, in denen ich selbst noch nicht war (doppelte zusammengefasst)
+function otherVenues(){
+  const mine=state.venues.filter(v=>v.lat!=null&&isFinite(v.lat));
+  const same=(a,b)=>distKm(a,b)<0.15||(norm(a.name)===norm(b.name)&&norm(a.city)===norm(b.city));
+  const out=[];
+  for(const c of state.catalog){if(mine.some(v=>same(v,c)))continue;if(out.some(o=>same(o,c)))continue;out.push(c)}
+  return out;
+}
+function otherMarker(c){
+  const z=map.getZoom(),size=z>=DETAIL_ZOOM?14:9;
+  const m=L.marker([c.lat,c.lng],{icon:L.divIcon({className:"vt-ico",html:`<div class="vt-other" style="width:${size}px;height:${size}px"></div>`,iconSize:[size,size],iconAnchor:[size/2,size/2]})});
+  m.bindTooltip(esc(c.name),{permanent:z>=14,direction:"right",offset:[size/2,0],className:"vt-label small other"});
+  m.on("click",()=>{if(!pickCb)openOtherVenue(c)});
+  return m;
+}
+function openOtherVenue(c){
+  openSheet(c.name,`<div class="cityhead">${esc([c.address,c.city,c.country].filter(Boolean).join(", "))}</div>
+    <div class="othernote">⚪ Hier war schon ein Kollege – du noch nicht.</div>
+    <div class="formbtns"><a class="btn" href="${esc(mapsLink(c.name,c.address,c.city,c.country))}" target="_blank" rel="noopener">↗ Maps</a><button class="btn v" data-act="trackOther" data-id="${esc(c.id)}">+ Einsatz hier eintragen</button></div>`,"other");
+}
+
 async function loadAll(){
   if(!state.user)return;
   const c=lsGet(cacheKey(),null);
@@ -103,6 +135,7 @@ async function loadAll(){
     await flushOutbox();
     const [p,v]=await Promise.all([fetchAll("places"),fetchAll("venues")]);
     state.places=p;state.venues=v;cacheSave();renderAll();countStatus();
+    loadCatalog();
   }catch(e){console.warn(e);setStatus(/permission|denied|42501/i.test((e&&(e.message||e.code))||"")?"Keine Datenbank-Rechte – siehe Chat-Anleitung":"Server nicht erreichbar – zeige gespeicherte Daten",true)}
 }
 
@@ -161,6 +194,7 @@ function applyMapLayers(){
   if(streets){if(atlasLayer&&map.hasLayer(atlasLayer))atlasLayer.remove();if(!map.hasLayer(streetLayer))streetLayer.addTo(map);map.getContainer().classList.remove("atlas")}
   else{if(map.hasLayer(streetLayer))streetLayer.remove();if(atlasLayer&&!map.hasLayer(atlasLayer))atlasLayer.addTo(map).bringToBack();map.getContainer().classList.add("atlas")}
 }
+let layerOthers=null;
 let map=null, layerCities=null, layerItems=null, layerRoute=null, meMarker=null, pickCb=null;
 const DETAIL_ZOOM=11;
 function initMap(){
@@ -175,6 +209,7 @@ function initMap(){
   setMapStyle(lsGet("vt-mapstyle","atlas"));
   L.control.zoom({position:"bottomright"}).addTo(map);
   layerRoute=L.layerGroup().addTo(map);
+  layerOthers=L.layerGroup().addTo(map);
   layerCities=L.layerGroup().addTo(map);
   layerItems=L.layerGroup().addTo(map);
   map.on("zoomend",()=>{applyMapLayers();renderMap()});
@@ -211,7 +246,8 @@ function itemMarker(it,kind,pos){
 }
 function renderMap(){
   if(!map)return;
-  layerCities.clearLayers();layerItems.clearLayers();layerRoute.clearLayers();
+  layerCities.clearLayers();layerItems.clearLayers();layerRoute.clearLayers();layerOthers.clearLayers();
+  if(!tourFilter)otherVenues().forEach(c=>otherMarker(c).addTo(layerOthers));
   let groups=cityGroups();
   const tour=tourFilter?tourGigs(tourFilter):null;
   let ids=null;
@@ -305,6 +341,7 @@ function renderLegend(){
   const used=new Set((SHOW_PLACES?state.places:[]).map(p=>p.cat));
   let h=Object.entries(CATS).filter(([k])=>used.has(k)).map(([k,c])=>`<span><i style="background:${c.color}"></i>${c.label}</span>`).join("");
   h+=`<span><i style="background:${VENUE_COLOR}"></i>Venue</span>`;
+  if(state.catalog.length&&otherVenues().length)h+=`<span><i style="background:#7d8a97"></i>Kollegen</span>`;
   $("#legend").innerHTML=h;
 }
 
@@ -449,13 +486,15 @@ async function trackHere(){
   try{
     let me;try{me=await getPos(10000)}catch(_){openVenueForm();return}
     const known=state.venues.filter(v=>v.lat!=null&&isFinite(v.lat)).map(v=>({v,d:distKm(me,v)})).filter(x=>x.d<=TRACK_RADIUS_KM).sort((a,b)=>a.d-b.d);
+    const coll=otherVenues().map(c=>({name:c.name,lat:c.lat,lng:c.lng,address:c.address||"",city:c.city||"",country:c.country||"",d:distKm(me,c)})).filter(c=>c.d<=TRACK_RADIUS_KM);
     const st=trackState={me,known,osm:[],shown:false};
     const add=list=>{if(trackState!==st)return;st.osm=[...st.osm,...list];const opts=mergeTrackOpts(st.known,st.osm);
       if(opts.length){if(!st.shown){st.shown=true;showTrackPop(opts,me)}else if($("#trackPop").classList.contains("on"))updateTrackAlts(opts)}};
-    if(known.length&&known[0].d<0.25)add([]); // bekannte Venue direkt anzeigen
+    if(coll.length)st.osm=coll;
+    if((known.length&&known[0].d<0.25)||(coll.length&&coll[0].d<0.25))add([]); // bekannte Venue direkt anzeigen
     const p1=withTimeout(venueAtPoint(me),5000).then(add).catch(()=>{});
     const p2=withTimeout(osmVenuesNear(me,Math.round(TRACK_RADIUS_KM*1000)),9000).then(add).catch(()=>{});
-    await p1; if(!st.shown&&known.length)add([]);
+    await p1; if(!st.shown&&(known.length||coll.length))add([]);
     const p3=withTimeout(venuesByPhrase(me,TRACK_RADIUS_KM),8000).then(add).catch(()=>{});
     if(!st.shown){await Promise.all([p2,p3]);if(!st.shown){toast("Keine Venue in der Nähe gefunden");openVenueHere(me)}}
   }finally{trackBusy=false}
@@ -583,6 +622,7 @@ document.addEventListener("click",async e=>{
   else if(act==="newPlaceIn"&&currentCity){const g=currentCity;openPlaceForm(null,g)}
   else if(act==="newVenueIn"&&currentCity){const g=currentCity;openVenueForm(null,g)}
   else if(act==="endTour"){endTourDlg()}
+  else if(act==="trackOther"){const c=state.catalog.find(x=>x.id===id);if(c)openTrackForm({kind:"osm",o:{name:c.name,lat:c.lat,lng:c.lng,address:c.address||"",city:c.city||"",country:c.country||""},d:0},null)}
   else if(act==="addGig"){
     const box=b.closest(".addgig");const v=state.venues.find(x=>x.id===id);if(!v)return;
     const date=box.querySelector('[data-f="date"]').value,production=box.querySelector('[data-f="production"]').value.trim(),note=box.querySelector('[data-f="note"]').value.trim();
