@@ -145,15 +145,21 @@ async function loadAtlas(){
     const geo=topojson.feature(topo,topo.objects.countries);
     atlasLayer=L.geoJSON(geo,{interactive:false,pane:"atlas",renderer:L.canvas({padding:.5,pane:"atlas"}),
       style:{fillColor:"#1d2e41",fillOpacity:1,color:"#3b5168",weight:.8,opacity:1}});
-    if(mapStyle==="atlas"&&map)atlasLayer.addTo(map).bringToBack();
+    applyMapLayers();
   }catch(e){console.warn("Atlas-Karte nicht geladen",e);if(mapStyle==="atlas")setMapStyle("streets")}
 }
 function setMapStyle(st){
   mapStyle=st;lsSet("vt-mapstyle",st);
   if(!map)return;
-  if(st==="streets"){if(atlasLayer)atlasLayer.remove();streetLayer.addTo(map);map.getContainer().classList.remove("atlas")}
-  else{streetLayer.remove();if(atlasLayer)atlasLayer.addTo(map).bringToBack();map.getContainer().classList.add("atlas")}
+  applyMapLayers();
   const b=document.getElementById("styleBtn");if(b){b.textContent=st==="streets"?"🌍":"🛣";b.title=st==="streets"?"Atlas-Ansicht":"Straßenkarte"}
+}
+// Atlas-Ansicht: beim Reinzoomen automatisch Straßen zeigen, damit man sieht, wo die Venue genau liegt
+function applyMapLayers(){
+  if(!map)return;
+  const streets=mapStyle==="streets"||map.getZoom()>=DETAIL_ZOOM;
+  if(streets){if(atlasLayer&&map.hasLayer(atlasLayer))atlasLayer.remove();if(!map.hasLayer(streetLayer))streetLayer.addTo(map);map.getContainer().classList.remove("atlas")}
+  else{if(map.hasLayer(streetLayer))streetLayer.remove();if(atlasLayer&&!map.hasLayer(atlasLayer))atlasLayer.addTo(map).bringToBack();map.getContainer().classList.add("atlas")}
 }
 let map=null, layerCities=null, layerItems=null, layerRoute=null, meMarker=null, pickCb=null;
 const DETAIL_ZOOM=11;
@@ -171,7 +177,7 @@ function initMap(){
   layerRoute=L.layerGroup().addTo(map);
   layerCities=L.layerGroup().addTo(map);
   layerItems=L.layerGroup().addTo(map);
-  map.on("zoomend",renderMap);
+  map.on("zoomend",()=>{applyMapLayers();renderMap()});
   map.on("click",async e=>{
     if(!pickCb)return;
     const cb=pickCb;endPick();
