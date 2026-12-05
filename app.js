@@ -1326,7 +1326,7 @@ function maybeOnboard(){if(!state.user)return;const m=state.user.user_metadata||
   setTimeout(()=>{if(state.venues.length>20){finishOnboarding();return}if(!lsGet("vt-invite",null))showOnboarding()},1500)}
 
 /* ---------- Profile ---------- */
-const TRADES=["Licht","Audio","Video / LED","Rigging","Fly Tech","Bühnenbau","Backline","FOH","Monitor","Stage Management","Produktionsleitung","Tourmanagement","Strom / Elektrik","Pyro / SFX","Laser","Kamera","Transport / Trucking","Catering","Security","Merch","Sonstiges"];
+const TRADES=["Licht","Audio","Video","LED","Rigging","Fly Tech","Bühnenbau","Backline","FOH","Monitor","Stage Management","Produktionsleitung","Tourmanagement","Strom / Elektrik","Pyro / SFX","Laser","Kamera","Transport / Trucking","Catering","Security","Merch","Sonstiges"];
 const QUALS=["Fachkraft für Veranstaltungstechnik","Meister für Veranstaltungstechnik","Elektrofachkraft","EFKffT","SKT A","SKT B","Sachkundiger Traversen","Höhenrettung","Hubarbeitsbühne / IPAF","PASMA","Staplerschein","Erste Hilfe","Brandschutzhelfer","Führerschein C/CE","Pyrotechnik (Befähigungsschein)","Laserschutzbeauftragter"];
 let myProfile=null;
 function avatarHtml(url,name,cls){return url?`<img class="fav${cls?" "+cls:""}" src="${esc(url)}" alt="">`:`<span class="fav${cls?" "+cls:""}">${esc((name||"?").slice(0,1).toUpperCase())}</span>`}
@@ -1390,6 +1390,8 @@ async function uploadAvatar(file){
 }
 function openProfileEdit(){
   const p=myProfile||{trades:[],quals:[],hometown:"",bio:""};
+  // alte Auswahl „Video / LED“ auf die zwei neuen Knöpfe aufteilen
+  if((p.trades||[]).includes("Video / LED"))p.trades=[...p.trades.filter(t=>t!=="Video / LED"),"Video","LED"];
   const extra=(p.quals||[]).filter(q=>!QUALS.includes(q));
   openSheet("Profil bearbeiten",`<form id="pf2" autocomplete="off">
     <label class="f">Gewerk <small class="pfhint" style="display:inline">(mehrere möglich)</small></label>
