@@ -501,7 +501,9 @@ img.fav{object-fit:cover;padding:0;border:0}
 .instafield .in{flex:1}
 
 /* Feedback */
-.fbbtn{position:absolute;left:10px;bottom:calc(112px + var(--safe-bottom));z-index:500;display:flex;align-items:center;gap:6px;padding:7px 12px;border-radius:999px;border:1px solid rgba(255,255,255,.12);background:rgba(19,31,43,.9);color:#dde6ee;font:inherit;font-size:12.5px;font-weight:600;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.fbbtn{position:absolute;left:10px;bottom:calc(112px + var(--safe-bottom));z-index:5;display:flex;align-items:center;gap:6px;padding:7px 12px;border-radius:999px;border:1px solid rgba(255,255,255,.12);background:rgba(19,31,43,.9);color:#dde6ee;font:inherit;font-size:12.5px;font-weight:600;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
 .fbbtn .ic{width:15px;height:15px;color:#c9a7ff}
 .fbfile{display:flex;align-items:center;gap:8px;margin-top:10px;padding:12px 14px;border-radius:12px;border:1px dashed rgba(255,255,255,.2);color:#b8c4d0;cursor:pointer;font-size:14px}
 .fbfile .ic{width:18px;height:18px;color:#c9a7ff}
+/* Feedback-Knopf nur auf der Karte und nie über Fenstern */
+body:has(.sheet.on) .fbbtn,body:has(.trackpop.on) .fbbtn{display:none}
