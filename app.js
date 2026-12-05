@@ -989,7 +989,7 @@ function renderImport(){
       <label class="impchk"><input type="checkbox" data-irf="on" ${r.on?"checked":""}></label>
       <div class="impbody"><div class="row"><input class="in" type="date" data-irf="date" value="${r.date}"><select class="in" data-irf="sel">${opts}</select></div>
       ${r.sel===-1?`<div class="row" style="margin-top:6px"><input class="in" data-irf="nname" placeholder="Name der Halle" value="${esc(r.guess.name)}"><input class="in" data-irf="ncity" placeholder="Stadt" value="${esc(r.guess.city)}"></div>
-        <button type="button" class="btn sm impfindbtn" data-irs="${i}">${ic("search")} In ${esc(r.guess.city||"der Stadt")} nachsehen – heißt die Halle heute anders?</button>
+        <button type="button" class="btn sm impfindbtn" data-irs="${i}">${ic("search")} In ${esc(r.guess.city||"der Stadt")} nach der Halle suchen</button>
         ${r.find?`<div class="impfind">${r.find}</div>`:""}`:""}
       <small class="impline">${esc(r.line)}${r.unsure&&r.sel!==-1?" – bitte Halle prüfen":""}</small></div></div>`}).join("");
   $("#sheetTitle").textContent=`${ok.length} Termine erkannt`;

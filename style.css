@@ -444,3 +444,6 @@ img.fav{object-fit:cover;padding:0;border:0}
 
 .impfindbtn{margin-top:6px;width:100%;justify-content:flex-start;text-align:left;white-space:normal;font-size:12.5px}
 .impfind{display:flex;flex-direction:column;gap:4px;margin-top:6px;padding:8px;border-radius:10px;background:rgba(0,0,0,.18)}
+.impbody input[type=date]{font-size:13px;padding-left:8px;padding-right:6px}
+.impbody .row>*:first-child{flex:0 0 46%}
+.impfind .btn.sm{white-space:normal;text-align:left}
