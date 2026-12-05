@@ -581,7 +581,7 @@ function openVenueForm(v,cityPreset,carry){
   fillCityLists();
   const render=()=>{
     openSheet(isNew?"Neue Venue":"Venue bearbeiten",`<form id="vf" autocomplete="off">
-      ${isNew?`<label class="f">Kategorie</label><div class="catpick"><button type="button" data-back>📍 Anderer Ort …</button><button type="button" class="on" style="background:var(--venue);border-color:var(--vtext)">🎤 Venue</button></div>`:""}
+      ${isNew&&SHOW_PLACES?`<label class="f">Kategorie</label><div class="catpick"><button type="button" data-back>📍 Anderer Ort …</button><button type="button" class="on" style="background:var(--venue);border-color:var(--vtext)">🎤 Venue</button></div>`:""}
       <label class="f">Name der Venue *</label><input class="in" name="name" value="${esc(f.name)}" placeholder="z. B. Olympiahalle" required>
       <div class="row"><div><label class="f">Stadt *</label><input class="in" name="city" list="cityList" value="${esc(f.city)}" placeholder="Stadt" required></div>
       <div><label class="f">Land *</label><input class="in" name="country" value="${esc(f.country)}" placeholder="Land" required></div></div>
