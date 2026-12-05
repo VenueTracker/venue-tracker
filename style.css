@@ -299,3 +299,11 @@ nav.tabs button[hidden]{display:none}
 .trk-warn{margin-top:6px;padding:8px 10px;border-radius:10px;background:rgba(217,84,43,.15);color:#f0a58a;font-size:13px}
 
 .trk-more:empty{display:none}
+
+/* Einzeljob / Tour */
+.prodfield{margin-top:6px}
+.prodfield .seg{display:flex;gap:4px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:3px;margin-bottom:6px}
+.prodfield .seg button{flex:1;border:0;background:none;color:#9fb0c2;padding:8px 6px;border-radius:9px;font:inherit;font-size:13.5px;font-weight:600}
+.prodfield .seg button.on{background:#7341cc;color:#fff}
+.pfhint{display:block;color:#7d8fa1;font-size:12px;margin-top:5px;line-height:1.35}
+.tourlock .btn.sm+.btn.sm{margin-left:-2px}

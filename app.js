@@ -504,8 +504,9 @@ async function openTrackForm(opt,me){
     if(!production){toast("Bitte die Produktion eintragen");return}
     const out={...v,city:(val.city??v.city).trim(),country:(val.country??v.country).trim()};delete out._new;
     if(!out.city||!out.country){toast("Stadt und Land sind Pflicht");return}
-    out.gigs=[...(v.gigs||[]),{id:uid(),date:val.date||t,production,note:(val.note||"").trim()}];
-    if(!getCurrentTour())setCurrentTour(production);
+    const kind=prodKind(form);
+    out.gigs=[...(v.gigs||[]),{id:uid(),date:val.date||t,production,note:(val.note||"").trim(),kind}];
+    afterGigSaved(kind,production);
     try{await save("venues",out);openVenues.add(out.id);openCountries.add(out.country);closeSheet();toast(`✓ ${out.name}: jetzt ${out.gigs.length}×`)}catch(_){}
   };
 }
@@ -521,12 +522,24 @@ async function setCurrentTour(name){
     sb.auth.updateUser({data:{currentTour:name}}).catch(()=>{});}
   renderTourNow();refreshProdFields();
 }
-function prodFieldHtml(attr){
-  const t=getCurrentTour();
-  return t?`<div class="tourlock" data-prodfield="${attr}"><input type="hidden" ${attr} value="${esc(t)}"><span class="tl">🎟 <b>${esc(t)}</b></span><button type="button" class="btn sm" data-act="endTour">Tour vorbei</button></div>`
-    :`<input class="in" ${attr} list="prodList" placeholder="Produktion / Tour" data-prodfield="${attr}">`;
+// Produktionsfeld mit Umschalter „Einzeljob“ / „Tour“.
+// mode: "tour" (laufende Tour bzw. neue Tour starten) oder "single" (Einzeljob – wird nicht gemerkt)
+function prodFieldHtml(attr,mode,val){
+  const t=getCurrentTour();mode=mode||(t?"tour":"single");
+  if(mode==="tour"&&t) return `<div class="prodfield tourlock" data-prodfield="${esc(attr)}" data-kind="tour"><input type="hidden" ${attr} value="${esc(t)}">
+    <span class="tl">🎟 <b>${esc(t)}</b></span><button type="button" class="btn sm" data-pk="single" title="Nur dieser Eintrag ist ein Einzeljob, die Tour läuft weiter">Einzeljob</button><button type="button" class="btn sm" data-act="endTour">Tour vorbei</button></div>`;
+  return `<div class="prodfield" data-prodfield="${esc(attr)}" data-kind="${mode}">
+    <div class="seg"><button type="button" data-pk="single" class="${mode==="single"?"on":""}">🎤 Einzeljob</button><button type="button" data-pk="tour" class="${mode==="tour"?"on":""}">🎟 ${t?"Laufende Tour":"Tour starten"}</button></div>
+    <input class="in" ${attr} list="prodList" value="${esc(val||"")}" placeholder="${mode==="tour"?"Name der Tour":"Produktion / Veranstaltung"}">
+    <small class="pfhint">${mode==="tour"?"Die Tour bleibt bei den nächsten Einträgen drin, bis du „Tour vorbei“ drückst.":t?`Nur dieser Eintrag – die Tour „${esc(t)}“ läuft weiter.`:"Wird nur für diesen Eintrag gespeichert."}</small></div>`;
 }
-function refreshProdFields(){document.querySelectorAll("[data-prodfield]").forEach(el=>{const a=el.dataset.prodfield;const tmp=document.createElement("div");tmp.innerHTML=prodFieldHtml(a);el.replaceWith(tmp.firstElementChild)})}
+function prodKind(container){const el=container.querySelector("[data-prodfield]");return el?el.dataset.kind:"single"}
+function afterGigSaved(kind,production){if(kind==="tour"&&!getCurrentTour()&&production)setCurrentTour(production)}
+function refreshProdFields(mode){document.querySelectorAll("[data-prodfield]").forEach(el=>{const a=el.dataset.prodfield;const inp=el.querySelector("input:not([type=hidden])");
+  const tmp=document.createElement("div");tmp.innerHTML=prodFieldHtml(a,mode,inp?inp.value:"");el.replaceWith(tmp.firstElementChild)})}
+document.addEventListener("click",e=>{const b=e.target.closest("[data-pk]");if(!b)return;const el=b.closest("[data-prodfield]");if(!el)return;
+  const inp=el.querySelector("input:not([type=hidden])");const tmp=document.createElement("div");tmp.innerHTML=prodFieldHtml(el.dataset.prodfield,b.dataset.pk,inp?inp.value:"");
+  const n=tmp.firstElementChild;el.replaceWith(n);const ni=n.querySelector("input:not([type=hidden])");if(ni&&b.dataset.pk==="single"||ni&&!getCurrentTour())ni.focus()});
 function renderTourNow(){const el=$("#tourNow");if(!el)return;const t=getCurrentTour();
   el.innerHTML=t?`<div class="tournow"><span>🎟 Laufende Tour: <b>${esc(t)}</b></span><button class="btn sm" data-act="endTour">Tour vorbei</button></div>`:"";}
 async function endTourDlg(){const t=getCurrentTour();if(!t)return;
@@ -575,8 +588,9 @@ document.addEventListener("click",async e=>{
     const date=box.querySelector('[data-f="date"]').value,production=box.querySelector('[data-f="production"]').value.trim(),note=box.querySelector('[data-f="note"]').value.trim();
     if(!production){toast("Bitte die Produktion eintragen");box.querySelector('[data-f="production"]').focus();return}
     openVenues.add(v.id);
-    const n={...v,gigs:[...(v.gigs||[]),{id:uid(),date,production,note}]};
-    if(!getCurrentTour())setCurrentTour(production);
+    const kind=prodKind(box);
+    const n={...v,gigs:[...(v.gigs||[]),{id:uid(),date,production,note,kind}]};
+    afterGigSaved(kind,production);
     try{await save("venues",n);toast(`${v.name}: jetzt ${n.gigs.length}×`)}catch(_){}
   }
   else if(act==="delGig"){
@@ -706,7 +720,7 @@ function openVenueForm(v,cityPreset,carry){
     form.onsubmit=async ev=>{ev.preventDefault();const val=readForm(form);
       const out={...f,name:val.name.trim(),city:val.city.trim(),country:val.country.trim(),address:val.address.trim(),notes:val.notes};
       if(!out.name||!out.city||!out.country){toast("Name, Stadt und Land sind Pflicht");return}
-      if(isNew&&val._gprod&&val._gprod.trim()){out.gigs=[{id:uid(),date:val._gdate,production:val._gprod.trim(),note:""}];if(!getCurrentTour())setCurrentTour(val._gprod)}
+      if(isNew&&val._gprod&&val._gprod.trim()){const kind=prodKind(form);out.gigs=[{id:uid(),date:val._gdate,production:val._gprod.trim(),note:"",kind}];afterGigSaved(kind,val._gprod.trim())}
       if(out.lat==null){const m=findCity(out.city);if(m){out.lat=m.lat;out.lng=m.lng}}
       try{await save("venues",out);openVenues.add(out.id);openCountries.add(out.country);toast("Venue gespeichert");
         if(currentCity&&norm(currentCity.city)===norm(out.city))openCity(currentCity);else closeSheet()}catch(_){}
