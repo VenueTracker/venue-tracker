@@ -158,6 +158,24 @@ const I18N_PHRASES=[
  [/Bei (\d+) Zeile\(n\) fehlt Hallenname oder Stadt/g,"$1 line(s) are missing venue name or city"],
  [/(\d+) gemeinsame Einsätze/g,"$1 gigs together"],[/Sprache/g,"Language"]
 ];
+
+/* Ländernamen */
+const COUNTRY_EN={"Deutschland":"Germany","Österreich":"Austria","Schweiz":"Switzerland","Niederlande":"Netherlands","Belgien":"Belgium","Frankreich":"France","Vereinigtes Königreich":"United Kingdom","Italien":"Italy","Spanien":"Spain","Polen":"Poland","Tschechien":"Czechia","Ungarn":"Hungary","Dänemark":"Denmark","Schweden":"Sweden","Norwegen":"Norway","Finnland":"Finland","Irland":"Ireland","Luxemburg":"Luxembourg","Kroatien":"Croatia","Serbien":"Serbia","Rumänien":"Romania","Türkei":"Turkey","Südkorea":"South Korea","Südafrika":"South Africa","Griechenland":"Greece","Slowakei":"Slovakia","Slowenien":"Slovenia","Bulgarien":"Bulgaria","Litauen":"Lithuania","Lettland":"Latvia","Estland":"Estonia","Island":"Iceland","Kanada":"Canada","Mexiko":"Mexico","Brasilien":"Brazil","VAE":"UAE","Singapur":"Singapore","Australien":"Australia"};
+Object.assign(I18N_EN,COUNTRY_EN,{
+"Noch keine Orte":"No places yet",", um dein erstes Hotel, Restaurant oder deinen Lieblings-Waschsalon einzutragen.":" to add your first hotel, restaurant or favourite laundromat.",
+"Füge hier die Daten aus deinem alten Tour-Atlas ein (Text kopieren & einfügen) oder wähle eine Backup-Datei.":"Paste the data from your old Tour Atlas here (copy & paste text) or choose a backup file.",
+"Lädt alle deine Venues und Orte als Datei herunter.":"Downloads all your venues and places as a file.",
+"iPhone: In Safari auf „Teilen“ → „Zum Home-Bildschirm“. Android: Im Chrome-Menü „App installieren“.":"iPhone: in Safari tap “Share” → “Add to Home Screen”. Android: in the Chrome menu “Install app”.",
+"(mehrere möglich)":"(several possible)","(optional)":"(optional)",
+"Kopiere Tourdaten (z. B. von der Tour-Webseite, aus einer Mail oder dem Tourplan) hier hinein –":"Paste tour dates here (e.g. from the tour website, an email or the tour plan) –",
+"eine Zeile pro Termin":"one line per date",", mit Datum, Stadt und Halle in beliebiger Reihenfolge.":", with date, city and venue in any order.",
+"Mit dabei (für alle)":"Crew (for all)","Wie oft":"How often","Tippe auf":"Tap",
+"Wer nur bei einem Teil der Tour dabei war: Häkchen bei den anderen Shows einfach entfernen.":"For anyone who was only on part of the tour: just untick the other shows.",
+"Noch nichts zusammen eingetragen":"Nothing together yet","Shows zusammen":"shows together","Mehr! Theater am Großmarkt":"Mehr! Theater am Großmarkt"
+});
+I18N_PHRASES.unshift([/(\d+) Land\/Länder/g,"$1 countries"],[/ \(deine\)/g," (yours)"],
+ [/(^|, |· )(Deutschland|Österreich|Schweiz|Niederlande|Belgien|Frankreich|Vereinigtes Königreich|Italien|Spanien|Polen|Tschechien|Ungarn|Dänemark|Schweden|Norwegen|Finnland|Irland|Luxemburg|Kroatien|Serbien|Rumänien|Türkei|Griechenland|Slowakei|Slowenien|Bulgarien)(?=$|,| ·)/g,(m,a,c)=>a+(COUNTRY_EN[c]||c)]);
+
 function tr(s){
   if(LANG!=="en"||!s)return s;
   const lead=s.match(/^\s*/)[0],trail=s.match(/\s*$/)[0];let t=s.trim();if(!t)return s;
@@ -211,7 +229,8 @@ const ONBOARD_EN=[
  {i:"camera",t:"Almost done!",d:"Quickly fill in your <b>profile</b> – picture, trade and qualifications. The full guide is always available in the settings."}
 ];
 const CHANGELOG_EN={
- "0.9.2":["Add crew per person and show: e.g. Fabian the whole tour, Simon only 2 shows","Language selection: German and English"],
+ "0.9.3":["Language selection: German and English (settings)"],
+ "0.9.2":["Add crew per person and show: e.g. Fabian the whole tour, Simon only 2 shows"],
  "0.9.1":["Add colleagues for single shows of a tour – one tick per show"],
  "0.9.0":["Version number and this “What's new” list next to the name","Feedback button on the map – with text and screenshot","Instagram name in the profile","Edit productions: rename, merge, tour/single gig, delete","See friends of friends in profiles and send requests","Guide in the settings and introduction for new users","Gigs together grouped by tour","“On tour right now” in profiles and the friends list","Crew is no longer pre-selected automatically"],
  "0.8.0":["Paste several dates at once – tour dates as text","Quick entry with “Save & next”","Over 115 venues also found by their old names (e.g. O2 World)","Add colleagues afterwards for one show or the whole tour","Sort venues: most gigs or A–Z","Venue search right in the import"],
