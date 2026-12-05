@@ -289,7 +289,7 @@ function renderMap(){
     groups.forEach(g=>{g.venues.forEach(v=>place(v,"venue"));g.places.forEach(p=>place(p,"place"))});
   }
   const ct=!tour&&!pickCb?getCurrentTour():"";const cg=ct?tourGigs(ct):[];
-  if(ct&&cg.length){
+  if(ct&&cg.length&&showRoute()){
     const t=today();const done=cg.filter(g=>g.lat!=null&&(!g.date||g.date<=t)).map(g=>[g.lat,g.lng]);
     const next=cg.filter(g=>g.lat!=null&&g.date>t).map(g=>[g.lat,g.lng]);
     if(done.length>1){L.polyline(done,{color:"#9b6bff",weight:4,opacity:.15,interactive:false}).addTo(layerRoute);L.polyline(done,{color:"#c4a2ff",weight:1.3,opacity:.85,interactive:false}).addTo(layerRoute)}
@@ -697,6 +697,7 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-crewlast]"
   const box=b.previousElementSibling;if(box)box.querySelectorAll(".cchip").forEach(c=>{if(ids.includes(c.dataset.cw))c.classList.add("on")});b.remove()});
 function readCrew(container){return [...container.querySelectorAll("[data-crew] .cchip.on")].map(b=>({id:b.dataset.cw,name:b.dataset.cn}))}
 document.addEventListener("click",e=>{const b=e.target.closest(".cchip");if(b)b.classList.toggle("on")});
+document.addEventListener("click",e=>{const b=e.target.closest("#routeSeg [data-route]");if(b)setShowRoute(b.dataset.route==="on")});
 function friendName(id,fallback){const f=friends.find(x=>x.other_id===id);return f?f.username:fallback||"?"}
 function crewText(g){return (g.with||[]).map(c=>friendName(c.id,c.name)).join(", ")}
 function sharedGigsHtml(id,name){
@@ -1314,10 +1315,16 @@ function showTourOnMap(name){
   const pts=tourGigs(name).filter(g=>g.lat!=null).map(g=>[g.lat,g.lng]);if(!pts.length)return;
   setTimeout(()=>{map.invalidateSize();map.flyToBounds(L.latLngBounds(pts),{paddingTopLeft:[30,120],paddingBottomRight:[30,90],maxZoom:10,duration:.8})},40);
 }
+function showRoute(){return lsGet("vt-showroute",true)!==false}
+function setShowRoute(on){lsSet("vt-showroute",!!on);renderMap();const s=$("#routeSeg");if(s)s.querySelectorAll("button").forEach(b=>b.classList.toggle("on",(b.dataset.route==="on")===!!on))}
 function renderCurTourChip(ct,cg){const el=$("#curTour");if(!el)return;
   if(!ct||!cg||!cg.length||tab!=="map"){el.classList.remove("on");return}
-  const kl=kmLabel(cg,true);el.innerHTML=`${ic("route")}<span><b>${esc(ct)}</b><small id="ctKm">${kl||`${cg.length} Show${cg.length>1?"s":""}`}</small></span>`;el.classList.add("on");fillKm($("#ctKm"),cg,true)}
-$("#curTour").onclick=()=>{const ct=getCurrentTour();if(ct)showTourOnMap(ct)};
+  const on=showRoute();el.classList.toggle("off",!on);
+  if(!on){el.innerHTML=`<i class="ctmain">${ic("route")}</i><i class="cteye" data-ct="eye" title="Tourroute einblenden">${ic("eyeoff")}</i>`;el.classList.add("on");return}
+  const kl=kmLabel(cg,true);el.innerHTML=`<i class="ctmain">${ic("route")}</i><span class="ctmain"><b>${esc(ct)}</b><small id="ctKm">${kl||`${cg.length} Show${cg.length>1?"s":""}`}</small></span><i class="cteye" data-ct="eye" title="Tourroute ausblenden">${ic("eye")}</i>`;el.classList.add("on");fillKm($("#ctKm"),cg,true)}
+$("#curTour").onclick=e=>{if(e.target.closest("[data-ct=eye]")){const on=!showRoute();setShowRoute(on);toast(on?"Tourroute eingeblendet":"Tourroute ausgeblendet");return}
+  if(!showRoute()){setShowRoute(true);toast("Tourroute eingeblendet");return}
+  const ct=getCurrentTour();if(ct)showTourOnMap(ct)};
 function clearTour(){tourFilter=null;$("#tourbar").classList.remove("on");renderMap()}
 $("#tourbarClose").onclick=clearTour;
 $("#tourbarList").onclick=()=>{if(tourFilter)openTour(tourFilter)};
@@ -1341,6 +1348,7 @@ $("#settingsBtn").onclick=()=>{
   openSheet("Einstellungen",`
     <div class="cityhead">Angemeldet als <b>${esc(getUsername()||"–")}</b> · ${esc(state.user&&state.user.email||"")}</div>
     <div class="formbtns" style="margin:0 0 10px"><button class="btn" data-act="changeName">Benutzernamen ändern</button><button class="btn v" data-act="openFriends">${ic("users")} Freunde</button></div>
+    <div class="langrow"><span>Tourroute auf der Karte</span><div class="seg" id="routeSeg"><button type="button" data-route="on" class="${showRoute()?"on":""}">An</button><button type="button" data-route="off" class="${showRoute()?"":"on"}">Aus</button></div></div>
     <div class="langrow"><span>Sprache</span><div class="seg" id="langSeg"><button type="button" data-lang="de" class="${LANG==="de"?"on":""}" data-noi18n>Deutsch</button><button type="button" data-lang="en" class="${LANG==="en"?"on":""}" data-noi18n>English</button></div></div>
     ${state.user&&state.user.id===ADMIN_ID?`<div class="formbtns" style="margin:0 0 6px"><button class="btn" data-act="fbInbox">${ic("inbox")} Feedback-Postfach</button></div>`:""}
     ${recapEntryHtml()}
@@ -1480,7 +1488,7 @@ document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle
 /* ---------- Version & Neuigkeiten ---------- */
 const APP_VERSION="0.9.8";
 const CHANGELOG=[
- {v:"0.9.8",d:"05.12.2026",items:["Laufende Tour wird auf der Karte als Route angezeigt (gefahren durchgezogen, kommende Shows gestrichelt)","Gefahrene Kilometer bei jeder Produktion (Straßenroute)"]},
+ {v:"0.9.8",d:"05.12.2026",items:["Laufende Tour wird auf der Karte als Route angezeigt (gefahren durchgezogen, kommende Shows gestrichelt)","Gefahrene Kilometer bei jeder Produktion (Straßenroute)","Tourroute ein- und ausblendbar (Auge-Symbol auf der Karte oder in den Einstellungen)"]},
  {v:"0.9.7",d:"05.12.2026",items:["Jahresrückblick „Dein Jahr“: Shows, Kilometer, Halle des Jahres, Crew, stärkster Monat – als Bild zum Teilen. Das laufende Jahr gibt es ab 25. Dezember, frühere Jahre jederzeit (Profil & Einstellungen)"]},
  {v:"0.9.6",d:"05.12.2026",items:["Tour-Import: fehlende Venue direkt beim Prüfen neu anlegen – mit Adresse und genauem Kartenpunkt"]},
  {v:"0.9.5",d:"05.12.2026",items:["Kartensuche: eigene Vorschlagsliste mit Städten, Venues und Adressen – funktioniert jetzt in allen Browsern"]},
