@@ -674,6 +674,7 @@ document.addEventListener("click",async e=>{
   else if(act==="endTour"){endTourDlg()}
   else if(act==="changeName"){openNameSheet(false)}
   else if(act==="openFriends"){openFriends()}
+  else if(act==="shareInvite"){shareInvite()}
   else if(act==="trackOther"){const c=state.catalog.find(x=>x.id===id);if(c)openTrackForm({kind:"osm",o:{name:c.name,lat:c.lat,lng:c.lng,address:c.address||"",city:c.city||"",country:c.country||""},d:0},null)}
   else if(act==="addGig"){
     const box=b.closest(".addgig");const v=state.venues.find(x=>x.id===id);if(!v)return;
@@ -928,10 +929,48 @@ $("#settingsBtn").onclick=()=>{
 };
 
 /* ---------- Login ---------- */
+/* ---------- Einladungslinks ---------- */
+// ?invite=CODE in der Adresse merken (auch über Registrierung & E-Mail-Bestätigung hinweg)
+(function(){const q=new URLSearchParams(location.search);const c=q.get("invite");
+  if(c&&/^[a-z0-9]{6,20}$/i.test(c)){lsSet("vt-invite",c);history.replaceState(null,"",location.pathname)}})();
+let inviter=null; // {id,username} der Person, deren Link geöffnet wurde
+async function resolvePendingInvite(){const c=lsGet("vt-invite",null);if(!c)return null;
+  const {data,error}=await sb.rpc("resolve_invite",{code:c});if(error||!data||!data.length){lsSet("vt-invite",null);return null}
+  inviter=data[0];return inviter}
+async function handleInvite(){
+  const c=lsGet("vt-invite",null);if(!c||!state.user)return;
+  const inv=inviter||await resolvePendingInvite();if(!inv)return;
+  if(inv.id===state.user.id){lsSet("vt-invite",null);return}
+  const already=friends.some(f=>f.other_id===inv.id&&f.status==="accepted");
+  openSheet("Einladung",`<div class="profilecard"><span class="fav big">${esc(inv.username.slice(0,1).toUpperCase())}</span>
+    <div class="pname">${esc(inv.username)}</div><div class="psub">${already?"Ihr seid schon befreundet.":"lädt dich in den Venue Tracker ein"}</div>
+    ${already?"":`<div class="formbtns"><button class="btn" data-inv="no">Später</button><button class="btn v" data-inv="yes">${ic("users")} Als Freund hinzufügen</button></div>`}</div>`,"invite");
+  if(already)lsSet("vt-invite",null);
+}
+document.addEventListener("click",async e=>{const b=e.target.closest("[data-inv]");if(!b)return;const c=lsGet("vt-invite",null);lsSet("vt-invite",null);
+  if(b.dataset.inv==="no"){closeSheet();return}
+  b.disabled=true;const {data,error}=await sb.rpc("accept_invite",{code:c});
+  if(error){toast("Hat nicht geklappt: "+error.message);b.disabled=false;return}
+  toast(data==="accepted"?`Du und ${inviter?inviter.username:"dein Kollege"} seid jetzt Freunde`:data==="already"?"Ihr seid schon befreundet":data==="self"?"Das ist dein eigener Link":"Der Einladungslink ist ungültig");
+  closeSheet();await loadFriends();
+});
+async function myInviteLink(){
+  const {data,error}=await sb.from("profiles").select("invite_code").eq("id",state.user.id).maybeSingle();
+  if(error||!data||!data.invite_code)return null;
+  return location.origin+location.pathname+"?invite="+data.invite_code;
+}
+async function shareInvite(){
+  const url=await myInviteLink();if(!url){toast("Einladungslinks sind in der Datenbank noch nicht eingerichtet");return}
+  const text=`Komm in den Venue Tracker – dort sehen wir, wer wann in welcher Halle war. Mein Name dort: ${getUsername()}`;
+  if(navigator.share){try{await navigator.share({title:"Venue Tracker",text,url});return}catch(e){if(e&&e.name==="AbortError")return}}
+  try{await navigator.clipboard.writeText(text+"\n"+url);toast("Link kopiert – jetzt einfach verschicken")}catch(_){}
+  const box=$("#invBox");if(box)box.innerHTML=`<input class="in" readonly value="${esc(url)}" onclick="this.select()">`;
+}
 let authMode="login";
 function renderAuth(msg){
   $("#auth").classList.add("on");
   $("#authTitle").textContent=authMode==="login"?"Anmelden":authMode==="signup"?"Konto erstellen":"Passwort zurücksetzen";
+  const ib=$("#authInvite");if(ib)ib.innerHTML=inviter?`<b>${esc(inviter.username)}</b> hat dich eingeladen. ${authMode==="signup"?"Erstell dir ein Konto – danach seid ihr direkt Freunde.":"Melde dich an, um die Einladung anzunehmen."}`:"";
   $("#authPw").style.display=authMode==="reset"?"none":"";
   $("#authUser").style.display=authMode==="signup"?"":"none";$("#authUser").required=authMode==="signup";
   $("#authGo").textContent=authMode==="login"?"Anmelden":authMode==="signup"?"Registrieren":"Link senden";
@@ -950,7 +989,7 @@ $("#authForm").onsubmit=async e=>{
       const username=$("#authUser").value.trim();const bad=checkUsername(username);if(bad)throw new Error(bad);
       if(pw.length<8)throw new Error("Passwort bitte mit mindestens 8 Zeichen");
       if(!await usernameFree(username))throw new Error("Der Benutzername ist leider schon vergeben.");
-      const {data,error}=await sb.auth.signUp({email,password:pw,options:{emailRedirectTo:redirect,data:{username}}});if(error)throw /database error/i.test(error.message||"")?new Error("Der Benutzername ist leider schon vergeben."):error;
+      const {data,error}=await sb.auth.signUp({email,password:pw,options:{emailRedirectTo:redirect+(lsGet("vt-invite",null)?"?invite="+lsGet("vt-invite",null):""),data:{username}}});if(error)throw /database error/i.test(error.message||"")?new Error("Der Benutzername ist leider schon vergeben."):error;
       if(!data.session){authMode="login";renderAuth("Fast geschafft! Bestätige deine E-Mail über den Link, den wir dir gerade geschickt haben – danach hier anmelden.")}}
     else{const {error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:redirect});if(error)throw error;authMode="login";renderAuth("Wir haben dir einen Link zum Zurücksetzen geschickt.")}
   }catch(err){
@@ -1011,6 +1050,7 @@ function friendsHtml(){
 }
 async function openFriends(){
   openSheet(getUsername()||"Freunde",`<div class="cityhead">Dein Benutzername: <b>${esc(getUsername()||"–")}</b></div>
+    <button class="btn v invbtn" data-act="shareInvite">${ic("users")} Freunde einladen</button><div id="invBox"></div>
     <input class="in" id="fq" placeholder="Benutzer suchen …" autocomplete="off" autocapitalize="off">
     <div id="fres"></div><div id="fbox"><div class="fempty">Lade …</div></div>`,"friends");
   let tm=null;$("#fq").oninput=()=>{clearTimeout(tm);tm=setTimeout(searchUsers,300)};
@@ -1123,8 +1163,9 @@ async function onSession(session){
   if(session&&session.user){
     const first=!state.user||state.user.id!==session.user.id;
     state.user=session.user;$("#auth").classList.remove("on");renderUname();
-    if(first){state.places=[];state.venues=[];loadAll();ensureUsername();loadFriends();loadNotes()}
-  }else{state.user=null;renderUname();renderAuth()}
+    if(first){state.places=[];state.venues=[];loadAll();ensureUsername();loadFriends().then(handleInvite);loadNotes()}
+  }else{state.user=null;renderUname();renderAuth();
+    if(lsGet("vt-invite",null)&&!inviter)resolvePendingInvite().then(i=>{if(i&&!state.user){authMode="signup";renderAuth()}});}
 }
 sb.auth.onAuthStateChange(async(ev,session)=>{
   if(ev==="PASSWORD_RECOVERY"){const pw=prompt("Neues Passwort (mind. 8 Zeichen):");if(pw&&pw.length>=8){const {error}=await sb.auth.updateUser({password:pw});toast(error?error.message:"Passwort geändert")}}

@@ -389,3 +389,14 @@ nav.tabs button.active b{color:#c9a7ff}
 .ndel{flex:none;align-self:flex-start;border:0;background:none;color:#7d8fa1;font-size:15px;line-height:1;padding:4px 2px 4px 6px;margin:-2px -2px 0 0;cursor:pointer}
 .ndel:hover{color:#e9eff5}
 .namesug:empty{display:none}.namesug{display:flex;flex-direction:column;gap:4px;margin-top:6px}
+
+/* Einladungen */
+.authinvite:empty{display:none}
+.authinvite{margin:4px 0 12px;padding:10px 12px;border-radius:12px;background:rgba(123,63,209,.16);border:1px solid rgba(181,140,255,.35);font-size:14px;line-height:1.4;color:var(--ink)}
+.authinvite b{color:#c9a7ff}
+.invbtn{width:100%;justify-content:center;margin:2px 0 8px}
+#invBox .in{font-size:12.5px;margin-bottom:10px}
+.profilecard{text-align:center;padding:10px 0 4px}
+.fav.big{width:72px;height:72px;font-size:30px;margin:0 auto 10px;display:grid}
+.pname{font-family:Fraunces,serif;font-size:24px;font-weight:700}
+.psub{color:#9fb0c2;font-size:14px;margin:4px 0 16px}
