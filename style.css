@@ -437,3 +437,7 @@ img.fav{object-fit:cover;padding:0;border:0}
 #crewScope button{flex:1;border:0;background:none;color:#9fb0c2;padding:8px 6px;border-radius:9px;font:inherit;font-size:13px;font-weight:600}
 #crewScope button.on{background:#7341cc;color:#fff}
 .gigs li button .ic{width:15px;height:15px}
+
+.sortbar{display:flex;align-items:center;gap:6px;margin-top:8px;font-size:12.5px;color:#8fa0b2}
+.sortbar button{border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.04);color:#b8c4d0;border-radius:999px;padding:5px 11px;font:inherit;font-size:12.5px;font-weight:600}
+.sortbar button.on{background:#7341cc;border-color:#b58cff;color:#fff}

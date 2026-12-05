@@ -653,6 +653,8 @@ async function endTourDlg(){const t=getCurrentTour();if(!t)return;
   if(!await confirmDlg(`Tour „${t}“ beenden? Neue Einsätze fragen dann wieder nach der Produktion.`,"Tour beenden"))return;
   await setCurrentTour("");setTourCrew([]);toast("Tour beendet");}
 
+let venueSort=lsGet("vt-vsort","count");
+document.addEventListener("click",e=>{const b=e.target.closest("#vSort [data-sort]");if(!b)return;venueSort=b.dataset.sort;lsSet("vt-vsort",venueSort);renderVenues()});
 function renderVenues(){
   renderTourNow();
   const q=norm($("#qVenues").value);
@@ -666,8 +668,10 @@ function renderVenues(){
   const vs=all.filter(v=>!q||norm([v.name,v.city,v.country,v.notes,...(v.gigs||[]).map(g=>g.production+" "+(g.note||""))].join(" ")).includes(q));
   if(!vs.length){$("#venuesList").innerHTML=`<div class="empty">Nichts gefunden.</div>`;return}
   const byC=new Map();vs.forEach(v=>{if(!byC.has(v.country))byC.set(v.country,[]);byC.get(v.country).push(v)});
-  $("#venuesList").innerHTML=[...byC.entries()].sort((a,b)=>a[0].localeCompare(b[0],"de")).map(([c,list])=>{
-    list.sort((a,b)=>(b.gigs||[]).length-(a.gigs||[]).length||a.name.localeCompare(b.name,"de"));
+  const az=venueSort==="az",cnt=l=>l.reduce((n,v)=>n+(v.gigs||[]).length,0);
+  document.querySelectorAll("#vSort [data-sort]").forEach(b=>b.classList.toggle("on",b.dataset.sort===venueSort));
+  $("#venuesList").innerHTML=[...byC.entries()].sort((a,b)=>az?a[0].localeCompare(b[0],"de"):(cnt(b[1])-cnt(a[1])||a[0].localeCompare(b[0],"de"))).map(([c,list])=>{
+    list.sort((a,b)=>az?(a.name.localeCompare(b.name,"de")||a.city.localeCompare(b.city,"de")):((b.gigs||[]).length-(a.gigs||[]).length||a.name.localeCompare(b.name,"de")));
     const gigs=list.reduce((a,v)=>a+(v.gigs||[]).length,0);
     return `<details class="group" data-country="${esc(c)}" ${openCountries.has(c)||q?"open":""}><summary><span class="caret">▶</span><span class="t">${esc(c)}<small>${list.length} Venue${list.length>1?"s":""}</small></span><span class="badge v">${gigs}×</span></summary>
       <div class="items">${list.map(v=>venueRow(v,false)).join("")}</div></details>`}).join("");
