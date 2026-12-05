@@ -1391,7 +1391,8 @@ async function openProfile(uid){
   let h=`<div class="profilecard">
     <div class="pav">${avatarHtml(p.avatar_url,p.username,"big")}${mine?`<label class="pavbtn" title="Profilbild ändern">${ic("camera")}<input type="file" accept="image/*" id="avFile" hidden></label>`:""}</div>
     <div class="pname">${esc(p.username)}</div>
-    ${full&&p.hometown?`<div class="psub">${ic("pin")} aus ${esc(p.hometown)}</div>`:`<div class="psub"></div>`}</div>`;
+    ${full&&p.hometown?`<div class="psub">${ic("pin")} aus ${esc(p.hometown)}</div>`:`<div class="psub"></div>`}
+    ${full&&p.instagram?`<a class="insta" href="https://www.instagram.com/${encodeURIComponent(p.instagram)}/" target="_blank" rel="noopener">${ic("instagram")} @${esc(p.instagram)}</a>`:""}</div>`;
   const ct=mine?getCurrentTour():(p.current_tour||"");
   if(full&&ct)h+=`<div class="ontour">${ic("ticket")}<div style="flex:1;min-width:0"><small>${mine?"Du bist gerade auf Tour":"Gerade auf Tour"}</small><b>${esc(ct)}</b></div>${mine?`<button class="btn sm" data-act="endTour">Tour vorbei</button>`:""}</div>`;
   if(mine&&!ct)h+=`<div class="formbtns" style="margin:0 0 10px"><button class="btn" data-act="startTourDlg">${ic("ticket")} Ich bin gerade auf Tour …</button></div>`;
@@ -1446,6 +1447,8 @@ function openProfileEdit(){
     <label class="f">Qualifikationen</label>
     <div class="crew-field" data-multi="quals">${[...QUALS,...extra].map(t=>`<button type="button" class="cchip ${(p.quals||[]).includes(t)?"on":""}" data-v="${esc(t)}">${esc(t)}</button>`).join("")}</div>
     <div class="row" style="margin-top:8px"><input class="in" id="qualNew" placeholder="Andere Qualifikation …" maxlength="40"><button type="button" class="btn" id="qualAdd" style="flex:none">Hinzufügen</button></div>
+    <label class="f">Instagram <small class="pfhint" style="display:inline">(optional)</small></label>
+    <div class="instafield"><span>@</span><input class="in" name="instagram" value="${esc(p.instagram||"")}" maxlength="30" placeholder="dein.name" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
     <label class="f">Wo kommst du her?</label><input class="in" name="hometown" value="${esc(p.hometown||"")}" maxlength="60" placeholder="z. B. Leipzig">
     <label class="f">Über mich <small class="pfhint" style="display:inline">(optional)</small></label><textarea class="in" name="bio" maxlength="400" placeholder="z. B. seit 2015 on the road, Schwerpunkt Arenatouren …">${esc(p.bio||"")}</textarea>
     <div class="formbtns"><button type="button" class="btn" data-act="backProfile">Abbrechen</button><button type="submit" class="btn v">Speichern</button></div></form>`,"form");
@@ -1454,7 +1457,9 @@ function openProfileEdit(){
     const b=document.createElement("button");b.type="button";b.className="cchip on";b.dataset.v=v;b.textContent=v;box.appendChild(b);$("#qualNew").value=""};
   form.onsubmit=async e=>{e.preventDefault();const val=readForm(form);
     const pick=k=>[...form.querySelectorAll(`[data-multi="${k}"] .cchip.on`)].map(b=>b.dataset.v);
-    const upd={trades:pick("trades"),quals:pick("quals"),hometown:(val.hometown||"").trim(),bio:(val.bio||"").trim()};
+    let insta=(val.instagram||"").trim().replace(/^@/,"").replace(/^https?:\/\/(www\.)?instagram\.com\//i,"").replace(/[\/?#].*$/,"");
+    if(insta&&!/^[A-Za-z0-9._]{1,30}$/.test(insta)){toast("Instagram-Name: nur Buchstaben, Zahlen, Punkt und Unterstrich");return}
+    const upd={trades:pick("trades"),quals:pick("quals"),hometown:(val.hometown||"").trim(),bio:(val.bio||"").trim(),instagram:insta};
     const bad=[upd.hometown,upd.bio,...upd.quals].map(t=>t&&typeof checkUsername==="function"?offensive(t):false).some(Boolean);
     if(bad){toast("Bitte keine beleidigenden oder diskriminierenden Begriffe");return}
     const {error}=await sb.from("profiles").update(upd).eq("id",state.user.id);

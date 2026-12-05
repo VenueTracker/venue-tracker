@@ -492,3 +492,10 @@ img.fav{object-fit:cover;padding:0;border:0}
 #peKind button.on{background:#7341cc;color:#fff}
 
 .crewlast{margin-top:6px;border:0;background:none;color:#b9a3e6;font:inherit;font-size:12.5px;padding:2px 0;text-align:left;cursor:pointer}
+
+/* Instagram */
+.insta{display:inline-flex;align-items:center;gap:7px;margin-top:8px;padding:7px 14px;border-radius:999px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12);color:#e9eff5;text-decoration:none;font-weight:600;font-size:14px}
+.insta .ic{width:17px;height:17px;color:#e1306c}
+.instafield{display:flex;align-items:center;gap:0;border-radius:12px;overflow:hidden}
+.instafield span{padding:0 4px 0 12px;color:#8fa0b2;font-weight:700}
+.instafield .in{flex:1}
