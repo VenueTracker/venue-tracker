@@ -617,3 +617,19 @@ header .verbadge{margin-right:auto}
 .rc-entry.small{background:rgba(123,63,209,.12);border-color:rgba(180,140,255,.28)}
 .rc-entry.small b{font-size:14px}
 .rc-pop{text-align:center;padding:6px 4px 0}.rc-pop svg{width:44px;height:44px;color:#b48cff}.rc-pop p{margin:10px 0 4px;color:var(--muted);line-height:1.4}
+
+/* Laufende Tour auf der Karte */
+.curtour{position:absolute;left:10px;top:62px;z-index:4;display:none;align-items:center;gap:8px;max-width:calc(100% - 20px);padding:7px 12px 7px 10px;border-radius:12px;border:1px solid rgba(180,140,255,.45);background:rgba(42,18,80,.88);color:#fff;font:inherit;text-align:left;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.3);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+.curtour.on{display:flex}
+.curtour svg{width:18px;height:18px;color:#cdb3ff;flex:none}
+.curtour span{display:flex;flex-direction:column;min-width:0}
+.curtour b{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.curtour small{font-size:11.5px;color:#cdb3ff}
+.tourbar.on~.curtour,.pickbar.on~.curtour{display:none}
+.tourkm{display:flex;align-items:center;gap:8px;margin:-2px 0 10px;padding:9px 12px;border-radius:12px;background:rgba(123,63,209,.14);border:1px solid rgba(180,140,255,.3)}
+.tourkm svg{width:18px;height:18px;color:#b48cff}.tourkm b{flex:1}.tourkm small{color:var(--muted);font-size:12px}
+.tourbar small{opacity:.85;font-weight:600}
+.vt-here{animation:vtPulse 2s ease-in-out infinite}
+@keyframes vtPulse{50%{stroke-width:6;stroke-opacity:.5}}
+
+.mapsearch{z-index:6}

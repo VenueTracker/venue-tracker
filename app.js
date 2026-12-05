@@ -288,6 +288,16 @@ function renderMap(){
     };
     groups.forEach(g=>{g.venues.forEach(v=>place(v,"venue"));g.places.forEach(p=>place(p,"place"))});
   }
+  const ct=!tour&&!pickCb?getCurrentTour():"";const cg=ct?tourGigs(ct):[];
+  if(ct&&cg.length){
+    const t=today();const done=cg.filter(g=>g.lat!=null&&(!g.date||g.date<=t)).map(g=>[g.lat,g.lng]);
+    const next=cg.filter(g=>g.lat!=null&&g.date>t).map(g=>[g.lat,g.lng]);
+    if(done.length>1){L.polyline(done,{color:"#9b6bff",weight:7,opacity:.22,interactive:false}).addTo(layerRoute);L.polyline(done,{color:"#c4a2ff",weight:2.5,opacity:.9,interactive:false}).addTo(layerRoute)}
+    if(next.length&&done.length)next.unshift(done[done.length-1]);
+    if(next.length>1)L.polyline(next,{color:"#c4a2ff",weight:2,opacity:.7,dashArray:"4 7",interactive:false}).addTo(layerRoute);
+    if(done.length){const last=done[done.length-1];L.circleMarker(last,{radius:9,color:"#fff",weight:2,fillColor:"#7b3fd1",fillOpacity:1,interactive:false,className:"vt-here"}).addTo(layerRoute)}
+  }
+  renderCurTourChip(ct,cg);
   if(tour&&tour.length>1){
     const pts=tour.filter(g=>g.lat!=null).map(g=>[g.lat,g.lng]);
     L.polyline(pts,{color:"#9b6bff",weight:8,opacity:.25,interactive:false}).addTo(layerRoute);
@@ -1242,6 +1252,30 @@ function allProductions(){
     return {name,gigs,first:gigs[0].date,last:gigs[gigs.length-1].date,venues:new Set(gigs.map(g=>g.vid)).size,countries:new Set(gigs.map(g=>g.country)).size}})
     .sort((a,b)=>b.last.localeCompare(a.last));
 }
+/* ---------- Tour-Kilometer ---------- */
+// Luftlinie sofort; echte Straßenkilometer (OSRM) im Hintergrund, im Gerät zwischengespeichert
+function tourPts(gigs,upTo){return gigs.filter(g=>g.lat!=null&&isFinite(g.lat)&&(!upTo||!g.date||g.date<=upTo)).map(g=>({lat:+g.lat,lng:+g.lng}))
+  .filter((p,i,a)=>i===0||distKm(a[i-1],p)>0.2)}
+function airKm(pts){let s=0;for(let i=1;i<pts.length;i++)s+=distKm(pts[i-1],pts[i]);return Math.round(s)}
+const roadKmMem={};
+function roadKey(pts){return "vt-road-"+pts.map(p=>p.lat.toFixed(3)+","+p.lng.toFixed(3)).join(";").length+"-"+pts.reduce((h,p)=>(h*31+Math.round(p.lat*1000)*7+Math.round(p.lng*1000))%1e9,7)}
+function roadKmCached(pts){if(pts.length<2)return 0;const k=roadKey(pts);if(k in roadKmMem)return roadKmMem[k];const v=lsGet(k,null);if(v!=null)roadKmMem[k]=v;return v}
+async function roadKm(pts){
+  if(pts.length<2)return 0;const k=roadKey(pts);const c=roadKmCached(pts);if(c!=null)return c;
+  if(roadKmMem[k+"…"])return roadKmMem[k+"…"];
+  const job=(async()=>{let m=0;
+    for(let i=0;i<pts.length-1;i+=24){const seg=pts.slice(i,i+25);if(seg.length<2)break;
+      const r=await fetch(`https://router.project-osrm.org/route/v1/driving/${seg.map(p=>p.lng.toFixed(5)+","+p.lat.toFixed(5)).join(";")}?overview=false`);
+      const d=await r.json();if(d.code!=="Ok"||!d.routes||!d.routes[0])throw new Error(d.code||"osrm");m+=d.routes[0].distance}
+    const km=Math.round(m/1000);roadKmMem[k]=km;lsSet(k,km);return km})();
+  roadKmMem[k+"…"]=job;try{return await job}catch(e){delete roadKmMem[k+"…"];throw e}
+}
+const fmtKm=n=>Number(n).toLocaleString(typeof LANG!=="undefined"&&LANG==="en"?"en-GB":"de-DE");
+// Text wie „2.345 km gefahren“; fällt auf Luftlinie zurück, solange die Straßenroute noch lädt
+function kmLabel(gigs,running){const pts=tourPts(gigs,running?today():null);if(pts.length<2)return "";
+  const r=roadKmCached(pts);return r!=null?`${fmtKm(r)} km ${running?"bisher":"gefahren"}`:`ca. ${fmtKm(Math.round(airKm(pts)*1.25))} km ${running?"bisher":"gefahren"}`}
+function fillKm(el,gigs,running){if(!el)return;const pts=tourPts(gigs,running?today():null);if(pts.length<2)return;
+  if(roadKmCached(pts)!=null)return;roadKm(pts).then(()=>{if(el.isConnected)el.textContent=kmLabel(gigs,running)}).catch(()=>{})}
 function tourGigs(name){const p=allProductions().find(x=>x.name===name);return p?p.gigs:[]}
 function fmtRange(a,b){if(!a)return"";if(a===b)return fmtDate(a);const A=a.split("-"),B=b.split("-");
   return A[0]===B[0]?`${A[2]}.${A[1]}.–${fmtDate(b)}`:`${fmtDate(a)}–${fmtDate(b)}`}
@@ -1251,8 +1285,9 @@ function renderProdPanel(){
   const ps=allProductions();
   el.innerHTML=ps.map(p=>`<button class="prodrow" data-act="openTour" data-p="${esc(p.name)}">
     <div class="ico" style="background:#7b3fd11f">${ic("ticket")}</div>
-    <span class="t"><b>${esc(p.name)}</b><small>${fmtRange(p.first,p.last)} · ${p.countries>1?p.countries+" Länder":esc(p.gigs[0].country)}</small></span>
+    <span class="t"><b>${esc(p.name)}</b><small>${fmtRange(p.first,p.last)} · ${p.countries>1?p.countries+" Länder":esc(p.gigs[0].country)}${p.gigs.length>1&&tourPts(p.gigs).length>1?` · <span class="kmtxt" data-kmp="${esc(p.name)}">${kmLabel(p.gigs,p.name===getCurrentTour())}</span>`:""}</small></span>
     <span class="badge v">${p.gigs.length} Show${p.gigs.length>1?"s":""}</span></button>`).join("")||`<div class="empty">Noch keine Produktionen.</div>`;
+  el.querySelectorAll("[data-kmp]").forEach(s=>{const p=ps.find(x=>x.name===s.dataset.kmp);if(p)fillKm(s,p.gigs,p.name===getCurrentTour())});
 }
 function openTour(name){
   const p=allProductions().find(x=>x.name===name);if(!p)return;
@@ -1261,21 +1296,28 @@ function openTour(name){
     if(y&&y!==lastYear&&p.first.slice(0,4)!==p.last.slice(0,4)){h+=`<li class="yr">${y}</li>`}lastYear=y;
     return h+`<li data-act="tourCity" data-city="${esc(g.city)}" data-country="${esc(g.country)}"><span class="n">${i+1}</span><span class="d">${g.date?fmtDate(g.date):"–"}</span>
       <span class="v"><b>${esc(g.venue)}</b><small>${esc(g.city)}, ${esc(g.country)}${g.note?" · "+esc(g.note):""}</small></span></li>`}).join("");
+  const running=p.name===getCurrentTour();const kl=kmLabel(p.gigs,running);
   openSheet(p.name,`<div class="cityhead">${fmtRange(p.first,p.last)} · ${p.gigs.length} Shows · ${p.venues} Venues · ${p.countries} Land${p.countries>1?"/Länder":""}</div>
+    ${kl?`<div class="tourkm">${ic("route")}<b id="tourKm">${kl}</b>${running?`<small>Tour läuft noch</small>`:""}</div>`:""}
     <div class="formbtns" style="margin:4px 0 6px"><button class="btn" data-act="prodEdit" data-p="${esc(p.name)}">Bearbeiten</button><button class="btn" data-act="tourCrew" data-p="${esc(p.name)}">${ic("users")} Kollegen</button></div><div class="formbtns" style="margin:0 0 14px"><button class="btn v" data-act="tourMap" data-p="${esc(p.name)}">${ic("map")} Tour auf der Karte zeigen</button></div>
     <ul class="tourlist">${rows}</ul>`,"tour");
-  currentTour=p.name;
+  currentTour=p.name;fillKm($("#tourKm"),p.gigs,running);
 }
 let currentTour=null;
 
 function showTourOnMap(name){
   tourFilter=name;closeSheet();setTab("map");
-  $("#tourbarText").innerHTML=ic("ticket")+" "+esc(name);$("#tourbar").classList.add("on");
+  const tg=tourGigs(name),run=name===getCurrentTour(),kl=kmLabel(tg,run);
+  $("#tourbarText").innerHTML=ic("ticket")+" "+esc(name)+(kl?` · <small id="tbKm">${kl}</small>`:"");$("#tourbar").classList.add("on");fillKm($("#tbKm"),tg,run);
   renderMap();
   if(!map)return;
   const pts=tourGigs(name).filter(g=>g.lat!=null).map(g=>[g.lat,g.lng]);if(!pts.length)return;
   setTimeout(()=>{map.invalidateSize();map.flyToBounds(L.latLngBounds(pts),{paddingTopLeft:[30,120],paddingBottomRight:[30,90],maxZoom:10,duration:.8})},40);
 }
+function renderCurTourChip(ct,cg){const el=$("#curTour");if(!el)return;
+  if(!ct||!cg||!cg.length||tab!=="map"){el.classList.remove("on");return}
+  const kl=kmLabel(cg,true);el.innerHTML=`${ic("route")}<span><b>${esc(ct)}</b><small id="ctKm">${kl||`${cg.length} Show${cg.length>1?"s":""}`}</small></span>`;el.classList.add("on");fillKm($("#ctKm"),cg,true)}
+$("#curTour").onclick=()=>{const ct=getCurrentTour();if(ct)showTourOnMap(ct)};
 function clearTour(){tourFilter=null;$("#tourbar").classList.remove("on");renderMap()}
 $("#tourbarClose").onclick=clearTour;
 $("#tourbarList").onclick=()=>{if(tourFilter)openTour(tourFilter)};
@@ -1436,8 +1478,9 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if
 document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle("on",b.dataset.lang===LANG));
 
 /* ---------- Version & Neuigkeiten ---------- */
-const APP_VERSION="0.9.7";
+const APP_VERSION="0.9.8";
 const CHANGELOG=[
+ {v:"0.9.8",d:"05.12.2026",items:["Laufende Tour wird auf der Karte als Route angezeigt (gefahren durchgezogen, kommende Shows gestrichelt)","Gefahrene Kilometer bei jeder Produktion (Straßenroute)"]},
  {v:"0.9.7",d:"05.12.2026",items:["Jahresrückblick „Dein Jahr“: Shows, Kilometer, Halle des Jahres, Crew, stärkster Monat – als Bild zum Teilen. Das laufende Jahr gibt es ab 25. Dezember, frühere Jahre jederzeit (Profil & Einstellungen)"]},
  {v:"0.9.6",d:"05.12.2026",items:["Tour-Import: fehlende Venue direkt beim Prüfen neu anlegen – mit Adresse und genauem Kartenpunkt"]},
  {v:"0.9.5",d:"05.12.2026",items:["Kartensuche: eigene Vorschlagsliste mit Städten, Venues und Adressen – funktioniert jetzt in allen Browsern"]},
