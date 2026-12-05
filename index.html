@@ -22,6 +22,7 @@
   <header>
     <h1>Venue Tracker</h1>
     <div class="status" id="status">Lade …</div>
+    <span class="uname" id="uname"></span>
     <button class="hbtn" id="settingsBtn" aria-label="Einstellungen">⚙</button>
   </header>
   <main>
@@ -75,6 +76,7 @@
   <form class="authcard" id="authForm">
     <h1>Venue Tracker</h1>
     <h2 id="authTitle">Anmelden</h2>
+    <input class="in" id="authUser" type="text" placeholder="Benutzername" autocomplete="username" maxlength="20" autocapitalize="off" style="display:none">
     <input class="in" id="authEmail" type="email" placeholder="E-Mail" autocomplete="email" required>
     <input class="in" id="authPw" type="password" placeholder="Passwort" autocomplete="current-password">
     <button class="btn v" id="authGo" type="submit">Anmelden</button>
@@ -88,6 +90,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <script src="config.js"></script>
 <script src="gazetteer.js"></script>
+<script src="namefilter.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

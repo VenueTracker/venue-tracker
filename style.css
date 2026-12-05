@@ -312,3 +312,8 @@ nav.tabs button[hidden]{display:none}
 .vt-other{border-radius:50%;background:#6f7c89;border:1.5px solid rgba(255,255,255,.35);box-sizing:border-box;cursor:pointer;opacity:.85}
 .vt-label.other{color:#9aa7b4 !important}
 .othernote{margin:6px 0 14px;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.05);color:#b8c4d0;font-size:14px}
+
+/* Benutzername oben rechts */
+.uname{font-size:13px;color:#7d8fa1;font-weight:600;max-width:40vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.uname:empty{display:none}
+.status:empty{display:none}

@@ -45,7 +45,7 @@ function setStatus(t,warn){const s=$("#status");s.textContent=t;s.classList.togg
 function countStatus(){
   const ob=lsGet(outboxKey(),[]);
   if(ob.length) setStatus(navigator.onLine?`${ob.length} Änderung${ob.length>1?"en":""} werden gespeichert …`:`Offline · ${ob.length} Änderung${ob.length>1?"en":""} warten`,true);
-  else setStatus(navigator.onLine?(SHOW_PLACES?`${state.places.length} Orte · ${state.venues.length} Venues`:`${state.venues.length} Venues`):"Offline",!navigator.onLine);
+  else setStatus(navigator.onLine?(SHOW_PLACES?`${state.places.length} Orte · ${state.venues.length} Venues`:""):"Offline",!navigator.onLine);
 }
 
 function applyLocal(kind,op,obj){
@@ -622,6 +622,7 @@ document.addEventListener("click",async e=>{
   else if(act==="newPlaceIn"&&currentCity){const g=currentCity;openPlaceForm(null,g)}
   else if(act==="newVenueIn"&&currentCity){const g=currentCity;openVenueForm(null,g)}
   else if(act==="endTour"){endTourDlg()}
+  else if(act==="changeName"){openNameSheet(false)}
   else if(act==="trackOther"){const c=state.catalog.find(x=>x.id===id);if(c)openTrackForm({kind:"osm",o:{name:c.name,lat:c.lat,lng:c.lng,address:c.address||"",city:c.city||"",country:c.country||""},d:0},null)}
   else if(act==="addGig"){
     const box=b.closest(".addgig");const v=state.venues.find(x=>x.id===id);if(!v)return;
@@ -837,7 +838,8 @@ document.addEventListener("click",async e=>{
 /* ---------- Einstellungen ---------- */
 $("#settingsBtn").onclick=()=>{
   openSheet("Einstellungen",`
-    <div class="cityhead">Angemeldet als <b>${esc(state.user&&state.user.email||"")}</b></div>
+    <div class="cityhead">Angemeldet als <b>${esc(getUsername()||"–")}</b> · ${esc(state.user&&state.user.email||"")}</div>
+    <div class="formbtns" style="margin:0 0 10px"><button class="btn" data-act="changeName">Benutzernamen ändern</button></div>
     <div class="secttl">Daten übernehmen</div>
     <p class="hint">Füge hier die Daten aus deinem alten Tour-Atlas ein (Text kopieren & einfügen) oder wähle eine Backup-Datei.</p>
     <textarea class="in" id="impText" placeholder='{"venues":[…],"places":[…]}' style="min-height:90px;font-family:monospace;font-size:12px"></textarea>
@@ -865,6 +867,7 @@ function renderAuth(msg){
   $("#auth").classList.add("on");
   $("#authTitle").textContent=authMode==="login"?"Anmelden":authMode==="signup"?"Konto erstellen":"Passwort zurücksetzen";
   $("#authPw").style.display=authMode==="reset"?"none":"";
+  $("#authUser").style.display=authMode==="signup"?"":"none";$("#authUser").required=authMode==="signup";
   $("#authGo").textContent=authMode==="login"?"Anmelden":authMode==="signup"?"Registrieren":"Link senden";
   $("#authSwitch").innerHTML=authMode==="login"?'Noch kein Konto? <a href="#" data-m="signup">Registrieren</a> · <a href="#" data-m="reset">Passwort vergessen</a>':'<a href="#" data-m="login">Zurück zur Anmeldung</a>';
   $("#authMsg").textContent=msg||"";
@@ -877,8 +880,11 @@ $("#authForm").onsubmit=async e=>{
   $("#authGo").disabled=true;
   try{
     if(authMode==="login"){const {error}=await sb.auth.signInWithPassword({email,password:pw});if(error)throw error}
-    else if(authMode==="signup"){if(pw.length<8)throw new Error("Passwort bitte mit mindestens 8 Zeichen");
-      const {data,error}=await sb.auth.signUp({email,password:pw,options:{emailRedirectTo:redirect}});if(error)throw error;
+    else if(authMode==="signup"){
+      const username=$("#authUser").value.trim();const bad=checkUsername(username);if(bad)throw new Error(bad);
+      if(pw.length<8)throw new Error("Passwort bitte mit mindestens 8 Zeichen");
+      if(!await usernameFree(username))throw new Error("Der Benutzername ist leider schon vergeben.");
+      const {data,error}=await sb.auth.signUp({email,password:pw,options:{emailRedirectTo:redirect,data:{username}}});if(error)throw /database error/i.test(error.message||"")?new Error("Der Benutzername ist leider schon vergeben."):error;
       if(!data.session){authMode="login";renderAuth("Fast geschafft! Bestätige deine E-Mail über den Link, den wir dir gerade geschickt haben – danach hier anmelden.")}}
     else{const {error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:redirect});if(error)throw error;authMode="login";renderAuth("Wir haben dir einen Link zum Zurücksetzen geschickt.")}
   }catch(err){
@@ -886,12 +892,42 @@ $("#authForm").onsubmit=async e=>{
     $("#authMsg").textContent=/Invalid login/i.test(m)?"E-Mail oder Passwort falsch.":/not confirmed/i.test(m)?"Bitte bestätige zuerst deine E-Mail-Adresse.":m;
   }finally{$("#authGo").disabled=false}
 };
+/* ---------- Benutzername ---------- */
+function getUsername(){const m=state.user&&state.user.user_metadata;return (m&&m.username)||""}
+function renderUname(){const el=$("#uname");if(el)el.textContent=getUsername()}
+async function usernameFree(name){const {data,error}=await sb.rpc("username_available",{name});if(error){console.warn(error);return true}return data!==false}
+async function ensureUsername(){
+  if(getUsername())return;
+  // evtl. schon im Profil gespeichert (z. B. anderes Gerät)
+  try{const {data}=await sb.from("profiles").select("username").eq("id",state.user.id).maybeSingle();
+    if(data&&data.username){await setUsernameMeta(data.username);return}}catch(_){}
+  openNameSheet(true);
+}
+async function setUsernameMeta(name){
+  state.user={...state.user,user_metadata:{...(state.user.user_metadata||{}),username:name}};renderUname();
+  await sb.auth.updateUser({data:{username:name}}).catch(()=>{});
+}
+function openNameSheet(first){
+  openSheet(first?"Wähle deinen Benutzernamen":"Benutzernamen ändern",`<form id="nf" autocomplete="off">
+    ${first?`<p class="hint">Neu: Jeder hat jetzt einen Benutzernamen. Er erscheint oben neben den Einstellungen.</p>`:""}
+    <label class="f">Benutzername</label><input class="in" name="u" value="${esc(getUsername())}" placeholder="z. B. max.licht" maxlength="20" autocapitalize="off" required>
+    <small class="pfhint">3–20 Zeichen: Buchstaben, Zahlen, Punkt, Binde- und Unterstrich.</small>
+    <div class="authmsg" id="nfErr"></div>
+    <div class="formbtns"><button type="submit" class="btn v">Speichern</button></div></form>`,"form");
+  const form=$("#nf");form.onsubmit=async e=>{e.preventDefault();const u=form.u.value.trim();const err=$("#nfErr");err.textContent="";
+    const bad=checkUsername(u);if(bad){err.textContent=bad;return}
+    if(u.toLowerCase()!==getUsername().toLowerCase()&&!await usernameFree(u)){err.textContent="Der Benutzername ist leider schon vergeben.";return}
+    const {error}=await sb.from("profiles").upsert({id:state.user.id,username:u});
+    if(error){err.textContent=/duplicate|unique/i.test(error.message)?"Der Benutzername ist leider schon vergeben.":/relation|does not exist|schema cache/i.test(error.message)?"Benutzernamen sind in der Datenbank noch nicht eingerichtet.":error.message;return}
+    await setUsernameMeta(u);closeSheet();toast("Hallo "+u+"!");};
+}
+
 async function onSession(session){
   if(session&&session.user){
     const first=!state.user||state.user.id!==session.user.id;
-    state.user=session.user;$("#auth").classList.remove("on");
-    if(first){state.places=[];state.venues=[];loadAll()}
-  }else{state.user=null;renderAuth()}
+    state.user=session.user;$("#auth").classList.remove("on");renderUname();
+    if(first){state.places=[];state.venues=[];loadAll();ensureUsername()}
+  }else{state.user=null;renderUname();renderAuth()}
 }
 sb.auth.onAuthStateChange(async(ev,session)=>{
   if(ev==="PASSWORD_RECOVERY"){const pw=prompt("Neues Passwort (mind. 8 Zeichen):");if(pw&&pw.length>=8){const {error}=await sb.auth.updateUser({password:pw});toast(error?error.message:"Passwort geändert")}}
