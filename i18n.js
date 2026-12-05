@@ -209,11 +209,11 @@ function setLang(l){try{localStorage.setItem("vt-lang",JSON.stringify(l))}catch(
 
 /* Lange Texte auf Englisch */
 const HELP_EN=[
- {i:"mic",t:"Track a venue",d:"Tap the purple <b>+</b> at the bottom right. The app uses your location to find the venue you're in and asks: “Track venue: Olympiahalle”. <b>Track</b> opens the entry page – the date is already today, you just confirm the production. Allow location access once."},
+ {i:"arena",t:"Track a venue",d:"Tap the purple <b>+</b> at the bottom right. The app uses your location to find the venue you're in and asks: “Track venue: Olympiahalle”. <b>Track</b> opens the entry page – the date is already today, you just confirm the production. Allow location access once."},
  {i:"ticket",t:"Tour or single gig",d:"When adding a gig choose <b>Single gig</b> (only for this date) or <b>Start tour</b>. A running tour is pre-filled on every following entry – until you tap <b>Tour over</b>. You can also see your current tour in your profile."},
  {i:"inbox",t:"Add past dates",d:"In the <b>Venues</b> tab at the top: <b>Paste several dates</b> – copy tour dates from a website, email or tour plan as text, the app recognizes date, city and venue (even old venue names). For single jobs: <b>Add past gig</b> and <b>Save &amp; next</b>."},
  {i:"map",t:"Map",d:"Purple dots are your venues, the number shows how many are in that city. <b>Grey dots</b> are venues you haven't been to yet – from colleagues or the directory of big venues. Zoom in to see streets and the exact location. At the top: search, map style and “Nearby”."},
- {i:"mic",t:"Venue list",d:"All your venues by country, sortable by <b>most gigs</b> or <b>A–Z</b>. Expand a venue to see every gig; the people icon lets you add colleagues afterwards – for one show or per person for the whole tour. Under <b>Productions</b> you see every tour and can show it on the map."},
+ {i:"arena",t:"Venue list",d:"All your venues by country, sortable by <b>most gigs</b> or <b>A–Z</b>. Expand a venue to see every gig; the people icon lets you add colleagues afterwards – for one show or per person for the whole tour. Under <b>Productions</b> you see every tour and can show it on the map."},
  {i:"users",t:"Friends & crew",d:"Tap your name at the top → <b>Invite friends</b> sends your personal link, e.g. via WhatsApp. When adding a gig, pick under <b>Crew</b> who was there – your colleague gets a notification and can copy the gig with one tap. Everyone keeps their own list."},
  {i:"users",t:"Friends on the road",d:"The third tab shows where your friends worked in the last 10 days. Tap to jump to the venue on the map."},
  {i:"bell",t:"Notifications",d:"The bell at the top shows friend requests and when someone adds you as crew. Delete single notifications with ✕."},
@@ -222,7 +222,7 @@ const HELP_EN=[
  {i:"globe",t:"Install as an app",d:"iPhone: in Safari tap <b>Share → Add to Home Screen</b>. Android: in the Chrome menu <b>Install app</b>. The app works offline too – entries are saved as soon as you're back online."}
 ];
 const ONBOARD_EN=[
- {i:"mic",t:"Welcome to Venue Tracker",d:"Collect every venue you've worked in – with tour, date and crew. A quick overview in 5 steps."},
+ {i:"arena",t:"Welcome to Venue Tracker",d:"Collect every venue you've worked in – with tour, date and crew. A quick overview in 5 steps."},
  {i:"pin",t:"A gig in seconds",d:"At the venue, just tap the purple <b>+</b>. The app recognizes the venue by your location – you only confirm."},
  {i:"ticket",t:"Start a tour",d:"Choose <b>Start tour</b> on your first entry. After that the tour is pre-filled on every entry until you tap <b>Tour over</b>."},
  {i:"inbox",t:"Add past tours",d:"In the <b>Venues</b> tab → <b>Paste several dates</b>: paste tour dates as text, the app recognizes date, city and venue."},

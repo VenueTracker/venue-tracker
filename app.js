@@ -271,7 +271,7 @@ function cityMarker(g,label){
   return m;
 }
 function itemMarker(it,kind,pos){
-  const c=kind==="venue"?{icon:ic("mic"),color:VENUE_COLOR}:(CATS[it.cat]||CATS.sonstiges);
+  const c=kind==="venue"?{icon:ic("arena"),color:VENUE_COLOR}:(CATS[it.cat]||CATS.sonstiges);
   const html=`<div class="vt-pin" style="background:${c.color};box-shadow:0 0 12px ${c.color}">${c.icon}</div>`;
   const m=L.marker(pos,{icon:L.divIcon({className:"vt-ico",html,iconSize:[30,30],iconAnchor:[15,15]}),riseOnHover:true});
   m.bindTooltip(esc(it.name),{permanent:map.getZoom()>=14,direction:"right",offset:[15,0],className:"vt-label small"});
@@ -429,7 +429,7 @@ function openNearby(me){
   const items=[...state.venues.map(v=>({k:"venue",it:v})),...(SHOW_PLACES?state.places:[]).map(p=>({k:"place",it:p}))]
     .filter(x=>x.it.lat!=null&&isFinite(x.it.lat)).map(x=>({...x,d:distKm(me,x.it)})).filter(x=>x.d<=50).sort((a,b)=>a.d-b.d);
   const fmtD=d=>d<1?Math.round(d*1000)+" m":d.toFixed(d<10?1:0).replace(".",",")+" km";
-  const rows=items.map(x=>{const it=x.it;const c=x.k==="venue"?{icon:ic("mic"),color:VENUE_COLOR,label:"Venue"}:(CATS[it.cat]||CATS.sonstiges);
+  const rows=items.map(x=>{const it=x.it;const c=x.k==="venue"?{icon:ic("arena"),color:VENUE_COLOR,label:"Venue"}:(CATS[it.cat]||CATS.sonstiges);
     const extra=x.k==="venue"?`${(it.gigs||[]).length}× gearbeitet`:(it.rating?"★".repeat(it.rating):c.label);
     return `<li data-act="${x.k==="venue"?"venueDetail":"placeDetail"}" data-id="${esc(it.id)}"><span class="n" style="background:${c.color}22;color:${c.color}">${c.icon}</span><span class="v"><b>${esc(it.name)}</b><small>${esc(it.city)} · ${esc(extra)}</small></span><span class="d">${fmtD(x.d)}</span></li>`}).join("");
   openSheet("In der Nähe",items.length?`<div class="cityhead">${items.length} Einträge im Umkreis von 50 km</div><ul class="tourlist near">${rows}</ul>`
@@ -484,7 +484,7 @@ function cityHtml(g){
   const vs=state.venues.filter(v=>norm(v.city)===norm(g.city)&&norm(v.country)===norm(g.country));
   ps.sort((a,b)=>Object.keys(CATS).indexOf(a.cat)-Object.keys(CATS).indexOf(b.cat)||(b.rating||0)-(a.rating||0));
   let h=`<div class="cityhead">${esc(g.country)}${SHOW_PLACES?` · ${ps.length} Orte`:""}${vs.length?` · ${vs.length} Venue${vs.length>1?"s":""}`:""}</div>`;
-  if(vs.length){h+=`<div class="secttl">${ic("mic")} Venues</div><div class="list-card">`+vs.map(v=>venueRow(v,true)).join("")+`</div>`}
+  if(vs.length){h+=`<div class="secttl">${ic("arena")} Venues</div><div class="list-card">`+vs.map(v=>venueRow(v,true)).join("")+`</div>`}
   if(ps.length){h+=`<div class="secttl">${ic("pin")} Orte</div><div class="list-card">`+ps.map(p=>placeItem(p,false)).join("")+`</div>`}
   h+=`<div class="formbtns">${SHOW_PLACES?`<button class="btn primary" data-act="newPlaceIn">+ Ort hier</button>`:""}<button class="btn v" data-act="newVenueIn">+ Venue hier</button></div>`;
   return h;
@@ -498,7 +498,7 @@ function renderCatFilter(){
   const counts={};state.places.forEach(p=>counts[p.cat]=(counts[p.cat]||0)+1);
   let h=`<button class="chip ${catSel==="alle"?"on":""}" data-cat="alle">Alle (${state.places.length})</button>`;
   for(const [k,c] of Object.entries(CATS)) if(counts[k]) h+=`<button class="chip ${catSel===k?"on":""}" data-cat="${k}">${c.icon} ${c.label} (${counts[k]})</button>`;
-  h+=`<button class="chip" data-cat="__venues" style="color:var(--vtext);border-color:rgba(155,107,255,.35)">${ic("mic")} Venue (${state.venues.length}) →</button>`;
+  h+=`<button class="chip" data-cat="__venues" style="color:var(--vtext);border-color:rgba(155,107,255,.35)">${ic("arena")} Venue (${state.venues.length}) →</button>`;
   $("#catFilter").innerHTML=h;
 }
 $("#catFilter").onclick=e=>{const b=e.target.closest("[data-cat]");if(!b)return;if(b.dataset.cat==="__venues"){setTab("venues");return}catSel=b.dataset.cat;renderCatFilter();renderPlaces()};
@@ -530,7 +530,7 @@ function venueRow(v,inCity){
   const prodChips=Object.entries(s.prods).sort((a,b)=>b[1]-a[1]).map(([p,n])=>`<span class="prod">${esc(p)}${n>1?` · ${n}×`:""}</span>`).join("");
   const isOpen=openVenues.has(v.id);
   return `<details class="venue" data-vid="${v.id}" ${isOpen?"open":""}><summary>
-    <div class="ico" style="background:#7b3fd11f">${ic("mic")}</div>
+    <div class="ico" style="background:#7b3fd11f">${ic("arena")}</div>
     <span class="t" style="flex:1;min-width:0"><b>${esc(v.name)}</b><small style="display:block;color:var(--muted);font-size:12px">${inCity?"":esc(v.city)}${!inCity&&s.count?" · ":""}${s.count?Object.keys(s.prods).length+" Produktion"+(Object.keys(s.prods).length>1?"en":""):""}</small></span>
     <span class="badge v">${s.count}×</span></summary>
     <div class="vbody">
@@ -616,7 +616,7 @@ function updateTrackAlts(opts){const el=$("#trackPop");const first=el._opts[0];
 function showTrackPop(opts,me){
   const first=opts[0];
   const el=$("#trackPop");el._opts=opts;
-  el.innerHTML=`<div class="trk-k">${ic("mic")} Venue tracken</div><div class="trk-n">${esc(trkName(first))}</div><div class="trk-c">${esc(trkCity(first))}${trkCity(first)?" · ":""}${trkDist(first.d)} entfernt${first.kind==="known"?` · schon ${(first.v.gigs||[]).length}× gearbeitet`:""}</div>
+  el.innerHTML=`<div class="trk-k">${ic("arena")} Venue tracken</div><div class="trk-n">${esc(trkName(first))}</div><div class="trk-c">${esc(trkCity(first))}${trkCity(first)?" · ":""}${trkDist(first.d)} entfernt${first.kind==="known"?` · schon ${(first.v.gigs||[]).length}× gearbeitet`:""}</div>
     <div class="formbtns"><button class="btn" data-x>Andere Venue</button><button class="btn v" data-i="0">Track</button></div>
     <div class="trk-more">${altsHtml(opts)}</div>`;
   el.classList.add("on");$("#scrim").classList.add("on");
@@ -637,7 +637,7 @@ async function openTrackForm(opt,me,pre){
     v={id:uid(),name:o.name,city:city||"",country:country||"",address:address||"",notes:"",gigs:[],lat:o.lat,lng:o.lng,coordSrc:"geo",createdAt:Date.now(),_new:true}}
   const t=pre.date||today();const dup=(v.gigs||[]).some(g=>g.date===t);
   openSheet("Einsatz tracken",`<form id="tf" autocomplete="off">
-    <div class="trk-head"><div class="ico" style="background:#7b3fd11f">${ic("mic")}</div><div><b>${esc(v.name)}</b><small>${esc([v.address,v.city,v.country].filter(Boolean).join(", "))}${v._new?" · neue Venue":` · bisher ${(v.gigs||[]).length}×`}</small></div></div>
+    <div class="trk-head"><div class="ico" style="background:#7b3fd11f">${ic("arena")}</div><div><b>${esc(v.name)}</b><small>${esc([v.address,v.city,v.country].filter(Boolean).join(", "))}${v._new?" · neue Venue":` · bisher ${(v.gigs||[]).length}×`}</small></div></div>
     ${v._new&&(!v.city||!v.country)?`<div class="row"><div><label class="f">Stadt *</label><input class="in" name="city" value="${esc(v.city)}" required></div><div><label class="f">Land *</label><input class="in" name="country" value="${esc(v.country)}" required></div></div>`:""}
     <label class="f">Datum</label><input class="in" type="date" name="date" value="${t}">
     ${dup?`<div class="trk-warn">Für ${pre.date?"diesen Tag":"heute"} ist hier schon ein Einsatz eingetragen.</div>`:""}
@@ -732,7 +732,7 @@ function sharedGigsHtml(id,name){
   return `<div class="fempty" style="padding-bottom:6px">${rows.length}× zusammen gearbeitet · ${tours?`${tours} Tour${tours>1?"en":""}`:""}${tours&&singles?" · ":""}${singles?`${singles} Einzeljob${singles>1?"s":""}`:""} · ${venues} Venue${venues>1?"s":""}</div>
     <div class="sharedlist">${groups.map(gr=>gr.tour
       ?`<details class="sharedtour"><summary><span class="stic">${ic("ticket")}</span><span class="stt"><b>${esc(gr.p)}</b><small>${fmtRange(gr.first,gr.last)} · ${gr.list.length} Shows zusammen</small></span><span class="badge v">${gr.list.length}×</span></summary><ul class="tourlist">${gr.list.map(li).join("")}</ul></details>`
-      :`<div class="sharedone" data-act="venueDetail" data-id="${esc(gr.list[0].v.id)}"><span class="stic">${ic("mic")}</span><span class="stt"><b>${esc(gr.p)}</b><small>${fmtDate(gr.first)} · ${esc(gr.list[0].v.name)}, ${esc(gr.list[0].v.city)}</small></span></div>`).join("")}</div>`;
+      :`<div class="sharedone" data-act="venueDetail" data-id="${esc(gr.list[0].v.id)}"><span class="stic">${ic("arena")}</span><span class="stt"><b>${esc(gr.p)}</b><small>${fmtDate(gr.first)} · ${esc(gr.list[0].v.name)}, ${esc(gr.list[0].v.city)}</small></span></div>`).join("")}</div>`;
 }
 function openFriendDetail(id){
   const f=friends.find(x=>x.other_id===id);const name=f?f.username:"?";
@@ -1589,11 +1589,11 @@ $("#fbBtn").onclick=()=>openFeedback();
 
 /* ---------- Anleitung & Einführung ---------- */
 const HELP=[
- {i:"mic",t:"Venue tracken",d:"Tippe unten rechts auf das lila <b>+</b>. Die App sucht über deinen Standort die Halle, in der du gerade bist, und fragt: „Venue tracken: Olympiahalle“. Mit <b>Track</b> landest du auf der Eintragsseite – Datum ist schon heute, du bestätigst nur noch die Produktion. Erlaube dafür einmal den Standortzugriff."},
+ {i:"arena",t:"Venue tracken",d:"Tippe unten rechts auf das lila <b>+</b>. Die App sucht über deinen Standort die Halle, in der du gerade bist, und fragt: „Venue tracken: Olympiahalle“. Mit <b>Track</b> landest du auf der Eintragsseite – Datum ist schon heute, du bestätigst nur noch die Produktion. Erlaube dafür einmal den Standortzugriff."},
  {i:"ticket",t:"Tour oder Einzeljob",d:"Beim Eintragen wählst du <b>Einzeljob</b> (gilt nur für diesen Termin) oder <b>Tour starten</b>. Eine laufende Tour steht bei jedem weiteren Eintrag automatisch drin – bis du <b>Tour vorbei</b> drückst. Deine laufende Tour siehst du auch im Profil."},
  {i:"inbox",t:"Alte Termine nachtragen",d:"Im Tab <b>Venues</b> oben: <b>Mehrere Termine einfügen</b> – Tourdaten von Webseite, Mail oder Tourplan als Text hineinkopieren, die App erkennt Datum, Stadt und Halle (auch unter alten Hallennamen). Für einzelne Jobs: <b>Einsatz nachtragen</b> und <b>Speichern &amp; nächster</b>."},
  {i:"map",t:"Karte",d:"Lila Punkte sind deine Venues, die Zahl zeigt wie viele es in der Stadt sind. <b>Graue Punkte</b> sind Hallen, in denen du noch nicht warst – von Kollegen oder aus dem Verzeichnis großer Hallen. Beim Reinzoomen siehst du Straßen und die genaue Lage. Oben: Suche, Kartenstil und „In der Nähe“."},
- {i:"mic",t:"Venues-Liste",d:"Alle deine Venues nach Land, sortierbar nach <b>meiste Einsätze</b> oder <b>A–Z</b>. Aufklappen zeigt jeden Einsatz; über das Personen-Symbol trägst du Kollegen auch nachträglich ein – für eine Show oder die ganze Tour. Unter <b>Produktionen</b> siehst du jede Tour und kannst sie auf der Karte anzeigen."},
+ {i:"arena",t:"Venues-Liste",d:"Alle deine Venues nach Land, sortierbar nach <b>meiste Einsätze</b> oder <b>A–Z</b>. Aufklappen zeigt jeden Einsatz; über das Personen-Symbol trägst du Kollegen auch nachträglich ein – für eine Show oder die ganze Tour. Unter <b>Produktionen</b> siehst du jede Tour und kannst sie auf der Karte anzeigen."},
  {i:"users",t:"Freunde & Mit dabei",d:"Tippe oben auf deinen Namen → <b>Freunde einladen</b> schickt deinen persönlichen Link, z. B. per WhatsApp. Beim Eintragen wählst du unter <b>Mit dabei</b>, wer dabei war – dein Kollege bekommt einen Hinweis und kann den Einsatz mit einem Tipp übernehmen. Jeder trägt in seiner eigenen Liste ein."},
  {i:"users",t:"Freunde unterwegs",d:"Der dritte Tab zeigt, wo deine Freunde in den letzten 10 Tagen gearbeitet haben. Antippen springt auf der Karte zur Halle."},
  {i:"bell",t:"Benachrichtigungen",d:"Die Glocke oben zeigt Freundschaftsanfragen und wenn dich jemand als „mit dabei“ einträgt. Einzelne Hinweise löschst du mit ✕."},
@@ -1606,7 +1606,7 @@ function openHelp(){
     <div class="formbtns"><button class="btn" data-act="openOnboard">Einführung nochmal ansehen</button></div>`,"help");
 }
 const ONBOARD=[
- {i:"mic",t:"Willkommen beim Venue Tracker",d:"Hier sammelst du jede Halle, in der du gearbeitet hast – mit Tour, Datum und Kollegen. Ein kurzer Überblick in 5 Schritten."},
+ {i:"arena",t:"Willkommen beim Venue Tracker",d:"Hier sammelst du jede Halle, in der du gearbeitet hast – mit Tour, Datum und Kollegen. Ein kurzer Überblick in 5 Schritten."},
  {i:"pin",t:"Einsatz in Sekunden",d:"Vor Ort einfach auf das lila <b>+</b> tippen. Die App erkennt die Halle über deinen Standort – du bestätigst nur noch."},
  {i:"ticket",t:"Tour starten",d:"Wähle beim ersten Eintrag <b>Tour starten</b>. Danach steht die Tour bei jedem Eintrag schon drin, bis du <b>Tour vorbei</b> drückst."},
  {i:"inbox",t:"Alte Touren nachtragen",d:"Im Tab <b>Venues</b> → <b>Mehrere Termine einfügen</b>: Tourdaten als Text hineinkopieren, die App erkennt Datum, Stadt und Halle."},
