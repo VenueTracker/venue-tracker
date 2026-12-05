@@ -292,16 +292,16 @@ function renderMap(){
   if(ct&&cg.length){
     const t=today();const done=cg.filter(g=>g.lat!=null&&(!g.date||g.date<=t)).map(g=>[g.lat,g.lng]);
     const next=cg.filter(g=>g.lat!=null&&g.date>t).map(g=>[g.lat,g.lng]);
-    if(done.length>1){L.polyline(done,{color:"#9b6bff",weight:7,opacity:.22,interactive:false}).addTo(layerRoute);L.polyline(done,{color:"#c4a2ff",weight:2.5,opacity:.9,interactive:false}).addTo(layerRoute)}
+    if(done.length>1){L.polyline(done,{color:"#9b6bff",weight:4,opacity:.15,interactive:false}).addTo(layerRoute);L.polyline(done,{color:"#c4a2ff",weight:1.3,opacity:.85,interactive:false}).addTo(layerRoute)}
     if(next.length&&done.length)next.unshift(done[done.length-1]);
-    if(next.length>1)L.polyline(next,{color:"#c4a2ff",weight:2,opacity:.7,dashArray:"4 7",interactive:false}).addTo(layerRoute);
+    if(next.length>1)L.polyline(next,{color:"#c4a2ff",weight:1.2,opacity:.6,dashArray:"3 6",interactive:false}).addTo(layerRoute);
     if(done.length){const last=done[done.length-1];L.circleMarker(last,{radius:9,color:"#fff",weight:2,fillColor:"#7b3fd1",fillOpacity:1,interactive:false,className:"vt-here"}).addTo(layerRoute)}
   }
   renderCurTourChip(ct,cg);
   if(tour&&tour.length>1){
     const pts=tour.filter(g=>g.lat!=null).map(g=>[g.lat,g.lng]);
-    L.polyline(pts,{color:"#9b6bff",weight:8,opacity:.25,interactive:false}).addTo(layerRoute);
-    L.polyline(pts,{color:"#c4a2ff",weight:2.5,opacity:.95,dashArray:"1 0",interactive:false,className:"vt-route"}).addTo(layerRoute);
+    L.polyline(pts,{color:"#9b6bff",weight:4,opacity:.15,interactive:false}).addTo(layerRoute);
+    L.polyline(pts,{color:"#c4a2ff",weight:1.5,opacity:.9,interactive:false,className:"vt-route"}).addTo(layerRoute);
   }
 }
 function flyTo(c,zoom){ if(!map||!c)return; map.flyTo([c.lat,c.lng],zoom||Math.max(map.getZoom(),11),{duration:.8}); }
