@@ -176,7 +176,7 @@ Object.assign(I18N_EN,COUNTRY_EN,{
 I18N_PHRASES.unshift([/(\d+) Land\/Länder/g,"$1 countries"],[/ \(deine\)/g," (yours)"],[/ · nebenbei selbstständig/g," · also freelancing"],
  [/(^|, |· )(Deutschland|Österreich|Schweiz|Niederlande|Belgien|Frankreich|Vereinigtes Königreich|Italien|Spanien|Polen|Tschechien|Ungarn|Dänemark|Schweden|Norwegen|Finnland|Irland|Luxemburg|Kroatien|Serbien|Rumänien|Türkei|Griechenland|Slowakei|Slowenien|Bulgarien)(?=$|,| ·)/g,(m,a,c)=>a+(COUNTRY_EN[c]||c)]);
 
-Object.assign(I18N_EN,{"Beschäftigung":"Employment","Selbstständig":"Self-employed","Bei einer Firma":"At a company","Bei einer Firma angestellt":"Employed at a company","bei":"at","Bei welcher Firma? (optional)":"Which company? (optional)","Beides möglich, z. B. angestellt und nebenbei selbstständig.":"Both possible, e.g. employed and freelancing on the side."," · nebenbei selbstständig":" · also freelancing"});
+Object.assign(I18N_EN,{"Beschäftigung":"Employment","Selbstständig":"Self-employed","Bei einer Firma":"At a company","Bei einer Firma angestellt":"Employed at a company","bei":"at","Stadt, Venue oder Adresse suchen …":"Search city, venue or address …","Meine Venue":"My venue","Suche weitere Treffer …":"Searching for more …","Adresse":"Address","Bei welcher Firma? (optional)":"Which company? (optional)","Beides möglich, z. B. angestellt und nebenbei selbstständig.":"Both possible, e.g. employed and freelancing on the side."," · nebenbei selbstständig":" · also freelancing"});
 function tr(s){
   if(LANG!=="en"||!s)return s;
   const lead=s.match(/^\s*/)[0],trail=s.match(/\s*$/)[0];let t=s.trim();if(!t)return s;
@@ -230,6 +230,7 @@ const ONBOARD_EN=[
  {i:"camera",t:"Almost done!",d:"Quickly fill in your <b>profile</b> – picture, trade and qualifications. The full guide is always available in the settings."}
 ];
 const CHANGELOG_EN={
+ "0.9.5":["Map search: own suggestion list with cities, venues and addresses – now works in every browser"],
  "0.9.4":["Profile: self-employed and/or at a company (with company name)"],
  "0.9.3":["Language selection: German and English (settings)"],
  "0.9.2":["Add crew per person and show: e.g. Fabian the whole tour, Simon only 2 shows"],

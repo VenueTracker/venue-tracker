@@ -301,13 +301,64 @@ function startPick(cb,city){pickCb=cb;closeSheet();setTab("map");$("#pickbar").c
 function endPick(){pickCb=null;$("#pickbar").classList.remove("on");$("#legend").style.display="";$("#mapSearch").style.visibility="";if(map)map.getContainer().style.cursor=""}
 $("#pickCancel").onclick=()=>{const cb=pickCb;endPick();if(cb)cb(null)};
 
-$("#qMap").addEventListener("change",async()=>{
+/* Kartensuche: eigene Vorschlagsliste (funktioniert in allen Browsern, anders als <datalist>) */
+let msugItems=[],msugTok=0,msugTimer=null;
+function msugLocal(q){
+  const n=norm(q),hit=t=>norm(t).includes(n),starts=t=>norm(t).startsWith(n);
+  const score=(name,city,al)=>(starts(name)?0:hit(name)?1:al.some(hit)?2:3);
+  const mine=state.venues.filter(v=>v.lat!=null&&isFinite(v.lat)).map(v=>({v,al:venueAliases(v.name,v.city)}))
+    .filter(x=>hit(x.v.name)||hit(x.v.city)||x.al.some(hit)).map(x=>({k:"mine",name:x.v.name,sub:x.v.city,lat:x.v.lat,lng:x.v.lng,id:x.v.id,r:score(x.v.name,x.v.city,x.al),was:!hit(x.v.name)&&x.al.find(hit)}))
+    .sort((a,b)=>a.r-b.r).slice(0,4);
+  const oth=otherVenues().map(c=>({c,al:venueAliases(c.name,c.city)})).filter(x=>hit(x.c.name)||hit(x.c.city)||x.al.some(hit))
+    .map(x=>({k:"other",name:x.c.name,sub:x.c.city,lat:x.c.lat,lng:x.c.lng,c:x.c,r:score(x.c.name,x.c.city,x.al),was:!hit(x.c.name)&&x.al.find(hit)}))
+    .sort((a,b)=>a.r-b.r).slice(0,4);
+  const seen=new Set(),cities=[];
+  for(const g of [...state.venues.filter(v=>v.lat!=null&&isFinite(v.lat)),...GAZ]){const k=norm(g.city);if(!g.city||seen.has(k)||!hit(g.city))continue;seen.add(k);cities.push({k:"city",name:g.city,sub:g.country,lat:g.lat,lng:g.lng,r:starts(g.city)?0:1})}
+  cities.sort((a,b)=>a.r-b.r||a.name.length-b.name.length);
+  return [...cities.slice(0,3),...mine,...oth];
+}
+function msugRender(){
+  const box=$("#qMapSug");if(!msugItems.length){box.hidden=true;box.innerHTML="";return}
+  const lab={mine:"Meine Venue",other:"Venue",city:"Stadt",addr:"Adresse",load:""};
+  const ico={mine:"pin",other:"pin",city:"map",addr:"route",load:"route"};
+  box.innerHTML=msugItems.map((x,i)=>x.k==="load"?`<div class="msugrow load">Suche weitere Treffer …</div>`
+    :`<button type="button" class="msugrow ${x.k}" data-i="${i}">${ic(ico[x.k])}<span class="msn"><b>${esc(x.name)}</b><small>${esc([x.sub,x.was?`früher: ${x.was}`:""].filter(Boolean).join(" · "))}</small></span><em>${lab[x.k]}</em></button>`).join("");
+  box.hidden=false;
+}
+function msugPick(x){
+  if(!x)return;const inp=$("#qMap");inp.value="";inp.blur();msugItems=[];msugRender();
+  if(x.k==="city")flyTo(x,12);else flyTo(x,15);
+  if(x.k==="mine")setTimeout(()=>openVenueDetail(x.id),850);
+  else if(x.k==="other")setTimeout(()=>openOtherVenue(x.c),850);
+}
+$("#qMap").addEventListener("input",()=>{
+  const q=$("#qMap").value.trim();const tok=++msugTok;clearTimeout(msugTimer);
+  if(q.length<2){msugItems=[];msugRender();return}
+  msugItems=msugLocal(q);if(q.length>=3)msugItems.push({k:"load"});msugRender();
+  if(q.length<3)return;
+  msugTimer=setTimeout(async()=>{
+    let r=[];try{r=await geocode(q)}catch(_){}
+    if(tok!==msugTok)return;
+    const loc=msugItems.filter(x=>x.k!=="load");
+    const add=r.filter(g=>!loc.some(l=>distKm(l,g)<0.3)).slice(0,4).map(g=>({k:"addr",name:g.name||g.label.split(",")[0],sub:[g.address&&g.address!==g.name?g.address:"",g.city,g.country].filter(Boolean).filter((v,i,a)=>a.indexOf(v)===i).join(", "),lat:g.lat,lng:g.lng}));
+    msugItems=[...loc,...add];
+    if(!msugItems.length)msugItems=[];msugRender();
+    if(!msugItems.length)toast("Nichts gefunden");
+  },450);
+});
+$("#qMapSug").addEventListener("pointerdown",e=>e.preventDefault());
+$("#qMapSug").addEventListener("click",e=>{const b=e.target.closest("[data-i]");if(b)msugPick(msugItems[+b.dataset.i])});
+$("#qMap").addEventListener("keydown",async e=>{
+  if(e.key==="Escape"){msugItems=[];msugRender();$("#qMap").blur();return}
+  if(e.key!=="Enter")return;e.preventDefault();
+  const first=msugItems.find(x=>x.k!=="load");if(first){msugPick(first);return}
   const q=$("#qMap").value.trim();if(!q)return;
-  const m=findCity(q);if(m){flyTo(m,12);$("#qMap").blur();return}
-  try{const r=await geocode(q);if(r.length){flyTo({lat:r[0].lat,lng:r[0].lng},14);$("#qMap").blur()}else toast("Nichts gefunden")}
+  const m=findCity(q);if(m){msugPick({k:"city",...m});return}
+  try{const r=await geocode(q);if(r.length)msugPick({k:"addr",lat:r[0].lat,lng:r[0].lng});else toast("Nichts gefunden")}
   catch(_){toast("Suche gerade nicht möglich")}
 });
-$("#qMap").addEventListener("focus",()=>fillCityLists());
+$("#qMap").addEventListener("blur",()=>setTimeout(()=>{msugItems=[];msugRender()},150));
+$("#qMap").addEventListener("focus",()=>{fillCityLists();if($("#qMap").value.trim().length>=2)$("#qMap").dispatchEvent(new Event("input"))});
 
 /* ---------- Geocoding (OpenStreetMap Nominatim) ---------- */
 const NOMI="https://nominatim.openstreetmap.org";
@@ -1349,8 +1400,9 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if
 document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle("on",b.dataset.lang===LANG));
 
 /* ---------- Version & Neuigkeiten ---------- */
-const APP_VERSION="0.9.4";
+const APP_VERSION="0.9.5";
 const CHANGELOG=[
+ {v:"0.9.5",d:"05.12.2026",items:["Kartensuche: eigene Vorschlagsliste mit Städten, Venues und Adressen – funktioniert jetzt in allen Browsern"]},
  {v:"0.9.4",d:"05.12.2026",items:["Profil: selbstständig und/oder bei einer Firma (mit Firmenname)"]},
  {v:"0.9.3",d:"05.12.2026",items:["Sprachauswahl: Deutsch und Englisch (Einstellungen)"]},
  {v:"0.9.2",d:"05.12.2026",items:["Kollegen pro Person und Show eintragen: z. B. Fabian die ganze Tour, Simon nur 2 Shows"]},

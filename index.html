@@ -30,7 +30,7 @@
     <section class="view active" id="view-map">
       <div id="map"></div>
       <div class="map-fallback" id="mapFallback">Die Karte konnte nicht geladen werden (offline?).<br>Deine Venue-Liste funktioniert trotzdem.</div>
-      <div class="mapsearch" id="mapSearch"><input class="search" id="qMap" list="cityList" placeholder="Stadt oder Adresse suchen …" autocomplete="off"><button class="mapbtn" id="styleBtn" aria-label="Kartenstil"><i data-ic="route"></i></button><button class="mapbtn" id="nearBtn" aria-label="In der Nähe"><i data-ic="locate"></i></button></div>
+      <div class="mapsearch" id="mapSearch"><div class="msugwrap"><input class="search" id="qMap" placeholder="Stadt, Venue oder Adresse suchen …" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search"><div class="msug" id="qMapSug" hidden></div></div><button class="mapbtn" id="styleBtn" aria-label="Kartenstil"><i data-ic="route"></i></button><button class="mapbtn" id="nearBtn" aria-label="In der Nähe"><i data-ic="locate"></i></button></div>
       <div class="tourbar" id="tourbar"><span id="tourbarText"></span><button id="tourbarList">Liste</button><button id="tourbarClose">✕</button></div>
       <div class="legend" id="legend"></div>
       <button class="fbbtn" id="fbBtn" aria-label="Feedback geben"><i data-ic="inbox"></i> Feedback</button>
