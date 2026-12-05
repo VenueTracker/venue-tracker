@@ -2,7 +2,7 @@
 alter table public.profiles add column if not exists employment text not null default '';
 alter table public.profiles add column if not exists company text not null default '';
 alter table public.profiles drop constraint if exists employment_values;
-alter table public.profiles add constraint employment_values check (employment in ('', 'freelance', 'employed'));
+alter table public.profiles add constraint employment_values check (employment in ('', 'freelance', 'employed', 'both'));
 alter table public.profiles drop constraint if exists company_len;
 alter table public.profiles add constraint company_len check (char_length(company) <= 60);
 

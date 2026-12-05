@@ -1351,7 +1351,7 @@ document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle
 /* ---------- Version & Neuigkeiten ---------- */
 const APP_VERSION="0.9.4";
 const CHANGELOG=[
- {v:"0.9.4",d:"05.12.2026",items:["Profil: selbstständig oder bei einer Firma (mit Firmenname)"]},
+ {v:"0.9.4",d:"05.12.2026",items:["Profil: selbstständig und/oder bei einer Firma (mit Firmenname)"]},
  {v:"0.9.3",d:"05.12.2026",items:["Sprachauswahl: Deutsch und Englisch (Einstellungen)"]},
  {v:"0.9.2",d:"05.12.2026",items:["Kollegen pro Person und Show eintragen: z. B. Fabian die ganze Tour, Simon nur 2 Shows"]},
  {v:"0.9.1",d:"05.12.2026",items:["Kollegen bei einer Tour nur für einzelne Shows eintragen – Häkchen pro Show"]},
@@ -1481,7 +1481,7 @@ async function openProfile(uid){
     <div class="pav">${avatarHtml(p.avatar_url,p.username,"big")}${mine?`<label class="pavbtn" title="Profilbild ändern">${ic("camera")}<input type="file" accept="image/*" id="avFile" hidden></label>`:""}</div>
     <div class="pname">${esc(p.username)}</div>
     ${full&&p.hometown?`<div class="psub">${ic("pin")} aus ${esc(p.hometown)}</div>`:`<div class="psub"></div>`}
-    ${full&&p.employment?`<div class="psub">${ic("briefcase")} ${p.employment==="freelance"?"Selbstständig":p.company?`bei <b>${esc(p.company)}</b>`:"Bei einer Firma angestellt"}</div>`:""}
+    ${full&&p.employment?`<div class="psub">${ic("briefcase")} ${p.employment==="freelance"?"Selbstständig":(p.company?`bei <b>${esc(p.company)}</b>`:"Bei einer Firma angestellt")+(p.employment==="both"?" · nebenbei selbstständig":"")}</div>`:""}
     ${full&&p.instagram?`<a class="insta" href="https://www.instagram.com/${encodeURIComponent(p.instagram)}/" target="_blank" rel="noopener">${ic("instagram")} @${esc(p.instagram)}</a>`:""}</div>`;
   const ct=mine?getCurrentTour():(p.current_tour||"");
   if(full&&ct)h+=`<div class="ontour">${ic("ticket")}<div style="flex:1;min-width:0"><small>${mine?"Du bist gerade auf Tour":"Gerade auf Tour"}</small><b>${esc(ct)}</b></div>${mine?`<button class="btn sm" data-act="endTour">Tour vorbei</button>`:""}</div>`;
@@ -1538,17 +1538,18 @@ function openProfileEdit(){
     <div class="crew-field" data-multi="quals">${[...QUALS,...extra].map(t=>`<button type="button" class="cchip ${(p.quals||[]).includes(t)?"on":""}" data-v="${esc(t)}">${esc(t)}</button>`).join("")}</div>
     <div class="row" style="margin-top:8px"><input class="in" id="qualNew" placeholder="Andere Qualifikation …" maxlength="40"><button type="button" class="btn" id="qualAdd" style="flex:none">Hinzufügen</button></div>
     <label class="f">Beschäftigung</label>
-    <div class="crew-field" data-single="employment">${[["freelance","Selbstständig"],["employed","Bei einer Firma"]].map(([k,l])=>`<button type="button" class="cchip ${p.employment===k?"on":""}" data-v="${k}">${l}</button>`).join("")}</div>
-    <div id="companyWrap" ${p.employment==="employed"?"":"hidden"}><input class="in" name="company" value="${esc(p.company||"")}" maxlength="60" placeholder="Bei welcher Firma? (optional)" style="margin-top:8px"></div>
+    <div class="crew-field" data-single="employment">${[["employed","Bei einer Firma"],["freelance","Selbstständig"]].map(([k,l])=>`<button type="button" class="cchip ${p.employment===k||p.employment==="both"?"on":""}" data-v="${k}">${l}</button>`).join("")}</div>
+    <small class="pfhint">Beides möglich, z. B. angestellt und nebenbei selbstständig.</small>
+    <div id="companyWrap" ${p.employment==="employed"||p.employment==="both"?"":"hidden"}><input class="in" name="company" value="${esc(p.company||"")}" maxlength="60" placeholder="Bei welcher Firma? (optional)" style="margin-top:8px"></div>
     <label class="f">Instagram <small class="pfhint" style="display:inline">(optional)</small></label>
     <div class="instafield"><span>@</span><input class="in" name="instagram" value="${esc(p.instagram||"")}" maxlength="30" placeholder="dein.name" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
     <label class="f">Wo kommst du her?</label><input class="in" name="hometown" value="${esc(p.hometown||"")}" maxlength="60" placeholder="z. B. Leipzig">
     <label class="f">Über mich <small class="pfhint" style="display:inline">(optional)</small></label><textarea class="in" name="bio" maxlength="400" placeholder="z. B. seit 2015 on the road, Schwerpunkt Arenatouren …">${esc(p.bio||"")}</textarea>
     <div class="formbtns"><button type="button" class="btn" data-act="backProfile">Abbrechen</button><button type="submit" class="btn v">Speichern</button></div></form>`,"form");
   const form=$("#pf2");
+  const empSel=()=>[...form.querySelectorAll('[data-single="employment"] .cchip.on')].map(b=>b.dataset.v);
   form.querySelectorAll('[data-single="employment"] .cchip').forEach(b=>b.addEventListener("click",()=>setTimeout(()=>{
-    form.querySelectorAll('[data-single="employment"] .cchip').forEach(o=>{if(o!==b)o.classList.remove("on")});
-    $("#companyWrap").hidden=!(b.dataset.v==="employed"&&b.classList.contains("on"))})));
+    $("#companyWrap").hidden=!empSel().includes("employed")})));
   $("#qualAdd").onclick=()=>{const v=$("#qualNew").value.trim();if(!v)return;const box=form.querySelector('[data-multi="quals"]');
     const b=document.createElement("button");b.type="button";b.className="cchip on";b.dataset.v=v;b.textContent=v;box.appendChild(b);$("#qualNew").value=""};
   form.onsubmit=async e=>{e.preventDefault();const val=readForm(form);
@@ -1556,8 +1557,8 @@ function openProfileEdit(){
     let insta=(val.instagram||"").trim().replace(/^@/,"").replace(/^https?:\/\/(www\.)?instagram\.com\//i,"").replace(/[\/?#].*$/,"");
     if(insta&&!/^[A-Za-z0-9._]{1,30}$/.test(insta)){toast("Instagram-Name: nur Buchstaben, Zahlen, Punkt und Unterstrich");return}
     const upd={trades:pick("trades"),quals:pick("quals"),hometown:(val.hometown||"").trim(),bio:(val.bio||"").trim(),instagram:insta};
-    upd.employment=form.querySelector('[data-single="employment"] .cchip.on')?.dataset.v||"";
-    upd.company=upd.employment==="employed"?(val.company||"").trim():"";
+    {const e=empSel();upd.employment=e.length===2?"both":(e[0]||"");}
+    upd.company=upd.employment==="employed"||upd.employment==="both"?(val.company||"").trim():"";
     const bad=[upd.hometown,upd.bio,upd.company,...upd.quals].map(t=>t&&typeof checkUsername==="function"?offensive(t):false).some(Boolean);
     if(bad){toast("Bitte keine beleidigenden oder diskriminierenden Begriffe");return}
     const {error}=await sb.from("profiles").update(upd).eq("id",state.user.id);
