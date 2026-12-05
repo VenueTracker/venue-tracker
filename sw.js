@@ -1,5 +1,5 @@
 // Venue Tracker – Offline-Unterstützung
-const V="vt-v3";
+const V="vt-v4";
 const CORE=["./","./index.html","./style.css","./app.js","./gazetteer.js","./config.js","./manifest.webmanifest","./icons/icon-192.png","./icons/icon-512.png",
   "https://unpkg.com/leaflet@1.9.4/dist/leaflet.css","https://unpkg.com/leaflet@1.9.4/dist/leaflet.js",
   "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js",

@@ -1,4 +1,6 @@
 "use strict";
+/* Orte (Hotels, Restaurants …) vorerst ausgeblendet – Daten bleiben erhalten. Auf true setzen, um sie wieder anzuzeigen. */
+const SHOW_PLACES=false;
 /* ---------- Kategorien ---------- */
 const CATS = {
   hotel:{label:"Hotel",icon:"🛏",color:"#2f6fdf"},
@@ -43,7 +45,7 @@ function setStatus(t,warn){const s=$("#status");s.textContent=t;s.classList.togg
 function countStatus(){
   const ob=lsGet(outboxKey(),[]);
   if(ob.length) setStatus(navigator.onLine?`${ob.length} Änderung${ob.length>1?"en":""} werden gespeichert …`:`Offline · ${ob.length} Änderung${ob.length>1?"en":""} warten`,true);
-  else setStatus(navigator.onLine?`${state.places.length} Orte · ${state.venues.length} Venues`:"Offline",!navigator.onLine);
+  else setStatus(navigator.onLine?(SHOW_PLACES?`${state.places.length} Orte · ${state.venues.length} Venues`:`${state.venues.length} Venues`):"Offline",!navigator.onLine);
 }
 
 function applyLocal(kind,op,obj){
@@ -125,12 +127,13 @@ function exportData(){
 }
 /* ---------- Tabs ---------- */
 let tab="map";
+if(!SHOW_PLACES){const b=document.querySelector('nav.tabs [data-tab="places"]');if(b)b.hidden=true;$("#fab").classList.add("venue")}
 document.querySelectorAll("nav.tabs button").forEach(b=>b.onclick=()=>setTab(b.dataset.tab));
 function setTab(t){tab=t;document.querySelectorAll("nav.tabs button").forEach(b=>b.classList.toggle("active",b.dataset.tab===t));
   document.querySelectorAll(".view").forEach(v=>v.classList.toggle("active",v.id==="view-"+t));
-  $("#fab").classList.toggle("venue",t==="venues");
+  $("#fab").classList.toggle("venue",!SHOW_PLACES||t==="venues");
   if(t==="map"&&map)setTimeout(()=>map.invalidateSize(),30);}
-$("#fab").onclick=()=>{ if(tab==="venues")openVenueForm(); else openPlaceForm(); };
+$("#fab").onclick=()=>{ if(!SHOW_PLACES||tab==="venues")openVenueForm(); else openPlaceForm(); };
 
 
 /* ---------- Karte (Leaflet + OpenStreetMap/CARTO) ---------- */
@@ -273,26 +276,26 @@ $("#nearBtn").onclick=()=>{
   },err=>toast(err.code===1?"Standort-Zugriff wurde nicht erlaubt":"Standort nicht verfügbar"),{enableHighAccuracy:true,timeout:15000,maximumAge:60000});
 };
 function openNearby(me){
-  const items=[...state.venues.map(v=>({k:"venue",it:v})),...state.places.map(p=>({k:"place",it:p}))]
+  const items=[...state.venues.map(v=>({k:"venue",it:v})),...(SHOW_PLACES?state.places:[]).map(p=>({k:"place",it:p}))]
     .filter(x=>x.it.lat!=null&&isFinite(x.it.lat)).map(x=>({...x,d:distKm(me,x.it)})).filter(x=>x.d<=50).sort((a,b)=>a.d-b.d);
   const fmtD=d=>d<1?Math.round(d*1000)+" m":d.toFixed(d<10?1:0).replace(".",",")+" km";
   const rows=items.map(x=>{const it=x.it;const c=x.k==="venue"?{icon:"🎤",color:VENUE_COLOR,label:"Venue"}:(CATS[it.cat]||CATS.sonstiges);
     const extra=x.k==="venue"?`${(it.gigs||[]).length}× gearbeitet`:(it.rating?"★".repeat(it.rating):c.label);
     return `<li data-act="${x.k==="venue"?"venueDetail":"placeDetail"}" data-id="${esc(it.id)}"><span class="n" style="background:${c.color}22;color:${c.color}">${c.icon}</span><span class="v"><b>${esc(it.name)}</b><small>${esc(it.city)} · ${esc(extra)}</small></span><span class="d">${fmtD(x.d)}</span></li>`}).join("");
   openSheet("In der Nähe",items.length?`<div class="cityhead">${items.length} Einträge im Umkreis von 50 km</div><ul class="tourlist near">${rows}</ul>`
-    :`<div class="empty"><b>Hier warst du noch nicht</b>Im Umkreis von 50 km gibt es noch keine Einträge. Leg doch gleich einen an!</div><div class="formbtns"><button class="btn primary" data-act="newPlaceHere" data-lat="${me.lat}" data-lng="${me.lng}">+ Ort hier anlegen</button></div>`,"near");
+    :`<div class="empty"><b>Hier warst du noch nicht</b>Im Umkreis von 50 km gibt es noch keine Einträge. Leg doch gleich einen an!</div><div class="formbtns">${SHOW_PLACES?`<button class="btn primary" data-act="newPlaceHere" data-lat="${me.lat}" data-lng="${me.lng}">+ Ort hier anlegen</button>`:""}</div>`,"near");
 }
 
 function cityGroups(){
   const g=new Map();
   const key=(x)=>norm(x.city)+"|"+norm(x.country);
-  for(const p of state.places){if(p.lat==null||!isFinite(p.lat))continue;const k=key(p);if(!g.has(k))g.set(k,{city:p.city,country:p.country,lat:p.lat,lng:p.lng,places:[],venues:[]});g.get(k).places.push(p)}
+  for(const p of (SHOW_PLACES?state.places:[])){if(p.lat==null||!isFinite(p.lat))continue;const k=key(p);if(!g.has(k))g.set(k,{city:p.city,country:p.country,lat:p.lat,lng:p.lng,places:[],venues:[]});g.get(k).places.push(p)}
   for(const v of state.venues){if(v.lat==null||!isFinite(v.lat))continue;const k=key(v);if(!g.has(k))g.set(k,{city:v.city,country:v.country,lat:v.lat,lng:v.lng,places:[],venues:[]});g.get(k).venues.push(v)}
   return [...g.values()];
 }
 
 function renderLegend(){
-  const used=new Set(state.places.map(p=>p.cat));
+  const used=new Set((SHOW_PLACES?state.places:[]).map(p=>p.cat));
   let h=Object.entries(CATS).filter(([k])=>used.has(k)).map(([k,c])=>`<span><i style="background:${c.color}"></i>${c.label}</span>`).join("");
   h+=`<span><i style="background:${VENUE_COLOR}"></i>Venue</span>`;
   $("#legend").innerHTML=h;
@@ -326,13 +329,13 @@ function openCity(g){
   openSheet(g.city,html,"city");
 }
 function cityHtml(g){
-  const ps=state.places.filter(p=>norm(p.city)===norm(g.city)&&norm(p.country)===norm(g.country));
+  const ps=(SHOW_PLACES?state.places:[]).filter(p=>norm(p.city)===norm(g.city)&&norm(p.country)===norm(g.country));
   const vs=state.venues.filter(v=>norm(v.city)===norm(g.city)&&norm(v.country)===norm(g.country));
   ps.sort((a,b)=>Object.keys(CATS).indexOf(a.cat)-Object.keys(CATS).indexOf(b.cat)||(b.rating||0)-(a.rating||0));
-  let h=`<div class="cityhead">${esc(g.country)} · ${ps.length} Orte${vs.length?` · ${vs.length} Venue${vs.length>1?"s":""}`:""}</div>`;
+  let h=`<div class="cityhead">${esc(g.country)}${SHOW_PLACES?` · ${ps.length} Orte`:""}${vs.length?` · ${vs.length} Venue${vs.length>1?"s":""}`:""}</div>`;
   if(vs.length){h+=`<div class="secttl">🎤 Venues</div><div class="list-card">`+vs.map(v=>venueRow(v,true)).join("")+`</div>`}
   if(ps.length){h+=`<div class="secttl">📍 Orte</div><div class="list-card">`+ps.map(p=>placeItem(p,false)).join("")+`</div>`}
-  h+=`<div class="formbtns"><button class="btn primary" data-act="newPlaceIn">+ Ort hier</button><button class="btn v" data-act="newVenueIn">+ Venue hier</button></div>`;
+  h+=`<div class="formbtns">${SHOW_PLACES?`<button class="btn primary" data-act="newPlaceIn">+ Ort hier</button>`:""}<button class="btn v" data-act="newVenueIn">+ Venue hier</button></div>`;
   return h;
 }
 function refreshTourSheet(){ if(currentTour&&sheetMode==="tour"&&$("#sheet").classList.contains("on")){const st=$("#sheetBody").scrollTop;openTour(currentTour);$("#sheetBody").scrollTop=st} }

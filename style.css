@@ -271,3 +271,4 @@ details.group{background:var(--card);border-color:var(--line)}
 .authswitch a{color:var(--vtext)}
 .stars{color:#f2b632}
 input[type=date]{color-scheme:dark}
+nav.tabs button[hidden]{display:none}
