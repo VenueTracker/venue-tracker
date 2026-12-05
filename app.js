@@ -1328,6 +1328,28 @@ function openNameSheet(first){
     await setUsernameMeta(u);closeSheet();toast("Hallo "+u+"!");};
 }
 
+/* ---------- Version & Neuigkeiten ---------- */
+const APP_VERSION="0.9.0";
+const CHANGELOG=[
+ {v:"0.9.0",d:"05.12.2026",items:["Versionsnummer und diese Neuigkeiten-Liste oben neben dem Namen","Feedback-Knopf auf der Karte – mit Text und Screenshot","Instagram-Name im Profil","Produktionen bearbeiten: umbenennen, zusammenlegen, Tour/Einzeljob, löschen","Freunde von Freunden im Profil sehen und anfragen","Anleitung in den Einstellungen und Einführung für neue Nutzer","Gemeinsame Einsätze nach Touren zusammengefasst","„Gerade auf Tour“ im Profil und in der Freundesliste","„Mit dabei“ markiert niemanden mehr automatisch"]},
+ {v:"0.8.0",d:"05.12.2026",items:["Mehrere Termine auf einmal einfügen – Tourdaten als Text","Schnell-Eintrag mit „Speichern & nächster“","Über 115 Hallen auch unter alten Namen auffindbar (z. B. O2 World, Sparkassen-Arena)","Kollegen nachträglich für eine Show oder die ganze Tour eintragen","Venues sortieren: meiste Einsätze oder A–Z","Hallensuche direkt im Import"]},
+ {v:"0.7.0",d:"05.12.2026",items:["Profile mit Bild, Gewerk, Qualifikationen, Herkunft und „Über mich“","Profile von Freunden mit gemeinsamen Einsätzen","Einladungslinks: ein Tipp und ihr seid befreundet","Streifen auf der Atlas-Karte behoben"]},
+ {v:"0.6.0",d:"05.12.2026",items:["Verzeichnis mit 269 großen Hallen in ganz Europa","Städtenamen erst beim Reinzoomen","Benachrichtigungen mit „Bei mir eintragen“","Einfarbige Symbole statt Emojis"]},
+ {v:"0.5.0",d:"05.12.2026",items:["Benutzernamen","Freunde suchen und Freundschaftsanfragen","„Mit dabei“: Kollegen beim Einsatz markieren","Tab „Freunde unterwegs“","Venues der Kollegen als graue Punkte auf der Karte"]},
+ {v:"0.4.0",d:"05.12.2026",items:["Venue tracken per Standort mit dem +","Laufende Tour, die bei jedem Eintrag drinsteht","Einzeljob oder Tour","Genaue Adresspunkte für alle Venues"]},
+ {v:"0.3.0",d:"05.12.2026",items:["Atlas-Karte wie in der ersten Version, Straßen beim Reinzoomen","Durchgehend dunkles Design"]},
+ {v:"0.2.0",d:"05.12.2026",items:["Import der bisherigen Daten und Backup-Download","Genaue Fehlermeldungen beim Import","Kartenkacheln von OpenStreetMap"]},
+ {v:"0.1.0",d:"05.12.2026",items:["Erste Version als Web-App: Karte, Venues, Touren, Login, offline nutzbar"]}
+];
+function renderVerBadge(){const b=$("#verBadge");if(!b)return;b.textContent="Beta "+APP_VERSION.replace(/\.0$/,"");b.classList.toggle("new",lsGet("vt-seen-version",null)!==APP_VERSION)}
+function openChangelog(){
+  lsSet("vt-seen-version",APP_VERSION);renderVerBadge();
+  openSheet("Neuigkeiten",`<div class="betanote">${ic("bell")}<div><b>Beta-Phase</b>Der Venue Tracker wird gerade aufgebaut. Es kann noch hier und da haken – über den Feedback-Knopf auf der Karte hilfst du, ihn besser zu machen.</div></div>
+    ${CHANGELOG.map((c,i)=>`<div class="cl ${i===0?"cur":""}"><div class="clh"><b>Version ${c.v}</b>${i===0?`<span class="tag">aktuell</span>`:""}<small>${c.d}</small></div><ul>${c.items.map(x=>`<li>${esc(x)}</li>`).join("")}</ul></div>`).join("")}`,"form");
+}
+$("#verBadge").onclick=()=>openChangelog();
+renderVerBadge();
+
 /* ---------- Feedback ---------- */
 // E-Mail-Weiterleitung über FormSubmit mit geheimem Alias – die echte Adresse steht nirgends im Code.
 const FEEDBACK_ALIAS="70afce137d598cf28e29b3ee06738f2d"; // FormSubmit-Alias (die echte Adresse steht nicht im Code)

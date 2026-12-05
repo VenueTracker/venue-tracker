@@ -507,3 +507,16 @@ img.fav{object-fit:cover;padding:0;border:0}
 .fbfile .ic{width:18px;height:18px;color:#c9a7ff}
 /* Feedback-Knopf nur auf der Karte und nie über Fenstern */
 body:has(.sheet.on) .fbbtn,body:has(.trackpop.on) .fbbtn{display:none}
+
+/* Version / Neuigkeiten */
+.verbadge{flex:none;border:1px solid rgba(181,140,255,.45);background:rgba(115,65,204,.18);color:#c9a7ff;border-radius:999px;padding:2px 8px;font:inherit;font-size:11px;font-weight:700;letter-spacing:.02em;position:relative;cursor:pointer;margin-left:-2px}
+.verbadge.new::after{content:"";position:absolute;top:-2px;right:-2px;width:8px;height:8px;border-radius:50%;background:#e0565b;box-shadow:0 0 0 2px #0b131c}
+header h1{flex:0 1 auto}
+header .verbadge{margin-right:auto}
+.betanote{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border-radius:14px;background:rgba(123,63,209,.14);border:1px solid rgba(181,140,255,.35);margin-bottom:14px;font-size:14px;line-height:1.45;color:#c9d3dc}
+.betanote b{display:block;color:#fff;margin-bottom:2px}.betanote .ic{width:20px;height:20px;color:#c9a7ff;flex:none;margin-top:2px}
+.cl{padding:12px 0;border-top:1px solid rgba(255,255,255,.07)}
+.clh{display:flex;align-items:center;gap:8px;margin-bottom:6px}.clh b{color:#fff;font-size:15px}.clh small{margin-left:auto;color:#7d8fa1;font-size:12px}
+.cl ul{margin:0;padding-left:18px;color:#c9d3dc;font-size:14px;line-height:1.55}
+.cl:not(.cur) ul{color:#9fb0c2}
+@media (max-width:390px){.uname{max-width:22vw}}
