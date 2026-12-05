@@ -890,19 +890,36 @@ function wireCityFields(form,f){
 // Vorschläge aus Verzeichnis & Kollegen-Venues beim Tippen des Namens
 function wireNameSuggest(form,f){
   const inp=form.querySelector('[name="name"]'),box=form.querySelector(".namesug");if(!inp||!box)return;
-  inp.addEventListener("input",()=>{f._existing=null;const q=norm(inp.value);if(q.length<3){box.innerHTML="";return}
+  let tok=0,timer=null;
+  const pick=c=>{f._existing=c._own?c.id:null;
+    const set=(n,v)=>{const el=form.querySelector(`[name="${n}"]`);if(el&&v)el.value=v};
+    set("name",c.name);set("country",c.country);set("address",c.address);
+    if(c.lat!=null){f.lat=c.lat;f.lng=c.lng;f.coordSrc="geo"}box.innerHTML="";
+    const ci=form.querySelector('[name="city"]');if(ci&&c.city){ci.value=c.city;ci.dispatchEvent(new Event("input"))}
+    toast(c._own?"Deine Venue – der Einsatz wird dort eingetragen":"Venue übernommen")};
+  const draw=(hits,loading)=>{
+    box.innerHTML=hits.map((c,i)=>`<button type="button" class="geo-item" data-sug="${i}"><b>${esc(c.name)}${c._own?` <span class="owntag">deine Venue · ${(c.gigs||[]).length}×</span>`:c._online?` <span class="owntag web">online</span>`:""}</b><small>${esc([c._was,c.address,c.city,c.country].filter(Boolean).join(" · "))}</small></button>`).join("")
+      +(loading?`<div class="sugload">Suche auch online …</div>`:"");
+    box.querySelectorAll("[data-sug]").forEach(b=>b.onclick=()=>pick(hits[+b.dataset.sug]))};
+  inp.addEventListener("input",()=>{f._existing=null;const raw=inp.value.trim(),q=norm(raw);const my=++tok;clearTimeout(timer);
+    if(q.length<3){box.innerHTML="";return}
     const hay=c=>norm([c.name,c.city,...venueAliases(c.name,c.city)].join(" "));
     const was=c=>{if(norm(c.name+" "+c.city).includes(q))return "";const a=venueAliases(c.name,c.city).find(x=>norm(x).includes(q));return a?`früher: ${a}`:""};
-    const own=state.venues.filter(v=>hay(v).includes(q)).slice(0,4).map(v=>({...v,_own:true}));
-    const hits=[...own,...otherVenues().filter(c=>hay(c).includes(q)).slice(0,5-Math.min(own.length,3))];
-    box.innerHTML=hits.map((c,i)=>`<button type="button" class="geo-item" data-sug="${i}"><b>${esc(c.name)}${c._own?` <span class="owntag">deine Venue · ${(c.gigs||[]).length}×</span>`:""}</b><small>${esc([was(c),c.address,c.city,c.country].filter(Boolean).join(" · "))}</small></button>`).join("");
-    box.querySelectorAll("[data-sug]").forEach(b=>b.onclick=()=>{const c=hits[+b.dataset.sug];
-      f._existing=c._own?c.id:null;
-      const set=(n,v)=>{const el=form.querySelector(`[name="${n}"]`);if(el&&v)el.value=v};
-      set("name",c.name);set("country",c.country);set("address",c.address);
-      f.lat=c.lat;f.lng=c.lng;f.coordSrc="geo";box.innerHTML="";
-      const ci=form.querySelector('[name="city"]');if(ci){ci.value=c.city;ci.dispatchEvent(new Event("input"))}
-      toast(c._own?"Deine Venue – der Einsatz wird dort eingetragen":"Venue übernommen")})});
+    const own=state.venues.filter(v=>hay(v).includes(q)).slice(0,4).map(v=>({...v,_own:true,_was:was(v)}));
+    const hits=[...own,...otherVenues().filter(c=>hay(c).includes(q)).slice(0,5-Math.min(own.length,3)).map(c=>({...c,_was:was(c)}))];
+    const online=q.length>=4&&hits.length<4;draw(hits,online);if(!online)return;
+    // Hallen, die die App noch nicht kennt (z. B. im Ausland), online suchen
+    timer=setTimeout(async()=>{
+      const city=(form.querySelector('[name="city"]')||{}).value||"";let r=[];
+      try{r=await geocode(raw+(city.trim()&&!norm(raw).includes(norm(city))?" "+city.trim():""))}catch(_){}
+      if(my!==tok)return;
+      const add=r.filter(g=>g.name&&!/^\d+\w?$/.test(g.name)&&!hits.some(h=>h.lat!=null&&distKm(h,g)<0.3))
+        .filter((g,i,arr)=>arr.findIndex(x=>norm(x.name+x.city)===norm(g.name+g.city))===i).slice(0,4)
+        .map(g=>({name:g.name,city:g.city,country:g.country,address:g.address,lat:g.lat,lng:g.lng,_online:true}));
+      draw([...hits,...add],false);
+      if(!hits.length&&!add.length)box.innerHTML=`<div class="sugload">Nichts gefunden – einfach Name, Stadt und Land eintragen und „Genau finden“ tippen.</div>`;
+    },500);
+  });
 }
 function readForm(form){const o={};form.querySelectorAll("[name]").forEach(i=>o[i.name]=i.value);return o}
 
@@ -1517,8 +1534,9 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if
 document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle("on",b.dataset.lang===LANG));
 
 /* ---------- Version & Neuigkeiten ---------- */
-const APP_VERSION="0.9.9";
+const APP_VERSION="0.9.10";
 const CHANGELOG=[
+ {v:"0.9.10",d:"05.12.2026",items:["Einsatz nachtragen: Hallen, die die App noch nicht kennt (z. B. Cardiff, Glasgow), werden jetzt online gefunden"]},
  {v:"0.9.9",d:"05.12.2026",items:["Schnelleres Zoomen und Verschieben der Karte","Tour-Import legt neue Hallen nicht mehr doppelt an"]},
  {v:"0.9.8",d:"05.12.2026",items:["Laufende Tour wird auf der Karte als Route angezeigt (gefahren durchgezogen, kommende Shows gestrichelt)","Gefahrene Kilometer bei jeder Produktion (Straßenroute)","Tourroute ein- und ausblendbar (Auge-Symbol auf der Karte oder in den Einstellungen)"]},
  {v:"0.9.7",d:"05.12.2026",items:["Jahresrückblick „Dein Jahr“: Shows, Kilometer, Halle des Jahres, Crew, stärkster Monat – als Bild zum Teilen. Das laufende Jahr gibt es ab 25. Dezember, frühere Jahre jederzeit (Profil & Einstellungen)"]},
