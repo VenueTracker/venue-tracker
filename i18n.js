@@ -230,7 +230,7 @@ const ONBOARD_EN=[
  {i:"camera",t:"Almost done!",d:"Quickly fill in your <b>profile</b> – picture, trade and qualifications. The full guide is always available in the settings."}
 ];
 const CHANGELOG_EN={
- "0.9.7":["Year in review “Your year”: shows, kilometres, venue of the year, crew, busiest month – as an image to share (profile & settings)"],
+ "0.9.7":["Year in review “Your year”: shows, kilometres, venue of the year, crew, busiest month – as an image to share. The current year unlocks on 25 December, past years any time (profile & settings)"],
  "0.9.6":["Tour import: create a missing venue right while reviewing – with address and exact map point"],
  "0.9.5":["Map search: own suggestion list with cities, venues and addresses – now works in every browser"],
  "0.9.4":["Profile: self-employed and/or at a company (with company name)"],

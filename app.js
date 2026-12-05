@@ -1301,7 +1301,7 @@ $("#settingsBtn").onclick=()=>{
     <div class="formbtns" style="margin:0 0 10px"><button class="btn" data-act="changeName">Benutzernamen ändern</button><button class="btn v" data-act="openFriends">${ic("users")} Freunde</button></div>
     <div class="langrow"><span>Sprache</span><div class="seg" id="langSeg"><button type="button" data-lang="de" class="${LANG==="de"?"on":""}" data-noi18n>Deutsch</button><button type="button" data-lang="en" class="${LANG==="en"?"on":""}" data-noi18n>English</button></div></div>
     ${state.user&&state.user.id===ADMIN_ID?`<div class="formbtns" style="margin:0 0 6px"><button class="btn" data-act="fbInbox">${ic("inbox")} Feedback-Postfach</button></div>`:""}
-    ${recapYears().length?`<button class="rc-entry" data-act="openRecap">${ic("star")}<span><b>Dein Jahr ${recapDefaultYear()}</b><small>Jahresrückblick ansehen &amp; teilen</small></span>›</button>`:""}
+    ${recapEntryHtml()}
     <div class="formbtns" style="margin:0 0 6px"><button class="btn v" data-act="openHelp">${ic("inbox")} Anleitung</button><button class="btn" data-act="openOnboard">Einführung ansehen</button></div>
     <div class="secttl">Tourdaten eintragen</div>
     <p class="hint">Termine aus Webseite, Mail oder Tourplan einfach als Text einfügen – die App erkennt Datum, Stadt und Halle.</p>
@@ -1438,7 +1438,7 @@ document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle
 /* ---------- Version & Neuigkeiten ---------- */
 const APP_VERSION="0.9.7";
 const CHANGELOG=[
- {v:"0.9.7",d:"05.12.2026",items:["Jahresrückblick „Dein Jahr“: Shows, Kilometer, Halle des Jahres, Crew, stärkster Monat – als Bild zum Teilen (Profil & Einstellungen)"]},
+ {v:"0.9.7",d:"05.12.2026",items:["Jahresrückblick „Dein Jahr“: Shows, Kilometer, Halle des Jahres, Crew, stärkster Monat – als Bild zum Teilen. Das laufende Jahr gibt es ab 25. Dezember, frühere Jahre jederzeit (Profil & Einstellungen)"]},
  {v:"0.9.6",d:"05.12.2026",items:["Tour-Import: fehlende Venue direkt beim Prüfen neu anlegen – mit Adresse und genauem Kartenpunkt"]},
  {v:"0.9.5",d:"05.12.2026",items:["Kartensuche: eigene Vorschlagsliste mit Städten, Venues und Adressen – funktioniert jetzt in allen Browsern"]},
  {v:"0.9.4",d:"05.12.2026",items:["Profil: selbstständig und/oder bei einer Firma (mit Firmenname)"]},
@@ -1575,7 +1575,7 @@ async function openProfile(uid){
     ${full&&p.instagram?`<a class="insta" href="https://www.instagram.com/${encodeURIComponent(p.instagram)}/" target="_blank" rel="noopener">${ic("instagram")} @${esc(p.instagram)}</a>`:""}</div>`;
   const ct=mine?getCurrentTour():(p.current_tour||"");
   if(full&&ct)h+=`<div class="ontour">${ic("ticket")}<div style="flex:1;min-width:0"><small>${mine?"Du bist gerade auf Tour":"Gerade auf Tour"}</small><b>${esc(ct)}</b></div>${mine?`<button class="btn sm" data-act="endTour">Tour vorbei</button>`:""}</div>`;
-  if(mine&&recapYears().length)h+=`<button class="rc-entry" data-act="openRecap">${ic("star")}<span><b>Dein Jahr ${recapDefaultYear()}</b><small>Jahresrückblick ansehen &amp; teilen</small></span>›</button>`;
+  if(mine)h+=recapEntryHtml();
   if(mine&&!ct)h+=`<div class="formbtns" style="margin:0 0 10px"><button class="btn" data-act="startTourDlg">${ic("ticket")} Ich bin gerade auf Tour …</button></div>`;
   if(full)h+=`<div class="pstats"><div><b>${st.venues??"–"}</b><span>Venues</span></div><div><b>${st.gigs??"–"}</b><span>Einsätze</span></div><div><b>${st.countries??"–"}</b><span>Länder</span></div></div>`;
   if(full){
@@ -1797,7 +1797,7 @@ async function onSession(session){
   if(session&&session.user){
     const first=!state.user||state.user.id!==session.user.id;
     state.user=session.user;$("#auth").classList.remove("on");renderUname();
-    if(first){state.places=[];state.venues=[];loadAll();ensureUsername();loadFriends().then(handleInvite);loadNotes();loadMyProfile();maybeOnboard()}
+    if(first){state.places=[];state.venues=[];loadAll();ensureUsername();loadFriends().then(handleInvite);loadNotes();loadMyProfile();maybeOnboard();if(typeof maybeRecapPopup==="function")maybeRecapPopup()}
   }else{state.user=null;renderUname();renderAuth();
     if(lsGet("vt-invite",null)&&!inviter)resolvePendingInvite().then(i=>{if(i&&!state.user){authMode="signup";renderAuth()}});}
 }

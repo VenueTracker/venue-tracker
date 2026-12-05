@@ -613,3 +613,7 @@ header .verbadge{margin-right:auto}
 .rc-years{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin-top:12px}
 .rc-years button{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.15);color:#fff;border-radius:20px;padding:6px 12px;font:inherit;font-size:13px;cursor:pointer}
 .rc-years button.on{background:#7b3fd1;border-color:#b48cff}
+
+.rc-entry.small{background:rgba(123,63,209,.12);border-color:rgba(180,140,255,.28)}
+.rc-entry.small b{font-size:14px}
+.rc-pop{text-align:center;padding:6px 4px 0}.rc-pop svg{width:44px;height:44px;color:#b48cff}.rc-pop p{margin:10px 0 4px;color:var(--muted);line-height:1.4}

@@ -7,14 +7,38 @@ const RC_MONTHS_LONG_EN=["January","February","March","April","May","June","July
 const rcCountry=c=>(RC_EN()&&typeof COUNTRY_EN!=="undefined"&&COUNTRY_EN[c])||c;
 const rcNum=n=>Number(n).toLocaleString(RC_EN()?"en-GB":"de-DE");
 
-function recapYears(){const ys=new Set();const t=today();
+/* Freischaltung: das laufende Jahr ab 25. Dezember, abgeschlossene Jahre immer.
+   Die große Karte erscheint vom 25.12. bis Ende Februar. */
+const RC_OPEN_MD="12-25";
+function rcIsAdmin(){return typeof ADMIN_ID!=="undefined"&&state.user&&state.user.id===ADMIN_ID}
+function recapYearsAll(){const ys=new Set();const t=today();
   for(const v of state.venues)for(const g of (v.gigs||[]))if(g.date&&g.date<=t)ys.add(g.date.slice(0,4));
   return [...ys].sort().reverse();
 }
-function recapDefaultYear(){const ys=recapYears();const cur=today().slice(0,4);
-  // Im Januar/Februar lohnt noch der Rückblick aufs Vorjahr
-  const m=+today().slice(5,7);if(m<=2&&ys.includes(String(+cur-1)))return String(+cur-1);
-  return ys.includes(cur)?cur:(ys[0]||cur);
+function recapYears(){const t=today(),cur=t.slice(0,4);const open=t.slice(5)>=RC_OPEN_MD;
+  return recapYearsAll().filter(y=>y<cur||(y===cur&&(open||rcIsAdmin())));
+}
+function recapDefaultYear(){const ys=recapYears();return ys[0]||today().slice(0,4)}
+function recapSeason(){const t=today(),md=t.slice(5);const y=md>=RC_OPEN_MD?t.slice(0,4):(md<="02-29"?String(+t.slice(0,4)-1):null);
+  return y&&recapYears().includes(y)?y:null}
+/* Eintrag im Profil/Einstellungen: groß in der Rückblick-Zeit, sonst klein für frühere Jahre */
+function recapEntryHtml(){
+  const en=RC_EN();const s=recapSeason();const ys=recapYears();if(!ys.length)return "";
+  if(s)return `<button class="rc-entry" data-act="openRecap">${ic("star")}<span><b>${en?"Your year":"Dein Jahr"} ${s}</b><small>${en?"View & share your year in review":"Jahresrückblick ansehen &amp; teilen"}</small></span>›</button>`;
+  const cur=today().slice(0,4);const pre=rcIsAdmin()&&ys[0]===cur;
+  return `<button class="rc-entry small" data-act="openRecap">${ic("star")}<span><b>${en?"Years in review":"Jahresrückblicke"}${pre?" (Vorschau)":""}</b><small>${en?`${cur} unlocks on 25 December`:`${cur} gibt's ab 25. Dezember`}</small></span>›</button>`;
+}
+/* Einmaliger Hinweis beim ersten Öffnen ab dem 25.12. */
+function maybeRecapPopup(){
+  if(!state.user)return;const s=recapSeason();if(!s)return;const k=`vt-recap-seen-${state.user.id}-${s}`;
+  try{if(localStorage.getItem(k))return}catch(_){return}
+  const t=setInterval(()=>{if(!state.venues.length)return;clearInterval(t);
+    if(!recapData(s).gigs.length||document.querySelector(".sheet.on")||document.getElementById("onboard")?.classList.contains("on"))return;
+    try{localStorage.setItem(k,"1")}catch(_){}
+    const en=RC_EN();
+    openSheet(en?`Your year ${s} is here`:`Dein Jahr ${s} ist da`,`<div class="rc-pop">${ic("star")}<p>${en?`Shows, kilometres, venue of the year and your crew – your ${s} in review.`:`Shows, Kilometer, Halle des Jahres und deine Crew – dein ${s} im Rückblick.`}</p>
+      <div class="formbtns"><button class="btn" data-act="fbCancel">${en?"Later":"Später"}</button><button class="btn v" data-act="openRecap">${en?"Show me":"Ansehen"}</button></div></div>`,"form");
+  },800);setTimeout(()=>clearInterval(t),20000);
 }
 function recapData(year){
   const t=today();const gigs=[];
