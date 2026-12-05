@@ -1,0 +1,685 @@
+"use strict";
+/* ---------- Kategorien ---------- */
+const CATS = {
+  hotel:{label:"Hotel",icon:"🛏",color:"#2f6fdf"},
+  restaurant:{label:"Restaurant",icon:"🍽",color:"#d9542b"},
+  cafe:{label:"Café",icon:"☕",color:"#8a5a2b"},
+  bar:{label:"Bar",icon:"🍺",color:"#c98a10"},
+  waschsalon:{label:"Waschsalon",icon:"🧺",color:"#1f9aa6"},
+  supermarkt:{label:"Einkauf",icon:"🛒",color:"#3d8b3d"},
+  gym:{label:"Gym/Sport",icon:"🏋",color:"#b0306a"},
+  sonstiges:{label:"Sonstiges",icon:"📍",color:"#6b737a"}
+};
+const VENUE_COLOR = "#7b3fd1";
+
+/* ---------- Helfer ---------- */
+const $ = s=>document.querySelector(s);
+const esc = s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const norm = s=>String(s??"").trim().toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"");
+const uid = ()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const fmtDate = d=>{if(!d)return"";const p=d.split("-");return p.length===3?`${p[2]}.${p[1]}.${p[0]}`:d};
+const today = ()=>new Date().toISOString().slice(0,10);
+function toast(msg){const t=$("#toast");t.textContent=msg;t.classList.add("on");clearTimeout(toast._t);toast._t=setTimeout(()=>t.classList.remove("on"),2200)}
+function confirmDlg(text){return new Promise(res=>{$("#dialogText").textContent=text;$("#dialog").classList.add("on");$("#scrim").classList.add("on");
+  const done=v=>{$("#dialog").classList.remove("on");if(!$("#sheet").classList.contains("on"))$("#scrim").classList.remove("on");$("#dlgYes").onclick=$("#dlgNo").onclick=null;res(v)};
+  $("#dlgYes").onclick=()=>done(true);$("#dlgNo").onclick=()=>done(false);})}
+function mapsLink(name,addr,city,country){return "https://www.google.com/maps/search/?api=1&query="+encodeURIComponent([name,addr,city,country].filter(Boolean).join(", "))}
+function findCity(name){const n=norm(name);if(!n)return null;
+  const own=[...state.places,...state.venues].find(x=>norm(x.city)===n&&isFinite(x.lat)&&x.lat!==null);
+  if(own)return{city:own.city,country:own.country,lat:own.lat,lng:own.lng};
+  return GAZ.find(g=>norm(g.city)===n)||null}
+
+/* ---------- Speicher: Supabase + Offline-Cache ---------- */
+const sb = window.supabase.createClient(window.VT_CONFIG.SUPABASE_URL, window.VT_CONFIG.SUPABASE_KEY, {
+  auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+});
+const state={places:[],venues:[],user:null};
+const cacheKey=()=>"vt-cache-"+(state.user?state.user.id:"anon");
+const outboxKey=()=>"vt-outbox-"+(state.user?state.user.id:"anon");
+function lsGet(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}}
+function lsSet(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+function cacheSave(){lsSet(cacheKey(),{places:state.places,venues:state.venues,at:Date.now()})}
+function setStatus(t,warn){const s=$("#status");s.textContent=t;s.classList.toggle("warn",!!warn)}
+function countStatus(){
+  const ob=lsGet(outboxKey(),[]);
+  if(ob.length) setStatus(navigator.onLine?`${ob.length} Änderung${ob.length>1?"en":""} werden gespeichert …`:`Offline · ${ob.length} Änderung${ob.length>1?"en":""} warten`,true);
+  else setStatus(navigator.onLine?`${state.places.length} Orte · ${state.venues.length} Venues`:"Offline",!navigator.onLine);
+}
+
+function applyLocal(kind,op,obj){
+  const arr=state[kind];
+  if(op==="del"){state[kind]=arr.filter(x=>x.id!==obj.id)}
+  else{const i=arr.findIndex(x=>x.id===obj.id);if(i>=0)arr[i]=obj;else arr.push(obj)}
+  cacheSave();renderAll();
+}
+async function save(kind,obj){ // kind: places|venues
+  obj={...obj,updatedAt:Date.now()};
+  applyLocal(kind,"put",obj);
+  const ob=lsGet(outboxKey(),[]);ob.push({kind,op:"put",id:obj.id,data:obj});lsSet(outboxKey(),ob);
+  flushOutbox();
+}
+async function remove(kind,id){
+  applyLocal(kind,"del",{id});
+  const ob=lsGet(outboxKey(),[]);ob.push({kind,op:"del",id});lsSet(outboxKey(),ob);
+  flushOutbox();
+}
+let flushing=false;
+async function flushOutbox(){
+  if(flushing||!state.user)return; flushing=true;
+  try{
+    let ob=lsGet(outboxKey(),[]);
+    while(ob.length&&navigator.onLine){
+      const it=ob[0];let error;
+      if(it.op==="put"){({error}=await sb.from(it.kind).upsert({id:it.id,data:it.data,updated_at:new Date().toISOString()}))}
+      else{({error}=await sb.from(it.kind).delete().eq("id",it.id))}
+      if(error){console.warn(error);if(/JWT|auth/i.test(error.message||""))break; toast("Speichern fehlgeschlagen: "+(error.message||"unbekannt"));break}
+      ob.shift();lsSet(outboxKey(),ob);
+    }
+  }finally{flushing=false;countStatus()}
+}
+window.addEventListener("online",()=>{flushOutbox();loadAll()});
+window.addEventListener("offline",countStatus);
+
+async function fetchAll(kind){
+  const out=[];let from=0;const step=1000;
+  for(;;){
+    const {data,error}=await sb.from(kind).select("id,data").range(from,from+step-1);
+    if(error)throw error;
+    data.forEach(r=>out.push({...r.data,id:r.id}));
+    if(data.length<step)break;from+=step;
+  }
+  return out;
+}
+async function loadAll(){
+  if(!state.user)return;
+  const c=lsGet(cacheKey(),null);
+  if(c&&!state.places.length&&!state.venues.length){state.places=c.places||[];state.venues=c.venues||[];renderAll()}
+  if(!navigator.onLine){countStatus();return}
+  setStatus("Lade …");
+  try{
+    await flushOutbox();
+    const [p,v]=await Promise.all([fetchAll("places"),fetchAll("venues")]);
+    state.places=p;state.venues=v;cacheSave();renderAll();countStatus();
+  }catch(e){console.warn(e);setStatus("Server nicht erreichbar – zeige gespeicherte Daten",true)}
+}
+
+/* ---------- Import / Export ---------- */
+async function importData(obj){
+  const venues=Array.isArray(obj.venues)?obj.venues:[], places=Array.isArray(obj.places)?obj.places:[];
+  if(!venues.length&&!places.length){toast("Keine Daten in der Datei gefunden");return}
+  const now=new Date().toISOString();
+  for(const [kind,arr] of [["venues",venues],["places",places]]){
+    for(let i=0;i<arr.length;i+=200){
+      const rows=arr.slice(i,i+200).filter(x=>x&&x.id).map(x=>({id:String(x.id),data:x,updated_at:now}));
+      const {error}=await sb.from(kind).upsert(rows);
+      if(error){toast("Import-Fehler: "+error.message);return}
+    }
+  }
+  toast(`Importiert: ${venues.length} Venues, ${places.length} Orte`);
+  await loadAll();
+}
+function exportData(){
+  const blob=new Blob([JSON.stringify({exportedAt:new Date().toISOString(),venues:state.venues,places:state.places},null,1)],{type:"application/json"});
+  const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=`venue-tracker-backup-${today()}.json`;
+  document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);
+}
+/* ---------- Tabs ---------- */
+let tab="map";
+document.querySelectorAll("nav.tabs button").forEach(b=>b.onclick=()=>setTab(b.dataset.tab));
+function setTab(t){tab=t;document.querySelectorAll("nav.tabs button").forEach(b=>b.classList.toggle("active",b.dataset.tab===t));
+  document.querySelectorAll(".view").forEach(v=>v.classList.toggle("active",v.id==="view-"+t));
+  $("#fab").classList.toggle("venue",t==="venues");
+  if(t==="map"&&map)setTimeout(()=>map.invalidateSize(),30);}
+$("#fab").onclick=()=>{ if(tab==="venues")openVenueForm(); else openPlaceForm(); };
+
+
+/* ---------- Karte (Leaflet + OpenStreetMap/CARTO) ---------- */
+let map=null, layerCities=null, layerItems=null, layerRoute=null, meMarker=null, pickCb=null;
+const DETAIL_ZOOM=11;
+function initMap(){
+  if(!window.L){$("#mapFallback").style.display="flex";return}
+  map=L.map("map",{zoomControl:false,attributionControl:true,worldCopyJump:true,minZoom:2,maxZoom:19}).setView([50.5,10.5],6);
+  L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png",{
+    subdomains:"abcd",maxZoom:20,
+    attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> © <a href="https://carto.com/attributions">CARTO</a>'
+  }).addTo(map);
+  L.control.zoom({position:"bottomright"}).addTo(map);
+  layerRoute=L.layerGroup().addTo(map);
+  layerCities=L.layerGroup().addTo(map);
+  layerItems=L.layerGroup().addTo(map);
+  map.on("zoomend",renderMap);
+  map.on("click",async e=>{
+    if(!pickCb)return;
+    const cb=pickCb;endPick();
+    const pt={lat:+e.latlng.lat.toFixed(6),lng:+e.latlng.lng.toFixed(6)};
+    try{const r=await reverseGeocode(pt.lat,pt.lng);Object.assign(pt,r)}catch(_){}
+    cb(pt);
+  });
+  renderMap();
+}
+function groupColor(g){
+  const onlyVenue=g.places.length===0;
+  return onlyVenue?VENUE_COLOR:(g.places.some(p=>p.cat==="hotel")?CATS.hotel.color:(CATS[g.places[0].cat]||CATS.sonstiges).color);
+}
+function cityMarker(g,label){
+  const n=g.places.length+g.venues.length;
+  const color=groupColor(g), mixed=g.venues.length&&g.places.length;
+  const size=Math.round(Math.min(14+Math.sqrt(n)*5,36));
+  const html=`<div class="vt-dot" style="width:${size}px;height:${size}px;background:${color};box-shadow:0 0 14px ${color};border-color:${mixed?"#c9a7ff":"rgba(255,255,255,.95)"}">${n>1?`<b>${n}</b>`:""}</div>`;
+  const m=L.marker([g.lat,g.lng],{icon:L.divIcon({className:"vt-ico",html,iconSize:[size,size],iconAnchor:[size/2,size/2]}),riseOnHover:true});
+  m.bindTooltip(esc(label),{permanent:true,direction:"right",offset:[size/2,0],className:"vt-label"});
+  m.on("click",()=>{if(!pickCb)openCity({city:g.city,country:g.country})});
+  return m;
+}
+function itemMarker(it,kind,pos){
+  const c=kind==="venue"?{icon:"🎤",color:VENUE_COLOR}:(CATS[it.cat]||CATS.sonstiges);
+  const html=`<div class="vt-pin" style="background:${c.color};box-shadow:0 0 12px ${c.color}">${c.icon}</div>`;
+  const m=L.marker(pos,{icon:L.divIcon({className:"vt-ico",html,iconSize:[30,30],iconAnchor:[15,15]}),riseOnHover:true});
+  m.bindTooltip(esc(it.name),{permanent:map.getZoom()>=14,direction:"right",offset:[15,0],className:"vt-label small"});
+  m.on("click",()=>{if(pickCb)return; kind==="venue"?openVenueDetail(it.id):openPlaceDetail(it.id)});
+  return m;
+}
+function renderMap(){
+  if(!map)return;
+  layerCities.clearLayers();layerItems.clearLayers();layerRoute.clearLayers();
+  let groups=cityGroups();
+  const tour=tourFilter?tourGigs(tourFilter):null;
+  let ids=null;
+  if(tour){ids=new Set(tour.map(g=>g.vid));groups=groups.filter(g=>g.venues.some(v=>ids.has(v.id))).map(g=>({...g,places:[],venues:g.venues.filter(v=>ids.has(v.id))}));}
+  if(map.getZoom()<DETAIL_ZOOM){
+    groups.forEach(g=>{const n=g.places.length+g.venues.length;cityMarker(g,tour?g.city:(n>1?`${g.city}`:g.city)).addTo(layerCities)});
+  }else{
+    // einzelne Orte; gleiche Koordinaten leicht auffächern
+    const seen=new Map();
+    const place=(it,kind)=>{
+      if(it.lat==null||!isFinite(it.lat))return;
+      const k=it.lat.toFixed(4)+","+it.lng.toFixed(4);const n=seen.get(k)||0;seen.set(k,n+1);
+      const ang=n*2.399, r=n?0.0009*Math.sqrt(n):0;
+      itemMarker(it,kind,[it.lat+r*Math.sin(ang),it.lng+r*Math.cos(ang)*1.5]).addTo(layerItems);
+    };
+    groups.forEach(g=>{g.venues.forEach(v=>place(v,"venue"));g.places.forEach(p=>place(p,"place"))});
+  }
+  if(tour&&tour.length>1){
+    const pts=tour.filter(g=>g.lat!=null).map(g=>[g.lat,g.lng]);
+    L.polyline(pts,{color:"#9b6bff",weight:8,opacity:.25,interactive:false}).addTo(layerRoute);
+    L.polyline(pts,{color:"#c4a2ff",weight:2.5,opacity:.95,dashArray:"1 0",interactive:false,className:"vt-route"}).addTo(layerRoute);
+  }
+}
+function flyTo(c,zoom){ if(!map||!c)return; map.flyTo([c.lat,c.lng],zoom||Math.max(map.getZoom(),11),{duration:.8}); }
+function startPick(cb,city){pickCb=cb;closeSheet();setTab("map");$("#pickbar").classList.add("on");$("#legend").style.display="none";$("#mapSearch").style.visibility="hidden";
+  if(map)map.getContainer().style.cursor="crosshair";
+  const m=city&&findCity(city);if(m)setTimeout(()=>flyTo(m,14),60)}
+function endPick(){pickCb=null;$("#pickbar").classList.remove("on");$("#legend").style.display="";$("#mapSearch").style.visibility="";if(map)map.getContainer().style.cursor=""}
+$("#pickCancel").onclick=()=>{const cb=pickCb;endPick();if(cb)cb(null)};
+
+$("#qMap").addEventListener("change",async()=>{
+  const q=$("#qMap").value.trim();if(!q)return;
+  const m=findCity(q);if(m){flyTo(m,12);$("#qMap").blur();return}
+  try{const r=await geocode(q);if(r.length){flyTo({lat:r[0].lat,lng:r[0].lng},14);$("#qMap").blur()}else toast("Nichts gefunden")}
+  catch(_){toast("Suche gerade nicht möglich")}
+});
+$("#qMap").addEventListener("focus",()=>fillCityLists());
+
+/* ---------- Geocoding (OpenStreetMap Nominatim) ---------- */
+const NOMI="https://nominatim.openstreetmap.org";
+function nomiCity(a){return a.city||a.town||a.village||a.municipality||a.county||""}
+function nomiAddr(a){return [a.road?(a.road+(a.house_number?" "+a.house_number:"")):"",a.postcode].filter(Boolean).join(", ")}
+async function geocode(q){
+  const r=await fetch(`${NOMI}/search?format=jsonv2&limit=6&addressdetails=1&accept-language=de&q=${encodeURIComponent(q)}`);
+  const d=await r.json();
+  return d.map(x=>({lat:+x.lat,lng:+x.lon,label:x.display_name,name:x.name||"",city:nomiCity(x.address||{}),country:(x.address||{}).country||"",address:nomiAddr(x.address||{})}));
+}
+async function reverseGeocode(lat,lng){
+  const r=await fetch(`${NOMI}/reverse?format=jsonv2&zoom=18&addressdetails=1&accept-language=de&lat=${lat}&lon=${lng}`);
+  const x=await r.json();const a=x.address||{};
+  return {city:nomiCity(a),country:a.country||"",address:nomiAddr(a)};
+}
+
+/* ---------- In der Nähe ---------- */
+function distKm(a,b){const R=6371,dLat=(b.lat-a.lat)*Math.PI/180,dLng=(b.lng-a.lng)*Math.PI/180;
+  const s=Math.sin(dLat/2)**2+Math.cos(a.lat*Math.PI/180)*Math.cos(b.lat*Math.PI/180)*Math.sin(dLng/2)**2;return 2*R*Math.asin(Math.sqrt(s))}
+$("#nearBtn").onclick=()=>{
+  if(!navigator.geolocation){toast("Standort wird nicht unterstützt");return}
+  toast("Suche deinen Standort …");
+  navigator.geolocation.getCurrentPosition(pos=>{
+    const me={lat:pos.coords.latitude,lng:pos.coords.longitude};
+    if(map){
+      if(meMarker)meMarker.remove();
+      meMarker=L.marker([me.lat,me.lng],{icon:L.divIcon({className:"vt-ico",html:'<div class="vt-me"></div>',iconSize:[18,18],iconAnchor:[9,9]}),interactive:false}).addTo(map);
+      map.flyTo([me.lat,me.lng],13,{duration:.8});
+    }
+    openNearby(me);
+  },err=>toast(err.code===1?"Standort-Zugriff wurde nicht erlaubt":"Standort nicht verfügbar"),{enableHighAccuracy:true,timeout:15000,maximumAge:60000});
+};
+function openNearby(me){
+  const items=[...state.venues.map(v=>({k:"venue",it:v})),...state.places.map(p=>({k:"place",it:p}))]
+    .filter(x=>x.it.lat!=null&&isFinite(x.it.lat)).map(x=>({...x,d:distKm(me,x.it)})).filter(x=>x.d<=50).sort((a,b)=>a.d-b.d);
+  const fmtD=d=>d<1?Math.round(d*1000)+" m":d.toFixed(d<10?1:0).replace(".",",")+" km";
+  const rows=items.map(x=>{const it=x.it;const c=x.k==="venue"?{icon:"🎤",color:VENUE_COLOR,label:"Venue"}:(CATS[it.cat]||CATS.sonstiges);
+    const extra=x.k==="venue"?`${(it.gigs||[]).length}× gearbeitet`:(it.rating?"★".repeat(it.rating):c.label);
+    return `<li data-act="${x.k==="venue"?"venueDetail":"placeDetail"}" data-id="${esc(it.id)}"><span class="n" style="background:${c.color}22;color:${c.color}">${c.icon}</span><span class="v"><b>${esc(it.name)}</b><small>${esc(it.city)} · ${esc(extra)}</small></span><span class="d">${fmtD(x.d)}</span></li>`}).join("");
+  openSheet("In der Nähe",items.length?`<div class="cityhead">${items.length} Einträge im Umkreis von 50 km</div><ul class="tourlist near">${rows}</ul>`
+    :`<div class="empty"><b>Hier warst du noch nicht</b>Im Umkreis von 50 km gibt es noch keine Einträge. Leg doch gleich einen an!</div><div class="formbtns"><button class="btn primary" data-act="newPlaceHere" data-lat="${me.lat}" data-lng="${me.lng}">+ Ort hier anlegen</button></div>`,"near");
+}
+
+function cityGroups(){
+  const g=new Map();
+  const key=(x)=>norm(x.city)+"|"+norm(x.country);
+  for(const p of state.places){if(p.lat==null||!isFinite(p.lat))continue;const k=key(p);if(!g.has(k))g.set(k,{city:p.city,country:p.country,lat:p.lat,lng:p.lng,places:[],venues:[]});g.get(k).places.push(p)}
+  for(const v of state.venues){if(v.lat==null||!isFinite(v.lat))continue;const k=key(v);if(!g.has(k))g.set(k,{city:v.city,country:v.country,lat:v.lat,lng:v.lng,places:[],venues:[]});g.get(k).venues.push(v)}
+  return [...g.values()];
+}
+
+function renderLegend(){
+  const used=new Set(state.places.map(p=>p.cat));
+  let h=Object.entries(CATS).filter(([k])=>used.has(k)).map(([k,c])=>`<span><i style="background:${c.color}"></i>${c.label}</span>`).join("");
+  h+=`<span><i style="background:${VENUE_COLOR}"></i>Venue</span>`;
+  $("#legend").innerHTML=h;
+}
+
+/* ---------- Sheet ---------- */
+let sheetMode=null;
+function openSheet(title,html,mode){sheetMode=mode||"form";$("#sheetTitle").textContent=title;$("#sheetBody").innerHTML=html;$("#sheet").classList.add("on");$("#scrim").classList.add("on");$("#sheetBody").scrollTop=0}
+function closeSheet(){$("#sheet").classList.remove("on");$("#scrim").classList.remove("on");currentCity=null;sheetMode=null}
+$("#sheetClose").onclick=()=>closeSheet();
+$("#scrim").onclick=()=>{if(!$("#dialog").classList.contains("on"))closeSheet()};
+
+/* ---------- Ort-Darstellung ---------- */
+function starStr(n){n=+n||0;return n?`<span class="stars">${"★".repeat(n)}${"☆".repeat(5-n)}</span>`:""}
+function thumbStr(v){return v==="ja"?`<span class="thumb" title="Gerne wieder">👍</span>`:v==="nein"?`<span class="thumb" title="Lieber nicht">👎</span>`:""}
+function placeItem(p,showCity){
+  const c=CATS[p.cat]||CATS.sonstiges;
+  const meta=[showCity?esc(p.city):"",p.address?esc(p.address):"",p.lastVisit?"zuletzt "+fmtDate(p.lastVisit):"",p.visits>1?p.visits+"× dort":""].filter(Boolean).join(" · ");
+  return `<div class="item"><div class="ico" style="background:${c.color}1f">${c.icon}</div><div class="body">
+    <div class="name">${esc(p.name)} ${starStr(p.rating)} ${thumbStr(p.again)}</div>
+    ${meta?`<div class="meta">${c.label}${meta?" · "+meta:""}</div>`:`<div class="meta">${c.label}</div>`}
+    ${p.notes?`<div class="notes">${esc(p.notes)}</div>`:""}
+    <div class="actions"><a class="btn" href="${esc(mapsLink(p.name,p.address,p.city,p.country))}" target="_blank" rel="noopener">↗ Maps</a>
+    <button class="btn" data-act="visit" data-id="${p.id}">+1 Besuch</button>
+    <button class="btn" data-act="editPlace" data-id="${p.id}">Bearbeiten</button></div></div></div>`;
+}
+let currentCity=null;
+function openCity(g){
+  currentCity=g;
+  const html=cityHtml(g);
+  openSheet(g.city,html,"city");
+}
+function cityHtml(g){
+  const ps=state.places.filter(p=>norm(p.city)===norm(g.city)&&norm(p.country)===norm(g.country));
+  const vs=state.venues.filter(v=>norm(v.city)===norm(g.city)&&norm(v.country)===norm(g.country));
+  ps.sort((a,b)=>Object.keys(CATS).indexOf(a.cat)-Object.keys(CATS).indexOf(b.cat)||(b.rating||0)-(a.rating||0));
+  let h=`<div class="cityhead">${esc(g.country)} · ${ps.length} Orte${vs.length?` · ${vs.length} Venue${vs.length>1?"s":""}`:""}</div>`;
+  if(vs.length){h+=`<div class="secttl">🎤 Venues</div><div class="list-card">`+vs.map(v=>venueRow(v,true)).join("")+`</div>`}
+  if(ps.length){h+=`<div class="secttl">📍 Orte</div><div class="list-card">`+ps.map(p=>placeItem(p,false)).join("")+`</div>`}
+  h+=`<div class="formbtns"><button class="btn primary" data-act="newPlaceIn">+ Ort hier</button><button class="btn v" data-act="newVenueIn">+ Venue hier</button></div>`;
+  return h;
+}
+function refreshTourSheet(){ if(currentTour&&sheetMode==="tour"&&$("#sheet").classList.contains("on")){const st=$("#sheetBody").scrollTop;openTour(currentTour);$("#sheetBody").scrollTop=st} }
+function refreshCitySheet(){ if(currentCity&&sheetMode==="city"&&$("#sheet").classList.contains("on")){const st=$("#sheetBody").scrollTop;$("#sheetBody").innerHTML=cityHtml(currentCity);$("#sheetBody").scrollTop=st} }
+
+/* ---------- Orte-Liste ---------- */
+let catSel="alle";
+function renderCatFilter(){
+  const counts={};state.places.forEach(p=>counts[p.cat]=(counts[p.cat]||0)+1);
+  let h=`<button class="chip ${catSel==="alle"?"on":""}" data-cat="alle">Alle (${state.places.length})</button>`;
+  for(const [k,c] of Object.entries(CATS)) if(counts[k]) h+=`<button class="chip ${catSel===k?"on":""}" data-cat="${k}">${c.icon} ${c.label} (${counts[k]})</button>`;
+  h+=`<button class="chip" data-cat="__venues" style="color:var(--venue);border-color:#dccbf6">🎤 Venue (${state.venues.length}) →</button>`;
+  $("#catFilter").innerHTML=h;
+}
+$("#catFilter").onclick=e=>{const b=e.target.closest("[data-cat]");if(!b)return;if(b.dataset.cat==="__venues"){setTab("venues");return}catSel=b.dataset.cat;renderCatFilter();renderPlaces()};
+$("#qPlaces").oninput=()=>renderPlaces();
+const openCities=new Set();
+function renderPlaces(){
+  const q=norm($("#qPlaces").value);
+  let ps=state.places.filter(p=>(catSel==="alle"||p.cat===catSel)&&(!q||norm([p.name,p.city,p.country,p.notes,p.address,(CATS[p.cat]||{}).label].join(" ")).includes(q)));
+  if(!state.places.length){$("#placesList").innerHTML=`<div class="empty"><b>Noch keine Orte</b>Tippe auf <strong>+</strong>, um dein erstes Hotel, Restaurant oder deinen Lieblings-Waschsalon einzutragen.</div>`;return}
+  if(!ps.length){$("#placesList").innerHTML=`<div class="empty">Nichts gefunden.</div>`;return}
+  const groups=new Map();
+  for(const p of ps){const k=p.country+"|"+p.city;if(!groups.has(k))groups.set(k,{city:p.city,country:p.country,items:[]});groups.get(k).items.push(p)}
+  const arr=[...groups.values()].sort((a,b)=>a.city.localeCompare(b.city,"de"));
+  $("#placesList").innerHTML=arr.map(g=>{
+    const k=g.country+"|"+g.city;const icons=[...new Set(g.items.map(p=>(CATS[p.cat]||CATS.sonstiges).icon))].join(" ");
+    g.items.sort((a,b)=>Object.keys(CATS).indexOf(a.cat)-Object.keys(CATS).indexOf(b.cat)||(b.rating||0)-(a.rating||0));
+    return `<details class="group" data-key="${esc(k)}" ${openCities.has(k)||q?"open":""}><summary><span class="caret">▶</span><span class="t">${esc(g.city)}<small>${esc(g.country)} · ${icons}</small></span><span class="badge">${g.items.length}</span></summary>
+      <div class="items">${g.items.map(p=>placeItem(p,false)).join("")}</div></details>`}).join("");
+}
+$("#placesList").addEventListener("toggle",e=>{const d=e.target;if(d.matches&&d.matches("details.group")){d.open?openCities.add(d.dataset.key):openCities.delete(d.dataset.key)}},true);
+
+/* ---------- Venues-Liste ---------- */
+$("#qVenues").oninput=()=>renderVenues();
+const openCountries=new Set(), openVenues=new Set();
+function venueStats(v){const gigs=v.gigs||[];const prods={};gigs.forEach(g=>{const p=(g.production||"").trim()||"ohne Produktion";prods[p]=(prods[p]||0)+1});return{count:gigs.length,prods}}
+function venueRow(v,inCity){
+  const s=venueStats(v);
+  const gigs=[...(v.gigs||[])].sort((a,b)=>(b.date||"").localeCompare(a.date||""));
+  const prodChips=Object.entries(s.prods).sort((a,b)=>b[1]-a[1]).map(([p,n])=>`<span class="prod">${esc(p)}${n>1?` · ${n}×`:""}</span>`).join("");
+  const isOpen=openVenues.has(v.id);
+  return `<details class="venue" data-vid="${v.id}" ${isOpen?"open":""}><summary>
+    <div class="ico" style="background:#7b3fd11f">🎤</div>
+    <span class="t" style="flex:1;min-width:0"><b>${esc(v.name)}</b><small style="display:block;color:var(--muted);font-size:12px">${inCity?"":esc(v.city)}${!inCity&&s.count?" · ":""}${s.count?Object.keys(s.prods).length+" Produktion"+(Object.keys(s.prods).length>1?"en":""):""}</small></span>
+    <span class="badge v">${s.count}×</span></summary>
+    <div class="vbody">
+      ${prodChips?`<div class="prods">${prodChips}</div>`:""}
+      ${gigs.length?`<ul class="gigs">${gigs.map(g=>`<li><span class="d">${g.date?fmtDate(g.date):"–"}</span><span class="p">${esc(g.production||"–")}${g.note?`<small>${esc(g.note)}</small>`:""}</span><button data-act="delGig" data-id="${v.id}" data-gid="${g.id}" aria-label="Einsatz löschen">✕</button></li>`).join("")}</ul>`:`<div class="meta" style="color:var(--muted);font-size:13px">Noch keine Einsätze eingetragen.</div>`}
+      ${v.notes?`<div class="notes" style="font-size:13.5px;margin-top:8px;white-space:pre-wrap">${esc(v.notes)}</div>`:""}
+      <div class="addgig" data-vid="${v.id}">
+        <div class="row"><input class="in" type="date" data-f="date" value="${today()}"><input class="in" data-f="production" list="prodList" placeholder="Produktion"></div>
+        <input class="in" data-f="note" placeholder="Notiz (optional)" style="margin-top:6px">
+        <div class="actions"><button class="btn v" data-act="addGig" data-id="${v.id}">+ Einsatz eintragen</button>
+        <a class="btn" href="${esc(mapsLink(v.name,v.address,v.city,v.country))}" target="_blank" rel="noopener">↗ Maps</a>
+        <button class="btn" data-act="editVenue" data-id="${v.id}">Bearbeiten</button></div>
+      </div>
+    </div></details>`;
+}
+function renderVenues(){
+  const q=norm($("#qVenues").value);
+  const all=state.venues;
+  const totalGigs=all.reduce((a,v)=>a+(v.gigs||[]).length,0);
+  const prods=new Set();all.forEach(v=>(v.gigs||[]).forEach(g=>g.production&&prods.add(g.production.trim())));
+  const countries=new Set(all.map(v=>v.country));
+  $("#venueStats").innerHTML=all.length?`<div class="stat"><b>${all.length}</b><span>Venues</span></div><div class="stat"><b>${totalGigs}</b><span>Einsätze</span></div><div class="stat"><b>${countries.size}</b><span>Länder</span></div><button class="stat click ${prodOpen?"open":""}" data-act="toggleProds"><b>${prods.size}</b><span>Produktionen</span></button>`:"";
+  renderProdPanel();
+  if(!all.length){$("#venuesList").innerHTML=`<div class="empty"><b>Noch keine Venues</b>Tippe auf <strong>+</strong>, um eine Halle oder Arena anzulegen – danach trägst du dort jeden Einsatz mit Produktion ein.</div>`;return}
+  const vs=all.filter(v=>!q||norm([v.name,v.city,v.country,v.notes,...(v.gigs||[]).map(g=>g.production+" "+(g.note||""))].join(" ")).includes(q));
+  if(!vs.length){$("#venuesList").innerHTML=`<div class="empty">Nichts gefunden.</div>`;return}
+  const byC=new Map();vs.forEach(v=>{if(!byC.has(v.country))byC.set(v.country,[]);byC.get(v.country).push(v)});
+  $("#venuesList").innerHTML=[...byC.entries()].sort((a,b)=>a[0].localeCompare(b[0],"de")).map(([c,list])=>{
+    list.sort((a,b)=>(b.gigs||[]).length-(a.gigs||[]).length||a.name.localeCompare(b.name,"de"));
+    const gigs=list.reduce((a,v)=>a+(v.gigs||[]).length,0);
+    return `<details class="group" data-country="${esc(c)}" ${openCountries.has(c)||q?"open":""}><summary><span class="caret">▶</span><span class="t">${esc(c)}<small>${list.length} Venue${list.length>1?"s":""}</small></span><span class="badge v">${gigs}×</span></summary>
+      <div class="items">${list.map(v=>venueRow(v,false)).join("")}</div></details>`}).join("");
+}
+$("#venuesList").addEventListener("toggle",e=>{const d=e.target;if(!d.matches)return;
+  if(d.matches("details.group"))d.open?openCountries.add(d.dataset.country):openCountries.delete(d.dataset.country);
+  if(d.matches("details.venue"))d.open?openVenues.add(d.dataset.vid):openVenues.delete(d.dataset.vid);},true);
+
+/* ---------- globale Klick-Aktionen ---------- */
+document.addEventListener("click",async e=>{
+  const b=e.target.closest("[data-act]");if(!b)return;
+  const act=b.dataset.act,id=b.dataset.id;
+  if(act==="toggleProds"){prodOpen=!prodOpen;renderVenues();return}
+  if(act==="openTour"){openTour(b.dataset.p);return}
+  if(act==="tourMap"){showTourOnMap(b.dataset.p);return}
+  if(act==="tourCity"){openCity({city:b.dataset.city,country:b.dataset.country});return}
+  if(act==="editPlace"){openPlaceForm(state.places.find(p=>p.id===id))}
+  else if(act==="editVenue"){openVenueForm(state.venues.find(v=>v.id===id))}
+  else if(act==="visit"){const p=state.places.find(x=>x.id===id);if(!p)return;const n={...p,visits:(+p.visits||1)+1,lastVisit:today()};try{await save("places",n);toast(`${p.name}: ${n.visits}× dort`)}catch(_){}}
+  else if(act==="newPlaceIn"&&currentCity){const g=currentCity;openPlaceForm(null,g)}
+  else if(act==="newVenueIn"&&currentCity){const g=currentCity;openVenueForm(null,g)}
+  else if(act==="addGig"){
+    const box=b.closest(".addgig");const v=state.venues.find(x=>x.id===id);if(!v)return;
+    const date=box.querySelector('[data-f="date"]').value,production=box.querySelector('[data-f="production"]').value.trim(),note=box.querySelector('[data-f="note"]').value.trim();
+    if(!production){toast("Bitte die Produktion eintragen");box.querySelector('[data-f="production"]').focus();return}
+    openVenues.add(v.id);
+    const n={...v,gigs:[...(v.gigs||[]),{id:uid(),date,production,note}]};
+    try{await save("venues",n);toast(`${v.name}: jetzt ${n.gigs.length}×`)}catch(_){}
+  }
+  else if(act==="delGig"){
+    const v=state.venues.find(x=>x.id===id);if(!v)return;const g=(v.gigs||[]).find(x=>x.id===b.dataset.gid);
+    if(!await confirmDlg(`Einsatz „${g&&g.production||""}“ (${fmtDate(g&&g.date)}) löschen?`))return;
+    try{await save("venues",{...v,gigs:v.gigs.filter(x=>x.id!==b.dataset.gid)})}catch(_){}
+  }
+});
+
+/* ---------- Formular: Ort ---------- */
+function coordHtml(f){return f.lat!=null&&isFinite(f.lat)?`<span class="ok">✓ Auf der Karte</span><span style="color:var(--muted)">${(+f.lat).toFixed(3)}, ${(+f.lng).toFixed(3)}</span>`:`<span class="no">Noch kein Kartenpunkt</span>`}
+function fillCityLists(){
+  const seen=new Set();let h="";
+  const add=(c,co)=>{const k=norm(c);if(!c||seen.has(k))return;seen.add(k);h+=`<option value="${esc(c)}">${esc(co||"")}</option>`};
+  [...state.places,...state.venues].forEach(x=>add(x.city,x.country));GAZ.forEach(g=>add(g.city,g.country));
+  $("#cityList").innerHTML=h;
+  const prods=new Set();state.venues.forEach(v=>(v.gigs||[]).forEach(g=>g.production&&prods.add(g.production.trim())));
+  $("#prodList").innerHTML=[...prods].sort().map(p=>`<option value="${esc(p)}">`).join("");
+}
+function wireCityFields(form,f){
+  const cityIn=form.querySelector('[name="city"]'),countryIn=form.querySelector('[name="country"]'),co=form.querySelector(".coord .st");
+  const upd=()=>{co.innerHTML=coordHtml(f)};
+  cityIn.addEventListener("input",()=>{const m=findCity(cityIn.value);
+    if(m&&f.coordSrc!=="geo"&&f.coordSrc!=="pick"){f.lat=m.lat;f.lng=m.lng;f.coordSrc="list";}if(m){if(!countryIn.value||countryIn.dataset.auto==="1"){countryIn.value=m.country;countryIn.dataset.auto="1"}}
+    else if(f.coordSrc!=="pick"&&f.coordSrc!=="geo"){f.lat=null;f.lng=null}
+    upd()});
+  countryIn.addEventListener("input",()=>countryIn.dataset.auto="0");
+  form.querySelector('[data-pick]').onclick=()=>{
+    const snapshot=readForm(form);
+    startPick(pt=>{
+      if(pt){
+        f.lat=pt.lat;f.lng=pt.lng;f.coordSrc="pick";
+        if(pt.city&&!snapshot.city.trim())snapshot.city=pt.city;
+        if(pt.country&&!(snapshot.country||"").trim())snapshot.country=pt.country;
+        if(pt.address&&snapshot.address!==undefined&&!snapshot.address.trim())snapshot.address=pt.address;
+        toast("📍 Punkt gesetzt"+(pt.city?" – "+pt.city:""));
+      }
+      Object.assign(f,snapshot,{lat:f.lat,lng:f.lng}); form._reopen(f) },snapshot.city);
+  };
+  const geoBtn=form.querySelector('[data-geo]'),geoBox=form.querySelector('.georesults');
+  geoBtn.onclick=async()=>{
+    const v=readForm(form);const q=[v.name,v.address,v.city,v.country].filter(x=>x&&x.trim()).join(", ");
+    if(!q){toast("Erst Name oder Stadt eingeben");return}
+    geoBtn.disabled=true;geoBtn.textContent="Suche …";
+    try{
+      let r=await geocode(q);
+      if(!r.length&&v.name&&v.city)r=await geocode(v.name+" "+v.city);
+      geoBox.innerHTML=r.length?r.map((x,i)=>`<button type="button" class="geo-item" data-i="${i}"><b>${esc(x.name||x.city)}</b><small>${esc(x.label)}</small></button>`).join(""):`<div class="hint">Nichts gefunden – setz den Punkt einfach auf der Karte.</div>`;
+      geoBox.querySelectorAll("[data-i]").forEach(btn=>btn.onclick=()=>{const x=r[+btn.dataset.i];
+        f.lat=x.lat;f.lng=x.lng;f.coordSrc="geo";
+        const ai=form.querySelector('[name="address"]');if(ai&&!ai.value.trim()&&x.address)ai.value=x.address;
+        if(!cityIn.value.trim()&&x.city)cityIn.value=x.city;
+        if(!countryIn.value.trim()&&x.country)countryIn.value=x.country;
+        geoBox.innerHTML="";upd();toast("📍 Genau gefunden");});
+    }catch(_){geoBox.innerHTML=`<div class="hint">Suche gerade nicht möglich (offline?).</div>`}
+    finally{geoBtn.disabled=false;geoBtn.textContent="🔎 Genau finden"}
+  };
+  upd();
+}
+function readForm(form){const o={};form.querySelectorAll("[name]").forEach(i=>o[i.name]=i.value);return o}
+
+function openPlaceForm(p,cityPreset,carry){
+  const isNew=!p;
+  const f=p?{...p}:{id:uid(),cat:"hotel",name:"",city:cityPreset?cityPreset.city:"",country:cityPreset?cityPreset.country:"",address:"",rating:0,again:"",notes:"",lastVisit:today(),visits:1,lat:null,lng:null,createdAt:Date.now()};
+  if(isNew&&cityPreset){const m=findCity(cityPreset.city);if(m){f.lat=m.lat;f.lng=m.lng}}
+  if(isNew&&carry){f.name=carry.name||"";f.address=carry.address||"";f.notes=carry.notes||"";if(carry.lat!=null){f.lat=carry.lat;f.lng=carry.lng}}
+  fillCityLists();
+  const render=()=>{
+    openSheet(isNew?"Neuer Ort":"Ort bearbeiten",`<form id="pf" autocomplete="off">
+      <label class="f">Kategorie</label>
+      <div class="catpick">${Object.entries(CATS).map(([k,c])=>`<button type="button" data-c="${k}" class="${f.cat===k?"on":""}">${c.icon} ${c.label}</button>`).join("")}${isNew?`<button type="button" data-venue style="border-color:#dccbf6;color:var(--venue)">🎤 Venue</button>`:""}</div>
+      <label class="f">Name *</label><input class="in" name="name" value="${esc(f.name)}" placeholder="z. B. Motel One Hauptbahnhof" required>
+      <div class="row"><div><label class="f">Stadt *</label><input class="in" name="city" list="cityList" value="${esc(f.city)}" placeholder="Stadt" required></div>
+      <div><label class="f">Land</label><input class="in" name="country" value="${esc(f.country)}" placeholder="Land"></div></div>
+      <div class="coord"><span class="st"></span><button type="button" class="btn" data-geo>🔎 Genau finden</button><button type="button" class="btn" data-pick>📍 Auf Karte</button></div><div class="georesults"></div>
+      <label class="f">Adresse / Lage</label><input class="in" name="address" value="${esc(f.address)}" placeholder="optional, z. B. Straße oder 'neben der Halle'">
+      <label class="f">Bewertung</label><div class="starpick">${[1,2,3,4,5].map(i=>`<button type="button" data-s="${i}" class="${i<=f.rating?"on":""}">★</button>`).join("")}</div>
+      <label class="f">Würde ich wieder hingehen?</label>
+      <div class="seg">${[["ja","👍 Ja"],["","– offen"],["nein","👎 Nein"]].map(([v,l])=>`<button type="button" data-a="${v}" class="${(f.again||"")===v?"on":""}">${l}</button>`).join("")}</div>
+      <div class="row"><div><label class="f">Zuletzt dort</label><input class="in" type="date" name="lastVisit" value="${esc(f.lastVisit||"")}"></div>
+      <div><label class="f">Wie oft</label><input class="in" type="number" min="1" name="visits" value="${esc(f.visits||1)}"></div></div>
+      <label class="f">Bemerkungen</label><textarea class="in" name="notes" placeholder="Was war gut/schlecht? Was hast du dort gemacht? Tipps fürs nächste Mal …">${esc(f.notes)}</textarea>
+      <div class="formbtns">${isNew?"":`<button type="button" class="btn danger" data-del>Löschen</button>`}<button type="submit" class="btn primary">Speichern</button></div>
+    </form>`);
+    const form=$("#pf");form._reopen=nf=>{Object.assign(f,nf);render()};
+    form.querySelectorAll("[data-c]").forEach(b=>b.onclick=()=>{f.cat=b.dataset.c;form.querySelectorAll("[data-c]").forEach(x=>x.classList.toggle("on",x===b))});
+    form.querySelectorAll("[data-s]").forEach(b=>b.onclick=()=>{const v=+b.dataset.s;f.rating=f.rating===v?0:v;form.querySelectorAll("[data-s]").forEach(x=>x.classList.toggle("on",+x.dataset.s<=f.rating))});
+    form.querySelectorAll("[data-a]").forEach(b=>b.onclick=()=>{f.again=b.dataset.a;form.querySelectorAll("[data-a]").forEach(x=>x.classList.toggle("on",x===b))});
+    const vb=form.querySelector("[data-venue]");if(vb)vb.onclick=()=>{const v=readForm(form);
+      const pre={city:v.city.trim(),country:v.country.trim()};openVenueForm(null,pre.city?pre:null,{name:v.name,address:v.address,notes:v.notes,lat:f.lat,lng:f.lng})};
+    wireCityFields(form,f);
+    const del=form.querySelector("[data-del]");if(del)del.onclick=async()=>{if(!await confirmDlg(`„${f.name}“ wirklich löschen?`))return;try{await remove("places",f.id);closeSheet();toast("Gelöscht")}catch(_){}};
+    form.onsubmit=async ev=>{ev.preventDefault();const v=readForm(form);
+      const out={...f,...v,name:v.name.trim(),city:v.city.trim(),country:v.country.trim(),visits:Math.max(1,parseInt(v.visits)||1)};
+      if(!out.name||!out.city){toast("Name und Stadt sind Pflicht");return}
+      if(out.lat==null){const m=findCity(out.city);if(m){out.lat=m.lat;out.lng=m.lng}}
+      try{await save("places",out);toast(out.lat==null?"Gespeichert – ohne Kartenpunkt":"Gespeichert");
+        if(currentCity&&norm(currentCity.city)===norm(out.city)){openCity(currentCity)}else closeSheet()}catch(_){}
+    };
+  };
+  render();
+}
+
+/* ---------- Formular: Venue ---------- */
+function openVenueForm(v,cityPreset,carry){
+  const isNew=!v;
+  const f=v?{...v}:{id:uid(),name:"",city:cityPreset?cityPreset.city:"",country:cityPreset?cityPreset.country:"",address:"",notes:"",gigs:[],lat:null,lng:null,createdAt:Date.now()};
+  if(isNew&&cityPreset){const m=findCity(cityPreset.city);if(m){f.lat=m.lat;f.lng=m.lng}}
+  if(isNew&&carry){f.name=carry.name||"";f.address=carry.address||"";f.notes=carry.notes||"";if(carry.lat!=null){f.lat=carry.lat;f.lng=carry.lng}}
+  fillCityLists();
+  const render=()=>{
+    openSheet(isNew?"Neue Venue":"Venue bearbeiten",`<form id="vf" autocomplete="off">
+      ${isNew?`<label class="f">Kategorie</label><div class="catpick"><button type="button" data-back>📍 Anderer Ort …</button><button type="button" class="on" style="background:var(--venue);border-color:var(--venue)">🎤 Venue</button></div>`:""}
+      <label class="f">Name der Venue *</label><input class="in" name="name" value="${esc(f.name)}" placeholder="z. B. Olympiahalle" required>
+      <div class="row"><div><label class="f">Stadt *</label><input class="in" name="city" list="cityList" value="${esc(f.city)}" placeholder="Stadt" required></div>
+      <div><label class="f">Land *</label><input class="in" name="country" value="${esc(f.country)}" placeholder="Land" required></div></div>
+      <div class="coord"><span class="st"></span><button type="button" class="btn" data-geo>🔎 Genau finden</button><button type="button" class="btn" data-pick>📍 Auf Karte</button></div><div class="georesults"></div>
+      <label class="f">Adresse</label><input class="in" name="address" value="${esc(f.address||"")}" placeholder="optional">
+      ${isNew?`<div class="row"><div><label class="f">Erster Einsatz – Datum</label><input class="in" type="date" name="_gdate" value="${today()}"></div><div><label class="f">Produktion</label><input class="in" name="_gprod" list="prodList" placeholder="optional"></div></div>`:""}
+      <label class="f">Notizen zur Venue</label><textarea class="in" name="notes" placeholder="Ladezone, Catering, Backstage, Parken, Ansprechpartner …">${esc(f.notes||"")}</textarea>
+      <div class="formbtns">${isNew?"":`<button type="button" class="btn danger" data-del>Löschen</button>`}<button type="submit" class="btn v">Speichern</button></div>
+    </form>`);
+    const form=$("#vf");form._reopen=nf=>{Object.assign(f,nf);render()};
+    const bk=form.querySelector("[data-back]");if(bk)bk.onclick=()=>{const v=readForm(form);openPlaceForm(null,v.city.trim()?{city:v.city.trim(),country:v.country.trim()}:null,{name:v.name,address:v.address,notes:v.notes,lat:f.lat,lng:f.lng})};
+    wireCityFields(form,f);
+    const del=form.querySelector("[data-del]");if(del)del.onclick=async()=>{if(!await confirmDlg(`Venue „${f.name}“ mit allen ${(f.gigs||[]).length} Einsätzen löschen?`))return;try{await remove("venues",f.id);closeSheet();toast("Gelöscht")}catch(_){}};
+    form.onsubmit=async ev=>{ev.preventDefault();const val=readForm(form);
+      const out={...f,name:val.name.trim(),city:val.city.trim(),country:val.country.trim(),address:val.address.trim(),notes:val.notes};
+      if(!out.name||!out.city||!out.country){toast("Name, Stadt und Land sind Pflicht");return}
+      if(isNew&&val._gprod&&val._gprod.trim())out.gigs=[{id:uid(),date:val._gdate,production:val._gprod.trim(),note:""}];
+      if(out.lat==null){const m=findCity(out.city);if(m){out.lat=m.lat;out.lng=m.lng}}
+      try{await save("venues",out);openVenues.add(out.id);openCountries.add(out.country);toast("Venue gespeichert");
+        if(currentCity&&norm(currentCity.city)===norm(out.city))openCity(currentCity);else closeSheet()}catch(_){}
+    };
+  };
+  render();
+}
+
+/* ---------- Produktionen / Touren ---------- */
+let prodOpen=false, tourFilter=null;
+function allProductions(){
+  const m=new Map();
+  for(const v of state.venues)for(const g of (v.gigs||[])){
+    const p=(g.production||"").trim()||"ohne Produktion";
+    if(!m.has(p))m.set(p,[]);
+    m.get(p).push({date:g.date||"",note:g.note||"",vid:v.id,venue:v.name,city:v.city,country:v.country,lat:v.lat,lng:v.lng});
+  }
+  return [...m.entries()].map(([name,gigs])=>{gigs.sort((a,b)=>a.date.localeCompare(b.date));
+    return {name,gigs,first:gigs[0].date,last:gigs[gigs.length-1].date,venues:new Set(gigs.map(g=>g.vid)).size,countries:new Set(gigs.map(g=>g.country)).size}})
+    .sort((a,b)=>b.last.localeCompare(a.last));
+}
+function tourGigs(name){const p=allProductions().find(x=>x.name===name);return p?p.gigs:[]}
+function fmtRange(a,b){if(!a)return"";if(a===b)return fmtDate(a);const A=a.split("-"),B=b.split("-");
+  return A[0]===B[0]?`${A[2]}.${A[1]}.–${fmtDate(b)}`:`${fmtDate(a)}–${fmtDate(b)}`}
+function renderProdPanel(){
+  const el=$("#prodPanel");el.classList.toggle("open",prodOpen);
+  if(!prodOpen){el.innerHTML="";return}
+  const ps=allProductions();
+  el.innerHTML=ps.map(p=>`<button class="prodrow" data-act="openTour" data-p="${esc(p.name)}">
+    <div class="ico" style="background:#7b3fd11f">🎟</div>
+    <span class="t"><b>${esc(p.name)}</b><small>${fmtRange(p.first,p.last)} · ${p.countries>1?p.countries+" Länder":esc(p.gigs[0].country)}</small></span>
+    <span class="badge v">${p.gigs.length} Show${p.gigs.length>1?"s":""}</span></button>`).join("")||`<div class="empty">Noch keine Produktionen.</div>`;
+}
+function openTour(name){
+  const p=allProductions().find(x=>x.name===name);if(!p)return;
+  let lastYear="";
+  const rows=p.gigs.map((g,i)=>{const y=(g.date||"").slice(0,4);let h="";
+    if(y&&y!==lastYear&&p.first.slice(0,4)!==p.last.slice(0,4)){h+=`<li class="yr">${y}</li>`}lastYear=y;
+    return h+`<li data-act="tourCity" data-city="${esc(g.city)}" data-country="${esc(g.country)}"><span class="n">${i+1}</span><span class="d">${g.date?fmtDate(g.date):"–"}</span>
+      <span class="v"><b>${esc(g.venue)}</b><small>${esc(g.city)}, ${esc(g.country)}${g.note?" · "+esc(g.note):""}</small></span></li>`}).join("");
+  openSheet(p.name,`<div class="cityhead">${fmtRange(p.first,p.last)} · ${p.gigs.length} Shows · ${p.venues} Venues · ${p.countries} Land${p.countries>1?"/Länder":""}</div>
+    <div class="formbtns" style="margin:4px 0 14px"><button class="btn v" data-act="tourMap" data-p="${esc(p.name)}">🗺 Tour auf der Karte zeigen</button></div>
+    <ul class="tourlist">${rows}</ul>`,"tour");
+  currentTour=p.name;
+}
+let currentTour=null;
+
+function showTourOnMap(name){
+  tourFilter=name;closeSheet();setTab("map");
+  $("#tourbarText").textContent="🎟 "+name;$("#tourbar").classList.add("on");
+  renderMap();
+  if(!map)return;
+  const pts=tourGigs(name).filter(g=>g.lat!=null).map(g=>[g.lat,g.lng]);if(!pts.length)return;
+  setTimeout(()=>{map.invalidateSize();map.flyToBounds(L.latLngBounds(pts),{paddingTopLeft:[30,120],paddingBottomRight:[30,90],maxZoom:10,duration:.8})},40);
+}
+function clearTour(){tourFilter=null;$("#tourbar").classList.remove("on");renderMap()}
+$("#tourbarClose").onclick=clearTour;
+$("#tourbarList").onclick=()=>{if(tourFilter)openTour(tourFilter)};
+
+/* ---------- Detail aus Karte / Nähe ---------- */
+function openVenueDetail(id){const v=state.venues.find(x=>x.id===id);if(!v)return;openVenues.add(id);openCity({city:v.city,country:v.country})}
+function openPlaceDetail(id){const p=state.places.find(x=>x.id===id);if(!p)return;openCity({city:p.city,country:p.country})}
+document.addEventListener("click",async e=>{
+  const b=e.target.closest("[data-act]");if(!b)return;
+  const act=b.dataset.act;
+  if(act==="venueDetail")openVenueDetail(b.dataset.id);
+  else if(act==="placeDetail")openPlaceDetail(b.dataset.id);
+  else if(act==="newPlaceHere"){
+    const lat=+b.dataset.lat,lng=+b.dataset.lng;let r={};try{r=await reverseGeocode(lat,lng)}catch(_){}
+    openPlaceForm(null,r.city?{city:r.city,country:r.country}:null,{lat,lng,address:r.address||""});
+  }
+});
+
+/* ---------- Einstellungen ---------- */
+$("#settingsBtn").onclick=()=>{
+  openSheet("Einstellungen",`
+    <div class="cityhead">Angemeldet als <b>${esc(state.user&&state.user.email||"")}</b></div>
+    <div class="secttl">Daten übernehmen</div>
+    <p class="hint">Füge hier die Daten aus deinem alten Tour-Atlas ein (Text kopieren & einfügen) oder wähle eine Backup-Datei.</p>
+    <textarea class="in" id="impText" placeholder='{"venues":[…],"places":[…]}' style="min-height:90px;font-family:monospace;font-size:12px"></textarea>
+    <div class="formbtns"><label class="btn" style="justify-content:center">📂 Datei wählen<input type="file" id="impFile" accept=".json,application/json" hidden></label><button class="btn primary" id="impGo">Importieren</button></div>
+    <div class="secttl">Backup</div>
+    <p class="hint">Lädt alle deine Venues und Orte als Datei herunter.</p>
+    <div class="formbtns"><button class="btn" id="expGo">⬇ Backup herunterladen</button></div>
+    <div class="secttl">App installieren</div>
+    <p class="hint">iPhone: In Safari auf „Teilen“ → „Zum Home-Bildschirm“. Android: Im Chrome-Menü „App installieren“.</p>
+    <div class="formbtns"><button class="btn danger" id="logoutGo">Abmelden</button></div>`,"settings");
+  $("#impFile").onchange=async ev=>{const f=ev.target.files[0];if(f)$("#impText").value=await f.text()};
+  $("#impGo").onclick=async()=>{let obj;try{obj=JSON.parse($("#impText").value)}catch(_){toast("Das ist kein gültiger Daten-Text");return}
+    $("#impGo").disabled=true;$("#impGo").textContent="Importiere …";await importData(obj);closeSheet()};
+  $("#expGo").onclick=exportData;
+  $("#logoutGo").onclick=async()=>{await sb.auth.signOut();location.reload()};
+};
+
+/* ---------- Login ---------- */
+let authMode="login";
+function renderAuth(msg){
+  $("#auth").classList.add("on");
+  $("#authTitle").textContent=authMode==="login"?"Anmelden":authMode==="signup"?"Konto erstellen":"Passwort zurücksetzen";
+  $("#authPw").style.display=authMode==="reset"?"none":"";
+  $("#authGo").textContent=authMode==="login"?"Anmelden":authMode==="signup"?"Registrieren":"Link senden";
+  $("#authSwitch").innerHTML=authMode==="login"?'Noch kein Konto? <a href="#" data-m="signup">Registrieren</a> · <a href="#" data-m="reset">Passwort vergessen</a>':'<a href="#" data-m="login">Zurück zur Anmeldung</a>';
+  $("#authMsg").textContent=msg||"";
+}
+$("#authSwitch").addEventListener("click",e=>{const a=e.target.closest("[data-m]");if(!a)return;e.preventDefault();authMode=a.dataset.m;renderAuth()});
+$("#authForm").onsubmit=async e=>{
+  e.preventDefault();
+  const email=$("#authEmail").value.trim(),pw=$("#authPw").value;
+  const redirect=location.origin+location.pathname;
+  $("#authGo").disabled=true;
+  try{
+    if(authMode==="login"){const {error}=await sb.auth.signInWithPassword({email,password:pw});if(error)throw error}
+    else if(authMode==="signup"){if(pw.length<8)throw new Error("Passwort bitte mit mindestens 8 Zeichen");
+      const {data,error}=await sb.auth.signUp({email,password:pw,options:{emailRedirectTo:redirect}});if(error)throw error;
+      if(!data.session){authMode="login";renderAuth("Fast geschafft! Bestätige deine E-Mail über den Link, den wir dir gerade geschickt haben – danach hier anmelden.")}}
+    else{const {error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:redirect});if(error)throw error;authMode="login";renderAuth("Wir haben dir einen Link zum Zurücksetzen geschickt.")}
+  }catch(err){
+    const m=String(err.message||err);
+    $("#authMsg").textContent=/Invalid login/i.test(m)?"E-Mail oder Passwort falsch.":/not confirmed/i.test(m)?"Bitte bestätige zuerst deine E-Mail-Adresse.":m;
+  }finally{$("#authGo").disabled=false}
+};
+async function onSession(session){
+  if(session&&session.user){
+    const first=!state.user||state.user.id!==session.user.id;
+    state.user=session.user;$("#auth").classList.remove("on");
+    if(first){state.places=[];state.venues=[];loadAll()}
+  }else{state.user=null;renderAuth()}
+}
+sb.auth.onAuthStateChange(async(ev,session)=>{
+  if(ev==="PASSWORD_RECOVERY"){const pw=prompt("Neues Passwort (mind. 8 Zeichen):");if(pw&&pw.length>=8){const {error}=await sb.auth.updateUser({password:pw});toast(error?error.message:"Passwort geändert")}}
+  onSession(session);
+});
+
+/* ---------- Render ---------- */
+function renderAll(){renderMap();renderLegend();renderCatFilter();renderPlaces();renderVenues();refreshCitySheet();refreshTourSheet()}
+
+/* ---------- Start ---------- */
+initMap();
+renderAll();
+sb.auth.getSession().then(({data})=>onSession(data.session));
+if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}))}

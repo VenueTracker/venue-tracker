@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>Venue Tracker</title>
+<meta name="theme-color" content="#0b131c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Venue Tracker">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>Venue<span>·</span>Tracker</h1>
+    <div class="status" id="status">Lade …</div>
+    <button class="hbtn" id="settingsBtn" aria-label="Einstellungen">⚙</button>
+  </header>
+  <main>
+    <section class="view active" id="view-map">
+      <div id="map"></div>
+      <div class="map-fallback" id="mapFallback">Die Karte konnte nicht geladen werden (offline?).<br>Deine Listen unter „Orte“ und „Venues“ funktionieren trotzdem.</div>
+      <div class="mapsearch" id="mapSearch"><input class="search" id="qMap" list="cityList" placeholder="🔍 Stadt oder Adresse suchen …" autocomplete="off"><button class="mapbtn" id="nearBtn" aria-label="In der Nähe">📍</button></div>
+      <div class="tourbar" id="tourbar"><span id="tourbarText"></span><button id="tourbarList">Liste</button><button id="tourbarClose">✕</button></div>
+      <div class="legend" id="legend"></div>
+      <div class="pickbar" id="pickbar"><span>Tippe genau auf die Stelle – du kannst vorher zoomen</span><button id="pickCancel">Abbrechen</button></div>
+    </section>
+    <section class="view" id="view-places">
+      <div class="toolbar">
+        <input class="search" id="qPlaces" placeholder="Stadt, Name oder Notiz suchen …" autocomplete="off">
+        <div class="chips" id="catFilter"></div>
+      </div>
+      <div id="placesList"></div>
+    </section>
+    <section class="view" id="view-venues">
+      <div class="toolbar">
+        <input class="search" id="qVenues" placeholder="Venue, Stadt oder Produktion suchen …" autocomplete="off">
+      </div>
+      <div class="stats" id="venueStats"></div>
+      <div id="prodPanel"></div>
+      <div id="venuesList"></div>
+    </section>
+  </main>
+  <button class="fab" id="fab" aria-label="Neu">+</button>
+  <nav class="tabs">
+    <button data-tab="map" class="active"><b>🗺</b>Karte</button>
+    <button data-tab="places"><b>📍</b>Orte</button>
+    <button data-tab="venues"><b>🎤</b>Venues</button>
+  </nav>
+</div>
+
+<div class="scrim" id="scrim"></div>
+<div class="sheet" id="sheet">
+  <div class="grab"></div>
+  <div class="sh"><h2 id="sheetTitle"></h2><button class="x" id="sheetClose" aria-label="Schließen">✕</button></div>
+  <div class="sc" id="sheetBody"></div>
+</div>
+<div class="dialog" id="dialog"><p id="dialogText"></p><div class="formbtns"><button class="btn" id="dlgNo">Abbrechen</button><button class="btn danger" id="dlgYes">Löschen</button></div></div>
+<div class="toast" id="toast"></div>
+<datalist id="cityList"></datalist>
+<datalist id="prodList"></datalist>
+
+
+<div class="auth on" id="auth">
+  <form class="authcard" id="authForm">
+    <h1>Venue<span>·</span>Tracker</h1>
+    <h2 id="authTitle">Anmelden</h2>
+    <input class="in" id="authEmail" type="email" placeholder="E-Mail" autocomplete="email" required>
+    <input class="in" id="authPw" type="password" placeholder="Passwort" autocomplete="current-password">
+    <button class="btn v" id="authGo" type="submit">Anmelden</button>
+    <div class="authmsg" id="authMsg"></div>
+    <div class="authswitch" id="authSwitch"></div>
+  </form>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<script src="config.js"></script>
+<script src="gazetteer.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
