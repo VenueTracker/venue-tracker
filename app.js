@@ -69,13 +69,14 @@ let flushing=false;
 async function flushOutbox(){
   if(flushing||!state.user)return; flushing=true;
   try{
-    let ob=lsGet(outboxKey(),[]);
-    while(ob.length&&navigator.onLine){
+    for(;;){
+      const ob=lsGet(outboxKey(),[]); // jedes Mal neu lesen – sonst gehen Änderungen verloren, die während des Speicherns dazukommen
+      if(!ob.length||!navigator.onLine)break;
       const it=ob[0];let error;
       if(it.op==="put"){({error}=await sb.from(it.kind).upsert({id:it.id,data:it.data,updated_at:new Date().toISOString()}))}
       else{({error}=await sb.from(it.kind).delete().eq("id",it.id))}
       if(error){console.warn(error);if(/JWT|auth/i.test(error.message||""))break; toast("Speichern fehlgeschlagen: "+(error.message||"unbekannt"));break}
-      ob.shift();lsSet(outboxKey(),ob);
+      const cur=lsGet(outboxKey(),[]);if(cur.length&&cur[0].id===it.id&&cur[0].op===it.op&&cur[0].kind===it.kind)cur.shift();lsSet(outboxKey(),cur);
     }
   }finally{flushing=false;countStatus()}
 }
