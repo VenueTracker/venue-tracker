@@ -317,3 +317,14 @@ nav.tabs button[hidden]{display:none}
 .uname{font-size:13px;color:#7d8fa1;font-weight:600;max-width:40vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .uname:empty{display:none}
 .status:empty{display:none}
+
+/* Freunde */
+.uname{cursor:pointer;position:relative;padding:4px 2px}
+.uname.req::after{content:"";position:absolute;top:2px;right:-6px;width:8px;height:8px;border-radius:50%;background:#e0565b;box-shadow:0 0 0 2px #0b131c}
+#fq{margin:4px 0 10px}
+.flist{display:flex;flex-direction:column;gap:6px;margin-bottom:12px}
+.frow{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.07)}
+.fav{width:32px;height:32px;border-radius:50%;background:#2a3a4d;color:#c9a7ff;display:grid;place-items:center;font-weight:700;flex:none}
+.fn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.ftag{font-size:12.5px;color:#9fb0c2}
+.fempty{color:#7d8fa1;font-size:13.5px;padding:6px 2px 12px}

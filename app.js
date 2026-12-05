@@ -623,6 +623,7 @@ document.addEventListener("click",async e=>{
   else if(act==="newVenueIn"&&currentCity){const g=currentCity;openVenueForm(null,g)}
   else if(act==="endTour"){endTourDlg()}
   else if(act==="changeName"){openNameSheet(false)}
+  else if(act==="openFriends"){openFriends()}
   else if(act==="trackOther"){const c=state.catalog.find(x=>x.id===id);if(c)openTrackForm({kind:"osm",o:{name:c.name,lat:c.lat,lng:c.lng,address:c.address||"",city:c.city||"",country:c.country||""},d:0},null)}
   else if(act==="addGig"){
     const box=b.closest(".addgig");const v=state.venues.find(x=>x.id===id);if(!v)return;
@@ -839,7 +840,7 @@ document.addEventListener("click",async e=>{
 $("#settingsBtn").onclick=()=>{
   openSheet("Einstellungen",`
     <div class="cityhead">Angemeldet als <b>${esc(getUsername()||"–")}</b> · ${esc(state.user&&state.user.email||"")}</div>
-    <div class="formbtns" style="margin:0 0 10px"><button class="btn" data-act="changeName">Benutzernamen ändern</button></div>
+    <div class="formbtns" style="margin:0 0 10px"><button class="btn" data-act="changeName">Benutzernamen ändern</button><button class="btn v" data-act="openFriends">👥 Freunde</button></div>
     <div class="secttl">Daten übernehmen</div>
     <p class="hint">Füge hier die Daten aus deinem alten Tour-Atlas ein (Text kopieren & einfügen) oder wähle eine Backup-Datei.</p>
     <textarea class="in" id="impText" placeholder='{"venues":[…],"places":[…]}' style="min-height:90px;font-family:monospace;font-size:12px"></textarea>
@@ -922,11 +923,62 @@ function openNameSheet(first){
     await setUsernameMeta(u);closeSheet();toast("Hallo "+u+"!");};
 }
 
+/* ---------- Freunde ---------- */
+let friends=[]; // {friendship_id,other_id,username,status,incoming}
+async function loadFriends(){
+  const {data,error}=await sb.rpc("my_friends");
+  if(error){console.warn(error);friends=[];return false}
+  friends=data||[];renderFriendBadge();return true;
+}
+function renderFriendBadge(){const n=friends.filter(f=>f.status==="pending"&&f.incoming).length;const el=$("#uname");if(el)el.classList.toggle("req",n>0)}
+function friendRow(f){
+  const btns=f.status==="accepted"?`<button class="btn sm" data-fr="remove" data-fid="${f.friendship_id}">Entfernen</button>`
+    :f.incoming?`<button class="btn sm" data-fr="decline" data-fid="${f.friendship_id}">Ablehnen</button><button class="btn sm v" data-fr="accept" data-fid="${f.friendship_id}">Annehmen</button>`
+    :`<button class="btn sm" data-fr="cancel" data-fid="${f.friendship_id}">Zurückziehen</button>`;
+  return `<div class="frow"><span class="fav">${esc((f.username||"?").slice(0,1).toUpperCase())}</span><span class="fn">${esc(f.username)}</span>${btns}</div>`;
+}
+function friendsHtml(){
+  const inc=friends.filter(f=>f.status==="pending"&&f.incoming),out=friends.filter(f=>f.status==="pending"&&!f.incoming),acc=friends.filter(f=>f.status==="accepted");
+  return `${inc.length?`<div class="secttl">📨 Anfragen an dich</div><div class="flist">${inc.map(friendRow).join("")}</div>`:""}
+    <div class="secttl">👥 Freunde${acc.length?` (${acc.length})`:""}</div><div class="flist">${acc.map(friendRow).join("")||`<div class="fempty">Noch keine Freunde – such oben nach einem Benutzernamen.</div>`}</div>
+    ${out.length?`<div class="secttl">⏳ Gesendete Anfragen</div><div class="flist">${out.map(friendRow).join("")}</div>`:""}`;
+}
+async function openFriends(){
+  openSheet(getUsername()||"Freunde",`<div class="cityhead">Dein Benutzername: <b>${esc(getUsername()||"–")}</b></div>
+    <input class="in" id="fq" placeholder="🔍 Benutzer suchen …" autocomplete="off" autocapitalize="off">
+    <div id="fres"></div><div id="fbox"><div class="fempty">Lade …</div></div>`,"friends");
+  let tm=null;$("#fq").oninput=()=>{clearTimeout(tm);tm=setTimeout(searchUsers,300)};
+  const ok=await loadFriends();
+  $("#fbox").innerHTML=ok?friendsHtml():`<div class="fempty">Freunde sind in der Datenbank noch nicht eingerichtet.</div>`;
+}
+async function searchUsers(){
+  const q=$("#fq").value.trim();const box=$("#fres");if(!box)return;
+  if(q.length<2){box.innerHTML="";return}
+  const {data,error}=await sb.rpc("search_users",{q});
+  if(error){box.innerHTML=`<div class="fempty">Suche nicht möglich.</div>`;return}
+  if(!data.length){box.innerHTML=`<div class="fempty">Niemand mit „${esc(q)}“ gefunden.</div>`;return}
+  box.innerHTML=`<div class="flist">`+data.map(u=>{const f=friends.find(x=>x.other_id===u.id);
+    const b=!f?`<button class="btn sm v" data-fr="add" data-uid="${u.id}">+ Anfrage</button>`
+      :f.status==="accepted"?`<span class="ftag">✓ Freund</span>`
+      :f.incoming?`<button class="btn sm v" data-fr="accept" data-fid="${f.friendship_id}">Annehmen</button>`:`<span class="ftag">Angefragt</span>`;
+    return `<div class="frow"><span class="fav">${esc(u.username.slice(0,1).toUpperCase())}</span><span class="fn">${esc(u.username)}</span>${b}</div>`}).join("")+`</div>`;
+}
+document.addEventListener("click",async e=>{const b=e.target.closest("[data-fr]");if(!b)return;const a=b.dataset.fr,fid=+b.dataset.fid;b.disabled=true;let error;
+  if(a==="add"){({error}=await sb.from("friendships").insert({requester:state.user.id,addressee:b.dataset.uid}));if(!error)toast("Anfrage gesendet")}
+  else if(a==="accept"){({error}=await sb.from("friendships").update({status:"accepted"}).eq("id",fid));if(!error)toast("Ihr seid jetzt befreundet 🎉")}
+  else{const f=friends.find(x=>x.friendship_id===fid);
+    if(a==="remove"&&!await confirmDlg(`${f?f.username:"Freund"} wirklich aus deinen Freunden entfernen?`,"Entfernen")){b.disabled=false;return}
+    ({error}=await sb.from("friendships").delete().eq("id",fid));}
+  if(error){toast(/duplicate|unique/i.test(error.message)?"Es gibt schon eine Anfrage zwischen euch":"Fehler: "+error.message);b.disabled=false;return}
+  await loadFriends();if($("#fbox"))$("#fbox").innerHTML=friendsHtml();if($("#fq")&&$("#fq").value.trim())searchUsers();
+});
+$("#uname").onclick=()=>openFriends();
+
 async function onSession(session){
   if(session&&session.user){
     const first=!state.user||state.user.id!==session.user.id;
     state.user=session.user;$("#auth").classList.remove("on");renderUname();
-    if(first){state.places=[];state.venues=[];loadAll();ensureUsername()}
+    if(first){state.places=[];state.venues=[];loadAll();ensureUsername();loadFriends()}
   }else{state.user=null;renderUname();renderAuth()}
 }
 sb.auth.onAuthStateChange(async(ev,session)=>{
