@@ -522,19 +522,20 @@ function showTrackPop(opts,me){
 }
 async function openVenueHere(me){let cp=null;try{const rg=await reverseGeocode(me.lat,me.lng);if(rg.city)cp={city:rg.city,country:rg.country}}catch(_){}
   openVenueForm(null,cp,{lat:me.lat,lng:me.lng,coordSrc:"pick"})}
-async function openTrackForm(opt,me){
+async function openTrackForm(opt,me,pre){
+  pre=pre||{};
   let v;
   if(opt.kind==="known")v=opt.v;
   else{const o=opt.o;let city=o.city,country=o.country||"",address=o.address;
     try{const rg=await reverseGeocode(o.lat,o.lng);city=city||rg.city;country=country||rg.country;address=address||rg.address}catch(_){}
     v={id:uid(),name:o.name,city:city||"",country:country||"",address:address||"",notes:"",gigs:[],lat:o.lat,lng:o.lng,coordSrc:"geo",createdAt:Date.now(),_new:true}}
-  const t=today();const dup=(v.gigs||[]).some(g=>g.date===t);
+  const t=pre.date||today();const dup=(v.gigs||[]).some(g=>g.date===t);
   openSheet("Einsatz tracken",`<form id="tf" autocomplete="off">
     <div class="trk-head"><div class="ico" style="background:#7b3fd11f">🎤</div><div><b>${esc(v.name)}</b><small>${esc([v.address,v.city,v.country].filter(Boolean).join(", "))}${v._new?" · neue Venue":` · bisher ${(v.gigs||[]).length}×`}</small></div></div>
     ${v._new&&(!v.city||!v.country)?`<div class="row"><div><label class="f">Stadt *</label><input class="in" name="city" value="${esc(v.city)}" required></div><div><label class="f">Land *</label><input class="in" name="country" value="${esc(v.country)}" required></div></div>`:""}
     <label class="f">Datum</label><input class="in" type="date" name="date" value="${t}">
-    ${dup?`<div class="trk-warn">Für heute ist hier schon ein Einsatz eingetragen.</div>`:""}
-    <label class="f">Produktion / Tour</label>${prodFieldHtml('name="production"')}<label class="f">👥 Mit dabei</label>${crewFieldHtml()}
+    ${dup?`<div class="trk-warn">Für ${pre.date?"diesen Tag":"heute"} ist hier schon ein Einsatz eingetragen.</div>`:""}
+    <label class="f">Produktion / Tour</label>${pre.production&&pre.production!==getCurrentTour()?prodFieldHtml('name="production"',"single",pre.production):prodFieldHtml('name="production"')}<label class="f">👥 Mit dabei</label>${crewFieldHtml(pre.crew)}
     <label class="f">Notiz (optional)</label><input class="in" name="note" placeholder="z. B. Aufbau, Probe, Show">
     <div class="formbtns"><button type="button" class="btn" data-edit>Venue bearbeiten</button><button type="submit" class="btn v">✓ Einsatz speichern</button></div>
   </form>`,"form");
@@ -548,7 +549,7 @@ async function openTrackForm(opt,me){
     const crew=readCrew(form);
     out.gigs=[...(v.gigs||[]),{id:uid(),date:val.date||t,production,note:(val.note||"").trim(),kind,with:crew}];
     afterGigSaved(kind,production,crew);
-    try{await save("venues",out);openVenues.add(out.id);openCountries.add(out.country);closeSheet();toast(`✓ ${out.name}: jetzt ${out.gigs.length}×`)}catch(_){}
+    try{await save("venues",out);notifyCrew(out,out.gigs[out.gigs.length-1]);openVenues.add(out.id);openCountries.add(out.country);closeSheet();toast(`✓ ${out.name}: jetzt ${out.gigs.length}×`)}catch(_){}
   };
 }
 
@@ -575,6 +576,12 @@ function prodFieldHtml(attr,mode,val){
     <small class="pfhint">${mode==="tour"?"Die Tour bleibt bei den nächsten Einträgen drin, bis du „Tour vorbei“ drückst.":t?`Nur dieser Eintrag – die Tour „${esc(t)}“ läuft weiter.`:"Wird nur für diesen Eintrag gespeichert."}</small></div>`;
 }
 function prodKind(container){const el=container.querySelector("[data-prodfield]");return el?el.dataset.kind:"single"}
+// „Mit dabei“-Freunde benachrichtigen
+function notifyCrew(v,gig){
+  const crew=(gig.with||[]);if(!crew.length||!navigator.onLine)return;
+  const data={venue_name:v.name,city:v.city,country:v.country,address:v.address||"",lat:v.lat,lng:v.lng,date:gig.date,production:gig.production,kind:gig.kind||"single"};
+  sb.from("notifications").insert(crew.map(c=>({user_id:c.id,actor:state.user.id,type:"tagged",data}))).then(({error})=>{if(error)console.warn("Benachrichtigung nicht gesendet",error)});
+}
 function afterGigSaved(kind,production,crew){
   if(kind==="tour"&&!getCurrentTour()&&production)setCurrentTour(production);
   if(kind==="tour")setTourCrew(crew||[]); // Kollegen der Tour für die nächsten Einträge merken
@@ -663,7 +670,7 @@ document.addEventListener("click",async e=>{
     const crew=readCrew(box);
     const n={...v,gigs:[...(v.gigs||[]),{id:uid(),date,production,note,kind,with:crew}]};
     afterGigSaved(kind,production,crew);
-    try{await save("venues",n);toast(`${v.name}: jetzt ${n.gigs.length}×`)}catch(_){}
+    try{await save("venues",n);notifyCrew(n,n.gigs[n.gigs.length-1]);toast(`${v.name}: jetzt ${n.gigs.length}×`)}catch(_){}
   }
   else if(act==="delGig"){
     const v=state.venues.find(x=>x.id===id);if(!v)return;const g=(v.gigs||[]).find(x=>x.id===b.dataset.gid);
@@ -794,7 +801,7 @@ function openVenueForm(v,cityPreset,carry){
       if(!out.name||!out.city||!out.country){toast("Name, Stadt und Land sind Pflicht");return}
       if(isNew&&val._gprod&&val._gprod.trim()){const kind=prodKind(form),crew=readCrew(form);out.gigs=[{id:uid(),date:val._gdate,production:val._gprod.trim(),note:"",kind,with:crew}];afterGigSaved(kind,val._gprod.trim(),crew)}
       if(out.lat==null){const m=findCity(out.city);if(m){out.lat=m.lat;out.lng=m.lng}}
-      try{await save("venues",out);openVenues.add(out.id);openCountries.add(out.country);toast(isNew&&!(out.gigs||[]).length?"Venue gespeichert – ohne Einsatz (keine Produktion eingetragen)":"Venue gespeichert");
+      try{await save("venues",out);if(isNew&&(out.gigs||[]).length)notifyCrew(out,out.gigs[0]);openVenues.add(out.id);openCountries.add(out.country);toast(isNew&&!(out.gigs||[]).length?"Venue gespeichert – ohne Einsatz (keine Produktion eingetragen)":"Venue gespeichert");
         if(currentCity&&norm(currentCity.city)===norm(out.city))openCity(currentCity);else closeSheet()}catch(_){}
     };
   };
@@ -1039,11 +1046,46 @@ function renderFeed(){
 document.addEventListener("click",e=>{const c=e.target.closest("[data-feed]");if(!c)return;const a=feed[+c.dataset.feed];if(!a||a.lat==null)return;
   setTab("map");setTimeout(()=>{flyTo({lat:a.lat,lng:a.lng},15)},80)});
 
+/* ---------- Benachrichtigungen ---------- */
+let notes=[];
+async function loadNotes(){
+  if(!state.user)return;
+  const {data,error}=await sb.rpc("my_notifications");if(error){console.warn(error);return}
+  notes=data||[];renderBell();
+}
+function renderBell(){const n=notes.filter(x=>!x.read_at).length;const b=$("#bellCnt");if(b){b.textContent=n>9?"9+":n;b.style.display=n?"":"none"}}
+function timeAgo(ts){const m=Math.round((Date.now()-new Date(ts))/60000);if(m<1)return "gerade eben";if(m<60)return `vor ${m} Min.`;const h=Math.round(m/60);if(h<24)return `vor ${h} Std.`;const d=Math.round(h/24);return d===1?"gestern":`vor ${d} Tagen`}
+function noteHtml(n,i){
+  const who=`<b>${esc(n.username||"Jemand")}</b>`,d=n.data||{};let txt="",btn="";
+  if(n.type==="tagged"){txt=`${who} hat dich bei <b>${esc(d.venue_name||"?")}</b>${d.city?` in ${esc(d.city)}`:""} als „mit dabei“ eingetragen.`;
+    const mine=(state.venues||[]).find(v=>v.lat!=null&&d.lat!=null&&(distKm(v,d)<0.15||(norm(v.name)===norm(d.venue_name)&&norm(v.city)===norm(d.city))));
+    const have=mine&&(mine.gigs||[]).some(g=>g.date===d.date);
+    btn=have?`<span class="ftag">✓ Bei dir eingetragen</span>`:`<button class="btn sm v" data-note-copy="${i}">Bei mir eintragen</button>`;
+    txt+=`<small class="nsub">${d.date?fmtDate(d.date):""}${d.production?` · ${esc(d.production)}`:""}</small>`}
+  else if(n.type==="friend_request"){txt=`${who} möchte mit dir befreundet sein.`;btn=`<button class="btn sm v" data-act="openFriends">Ansehen</button>`}
+  else if(n.type==="friend_accepted"){txt=`${who} hat deine Freundschaftsanfrage angenommen. 🎉`}
+  return `<div class="note ${n.read_at?"":"new"}"><span class="fav">${esc((n.username||"?").slice(0,1).toUpperCase())}</span><div class="nbody"><div>${txt}</div><small class="nt">${timeAgo(n.created_at)}</small></div>${btn?`<div class="nbtn">${btn}</div>`:""}</div>`;
+}
+async function openNotes(){
+  await loadNotes();
+  openSheet("Benachrichtigungen",notes.length?notes.map(noteHtml).join(""):`<div class="empty"><b>Alles ruhig</b>Hier erscheint es, wenn dich ein Freund als „mit dabei“ einträgt oder dir eine Anfrage schickt.</div>`,"notes");
+  const unread=notes.filter(x=>!x.read_at).map(x=>x.id);
+  if(unread.length){await sb.from("notifications").update({read_at:new Date().toISOString()}).in("id",unread);notes=notes.map(x=>({...x,read_at:x.read_at||new Date().toISOString()}));renderBell()}
+}
+document.addEventListener("click",e=>{const b=e.target.closest("[data-note-copy]");if(!b)return;const n=notes[+b.dataset.noteCopy];if(!n)return;const d=n.data||{};
+  const mine=state.venues.find(v=>v.lat!=null&&d.lat!=null&&(distKm(v,d)<0.15||(norm(v.name)===norm(d.venue_name)&&norm(v.city)===norm(d.city))));
+  const opt=mine?{kind:"known",v:mine,d:0}:{kind:"osm",o:{name:d.venue_name,lat:d.lat,lng:d.lng,address:d.address||"",city:d.city||"",country:d.country||""},d:0};
+  openTrackForm(opt,null,{date:d.date,production:d.production,crew:n.actor&&acceptedFriends().some(f=>f.other_id===n.actor)?[n.actor]:[]});
+});
+$("#bellBtn").onclick=()=>openNotes();
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&state.user)loadNotes()});
+setInterval(()=>{if(state.user&&!document.hidden)loadNotes()},60000);
+
 async function onSession(session){
   if(session&&session.user){
     const first=!state.user||state.user.id!==session.user.id;
     state.user=session.user;$("#auth").classList.remove("on");renderUname();
-    if(first){state.places=[];state.venues=[];loadAll();ensureUsername();loadFriends()}
+    if(first){state.places=[];state.venues=[];loadAll();ensureUsername();loadFriends();loadNotes()}
   }else{state.user=null;renderUname();renderAuth()}
 }
 sb.auth.onAuthStateChange(async(ev,session)=>{
