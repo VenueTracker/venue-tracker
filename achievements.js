@@ -21,13 +21,14 @@ function achStats(){
   const crewShows=gigs.filter(g=>(g.with||[]).length).length;
   const dirNames=new Set((state.directory||[]).map(d=>norm(d.name)+"|"+norm(d.city)));
   const bigArenas=vs.filter(v=>dirNames.has(norm(v.name)+"|"+norm(v.city))).length;
-  const outsideEurope=vs.some(v=>v.lat!=null&&(v.lat<34||v.lat>72||v.lng<-25||v.lng>45));
+  const outEU=v=>v.lat!=null&&isFinite(v.lat)&&(v.lat<34||v.lat>72||v.lng<-25||v.lng>45);
+  const outsideEurope=gigs.filter(g=>outEU(g.v)).length;
   const years=new Set(past.map(g=>g.date.slice(0,4))).size;
   const p=typeof myProfile!=="undefined"&&myProfile||{};
   const profileDone=!!(p.avatar_url&&(p.trades||[]).length&&p.hometown&&p.bio);
   return {venues:vs.length,gigs:gigs.length,tours:typeof tourCount==="function"?tourCount():0,countries,cities,
     friends:typeof acceptedFriends==="function"?acceptedFriends().length:0,maxSame,streak,km:Math.round(km),crewShows,bigArenas,
-    outsideEurope:outsideEurope?1:0,years,profileDone:profileDone?1:0};
+    outsideEurope,years,profileDone:profileDone?1:0};
 }
 
 /* Definitionen: key, Kennzahl, Stufen, Symbol, Name/Beschreibung DE+EN */
@@ -44,7 +45,7 @@ const ACH_DEFS=[
   {k:"crew",stat:"crewShows",steps:[10,50,100,250],ic:"users",de:["Teamplayer","Einsätze mit Kollegen eingetragen"],en:["Team player","shows logged with crew"]},
   {k:"arenas",stat:"bigArenas",steps:[10,30,50,100,200,300],ic:"arena",de:["Arena-Jäger","große Hallen aus dem Verzeichnis"],en:["Arena hunter","big venues from the directory"]},
   {k:"years",stat:"years",steps:[2,5,10,20],ic:"clock",de:["Urgestein","Jahre mit Einsätzen"],en:["Veteran","years with shows"]},
-  {k:"overseas",stat:"outsideEurope",steps:[1],ic:"globe",de:["Übersee","Show außerhalb Europas"],en:["Overseas","show outside Europe"]},
+  {k:"overseas",stat:"outsideEurope",steps:[1,25,50,250],ic:"globe",de:["Übersee","Shows außerhalb Europas"],en:["Overseas","shows outside Europe"]},
   {k:"profile",stat:"profileDone",steps:[1],ic:"check",de:["Visitenkarte","Profil komplett (Bild, Gewerk, Herkunft, Über mich)"],en:["Business card","profile complete (photo, trade, hometown, bio)"]}
 ];
 const ACH_FRIEND_STATS=new Set(["venues","gigs","tours","countries"]);
