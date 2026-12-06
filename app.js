@@ -593,7 +593,7 @@ function venueBodyInner(v){
       ${gigs.length?`<ul class="gigs">${gigs.map(g=>`<li><span class="d">${g.date?fmtDate(g.date):"–"}</span><span class="p">${esc(g.production||"–")}${g.note?`<small>${esc(g.note)}</small>`:""}${crewText(g)?`<small class="crew">${ic("users")} ${esc(crewText(g))}</small>`:""}</span><button data-act="gigEdit" data-id="${v.id}" data-gid="${g.id}" aria-label="Einsatz bearbeiten" title="Datum, Halle oder Produktion ändern">${ic("edit")}</button><button data-act="editCrew" data-id="${v.id}" data-gid="${g.id}" aria-label="Kollegen bearbeiten" title="Kollegen hinzufügen">${ic("users")}</button><button data-act="delGig" data-id="${v.id}" data-gid="${g.id}" aria-label="Einsatz löschen">✕</button></li>`).join("")}</ul>`:`<div class="meta" style="color:var(--muted);font-size:13px">Noch keine Einsätze eingetragen.</div>`}
       ${v.notes?`<div class="notes" style="font-size:13.5px;margin-top:8px;white-space:pre-wrap">${esc(v.notes)}</div>`:""}
       <div class="addgig" data-vid="${v.id}">
-        <div class="row"><input class="in" type="date" data-f="date" value="${today()}" title="Datum"><input class="in" type="date" data-f="date2" title="bis (mehrere Tage, optional)"></div><div class="dinfo" data-f="dinfo"></div>${prodFieldHtml('data-f="production"')}${acceptedFriends().length?`<div class="crewlbl">${ic("users")} Mit dabei</div>${crewFieldHtml()}`:""}
+        <div class="row"><input class="in" type="date" data-f="date" value="${today()}" title="Datum"><input class="in" type="date" data-f="date2" title="bis (mehrere Tage, optional)"></div><div class="dinfo" data-f="dinfo"></div>${prodFieldHtml('data-f="production"',"single","")}${acceptedFriends().length?`<div class="crewlbl">${ic("users")} Mit dabei</div>${crewFieldHtml()}`:""}
         <input class="in" data-f="note" placeholder="Notiz (optional)" style="margin-top:6px">
         <div class="actions"><button class="btn v" data-act="addGig" data-id="${v.id}">+ Einsatz eintragen</button><button class="btn" data-act="multiGig" data-id="${v.id}">${ic("inbox")} Mehrere Termine</button>
         <a class="btn" href="${esc(mapsLink(v.name,v.address,v.city,v.country))}" target="_blank" rel="noopener">↗ Maps</a>
@@ -883,7 +883,7 @@ document.addEventListener("click",async e=>{
   else if(act==="shareInvite"){shareInvite()}
   else if(act==="inviteQR"){showInviteQR()}
   else if(act==="qrSave"){saveInviteQR()}
-  else if(act==="openImport"){openImport()}
+  else if(act==="openImport"){impText="";impOpts={...impOpts,prod:"",crew:[]};openImport()}
   else if(act==="quickNew"){openVenueForm(null,null,null,{_gdate:addDays(today(),-1),_kind:"single"})}
   else if(act==="impParse"){parseImport()}
   else if(act==="impBack"){openImport()}
@@ -1102,7 +1102,7 @@ let mgRows=[],mgVid=null;
 function openMultiGig(vid){
   const v=state.venues.find(x=>x.id===vid);if(!v)return;mgVid=vid;
   const last=[...(v.gigs||[])].sort((a,b)=>(b.date||"").localeCompare(a.date||""))[0];
-  mgRows=[{date:"",production:last?last.production||"":""},{date:"",production:last?last.production||"":""},{date:"",production:last?last.production||"":""}];
+  mgRows=[{date:"",production:""},{date:"",production:""},{date:"",production:""}];
   const prods=allProductions().map(p=>p.name).filter(n=>n!=="ohne Produktion");
   openSheet(`Termine in ${v.name}`,`<div id="mg">
     <p class="hint">Trag hier beliebig viele <b>einzelne Termine</b> in <b>${esc(v.name)}</b> ein – jeder mit eigenem Datum und eigener Produktion. Leere Zeilen werden ignoriert.</p>
