@@ -2003,6 +2003,13 @@ function tourCount(){const m=new Map();
   return [...m.values()].filter(e=>e.t||(e.n>=2&&!e.s)).length}
 function ownStats(){const gigs=state.venues.reduce((a,v)=>a+(v.gigs||[]).length,0);return {venues:state.venues.filter(hasGigs).length,gigs,countries:new Set(state.venues.filter(hasGigs).map(v=>v.country)).size,tours:tourCount()}}
 function chipsHtml(list){return (list||[]).length?`<div class="pchips">${list.map(x=>`<span class="pchip">${esc(x)}</span>`).join("")}</div>`:""}
+/* Besondere Profil-Abzeichen (von Hand vergeben) */
+const SPECIAL_BADGES={
+  "5186785d-03ec-49e9-abd7-cce104db65a8":[{k:"dev",de:"App-Entwickler",en:"App developer",ic:"edit"}]
+  // Pioniere (die ersten drei Nutzer) werden hier ergänzt: "<user-id>":[{k:"pioneer",n:1,de:"Pionier #1",en:"Pioneer #1",ic:"star"}]
+};
+function specialBadgesHtml(uid){const l=SPECIAL_BADGES[uid];if(!l||!l.length)return "";const en=typeof LANG!=="undefined"&&LANG==="en";
+  return `<div class="sbadges" data-noi18n>${l.map(b=>`<span class="sbadge ${b.k}" title="${b.k==="pioneer"?(en?"One of the first three users – thank you!":"Einer der ersten drei Nutzer – danke!"):""}">${ic(b.ic)} ${esc(en?b.en:b.de)}${b.k==="pioneer"?`<small>${en?"Thank you!":"Danke!"}</small>`:""}</span>`).join("")}</div>`}
 async function openProfile(uid){
   if(!uid)return;const mine=uid===state.user.id;
   openSheet(mine?"Mein Profil":"Profil",`<div class="fempty">Lade …</div>`,"profile");
@@ -2013,7 +2020,7 @@ async function openProfile(uid){
   const full=mine||p.is_friend;
   let h=`<div class="profilecard">
     <div class="pav">${avatarHtml(p.avatar_url,p.username,"big")}${mine?`<label class="pavbtn" title="Profilbild ändern">${ic("camera")}<input type="file" accept="image/*" id="avFile" hidden></label>`:""}</div>
-    <div class="pname">${esc(p.username)}</div>
+    <div class="pname">${esc(p.username)}</div>${specialBadgesHtml(uid)}
     ${full&&p.hometown?`<div class="psub">${ic("pin")} aus ${esc(p.hometown)}</div>`:`<div class="psub"></div>`}
     ${full&&p.employment?`<div class="psub">${ic("briefcase")} ${p.employment==="freelance"?"Selbstständig":(p.company?`bei <b>${esc(p.company)}</b>`:"Bei einer Firma angestellt")+(p.employment==="both"?" · nebenbei selbstständig":"")}</div>`:""}
     ${full&&p.instagram?`<a class="insta" href="https://www.instagram.com/${encodeURIComponent(p.instagram)}/" target="_blank" rel="noopener">${ic("instagram")} @${esc(p.instagram)}</a>`:""}</div>`;

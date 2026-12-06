@@ -763,3 +763,10 @@ input[type=date].set{border-color:rgba(180,140,255,.6)}
 .mgrow input[type=date]{flex:0 0 42%}.mgrow input[data-mf=production]{flex:1;min-width:0}
 .mgdel{flex:none;width:30px;height:30px;border-radius:50%;border:0;background:rgba(255,255,255,.07);color:var(--muted);cursor:pointer}
 .vbody .actions{flex-wrap:wrap}
+
+.sbadges{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin:6px 0 4px}
+.sbadge{display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:20px;font-size:12.5px;font-weight:800;letter-spacing:.02em}
+.sbadge .ic{width:14px;height:14px}
+.sbadge.dev{background:linear-gradient(120deg,#7b3fd1,#4a6cf7);color:#fff;box-shadow:0 0 0 1px rgba(255,255,255,.2),0 4px 14px rgba(123,63,209,.45)}
+.sbadge.pioneer{background:linear-gradient(120deg,#f1c04d,#e39b2d);color:#2a1700;box-shadow:0 0 0 1px rgba(255,255,255,.3),0 4px 14px rgba(241,192,77,.4)}
+.sbadge small{font-weight:700;opacity:.75;font-size:11px}
