@@ -34,7 +34,7 @@ function achStats(){
 const ACH_DEFS=[
   {k:"venues",stat:"venues",steps:[10,50,100,250,300,500],ic:"arena",de:["Venue-Sammler","Venues bespielt"],en:["Venue collector","venues played"]},
   {k:"gigs",stat:"gigs",steps:[10,50,200,500,1000,5000],ic:"ticket",de:["Showtime","Einsätze eingetragen"],en:["Showtime","shows logged"]},
-  {k:"tours",stat:"tours",steps:[1,3,10,25,50],ic:"route",de:["Tourhund","Touren gefahren"],en:["Road dog","tours done"]},
+  {k:"tours",stat:"tours",steps:[5,10,50,100,200],ic:"route",de:["Tourhund","Touren gefahren"],en:["Road dog","tours done"]},
   {k:"countries",stat:"countries",steps:[2,5,10,20,30],ic:"globe",de:["Grenzgänger","Länder"],en:["Border crosser","countries"]},
   {k:"cities",stat:"cities",steps:[10,25,50,100,200],ic:"map",de:["Städtetrip","Städte"],en:["City hopper","cities"]},
   {k:"friends",stat:"friends",steps:[1,5,10,25,50],ic:"users",de:["Crew-Netzwerk","Freunde in der App"],en:["Crew network","friends in the app"]},
