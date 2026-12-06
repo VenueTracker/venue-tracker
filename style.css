@@ -673,3 +673,11 @@ header .verbadge{margin-right:auto}
 .fbreply{margin-top:8px}
 .fav.vt{background:#7b3fd1;color:#fff;display:grid;place-items:center}.fav.vt svg{width:16px;height:16px}
 .fbmsg{display:block;margin:6px 0 2px;padding:8px 10px;border-radius:10px;background:rgba(123,63,209,.14);border:1px solid rgba(180,140,255,.25);white-space:pre-wrap}
+
+.qrwrap{text-align:center}
+.qrcard{display:inline-flex;flex-direction:column;align-items:center;gap:6px;background:#fff;color:#111;border-radius:20px;padding:16px 16px 12px;margin:6px auto 4px;box-shadow:0 8px 30px rgba(0,0,0,.35)}
+.qrcard svg{width:min(68vw,280px);height:auto;display:block}
+.qrname{display:flex;align-items:center;gap:6px;font-size:16px;color:#2a1250}.qrname svg{width:18px;height:18px;color:#7b3fd1}
+.qrcard small{color:#7a6a99;font-size:12px}
+.qrhint{color:var(--muted);font-size:13.5px;line-height:1.45;margin:12px 6px 6px}
+.invrow{margin:0}.invrow .invbtn{flex:2}

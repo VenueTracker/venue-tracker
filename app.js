@@ -863,6 +863,8 @@ document.addEventListener("click",async e=>{
   else if(act==="changeName"){openNameSheet(false)}
   else if(act==="openFriends"){openFriends()}
   else if(act==="shareInvite"){shareInvite()}
+  else if(act==="inviteQR"){showInviteQR()}
+  else if(act==="qrSave"){saveInviteQR()}
   else if(act==="openImport"){openImport()}
   else if(act==="quickNew"){openVenueForm(null,null,null,{_gdate:addDays(today(),-1),_kind:"single"})}
   else if(act==="impParse"){parseImport()}
@@ -1619,6 +1621,33 @@ async function shareInvite(){
   try{await navigator.clipboard.writeText(text+"\n"+url);toast("Link kopiert – jetzt einfach verschicken")}catch(_){}
   const box=$("#invBox");if(box)box.innerHTML=`<input class="in" readonly value="${esc(url)}" onclick="this.select()">`;
 }
+/* QR-Code zum Einladen: Kollege scannt mit der Handykamera und landet direkt auf deinem Einladungslink */
+async function showInviteQR(){
+  const url=await myInviteLink();if(!url){toast("Einladungslinks sind in der Datenbank noch nicht eingerichtet");return}
+  if(typeof qrSvg!=="function"){toast("QR-Code gerade nicht verfügbar");return}
+  const me=getUsername();
+  openSheet("QR-Code zum Einladen",`<div class="qrwrap">
+    <div class="qrcard">${qrSvg(url,{quiet:3})}<div class="qrname">${ic("arena")} <b>${esc(me)}</b></div><small>Venue Tracker</small></div>
+    <p class="qrhint">Lass deinen Kollegen den Code mit der <b>Handykamera</b> scannen. Er landet direkt bei deiner Einladung – nach dem Registrieren seid ihr Freunde.</p>
+    <div class="formbtns"><button class="btn" data-act="qrSave">${ic("camera")} Als Bild</button><button class="btn v" data-act="shareInvite">Link teilen</button></div></div>`,"form");
+  // Bildschirm hell halten, damit die Kamera den Code gut erkennt
+  try{if(navigator.wakeLock)navigator.wakeLock.request("screen").catch(()=>{})}catch(_){}
+}
+async function saveInviteQR(){
+  const url=await myInviteLink();if(!url)return;const me=getUsername();
+  const W=1080,H=1350,c=document.createElement("canvas");c.width=W;c.height=H;const x=c.getContext("2d");
+  const g=x.createLinearGradient(0,0,W,H);g.addColorStop(0,"#1a0f2e");g.addColorStop(1,"#0d1824");x.fillStyle=g;x.fillRect(0,0,W,H);
+  const F="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
+  x.textAlign="center";x.fillStyle="#e9ddff";x.font=`700 56px ${F}`;x.fillText("Venue Tracker",W/2,150);
+  x.fillStyle="#cdb3ff";x.font=`500 40px ${F}`;x.fillText(`Einladung von ${me}`,W/2,215);
+  const m=qrMatrix(url),n=m.length,q=3,size=760,cell=Math.floor(size/(n+2*q)),qs=cell*(n+2*q),ox=(W-qs)/2,oy=290;
+  x.fillStyle="#fff";x.beginPath();x.roundRect?x.roundRect(ox-20,oy-20,qs+40,qs+40,36):x.rect(ox-20,oy-20,qs+40,qs+40);x.fill();
+  x.fillStyle="#111";for(let r=0;r<n;r++)for(let k=0;k<n;k++)if(m[r][k])x.fillRect(ox+(k+q)*cell,oy+(r+q)*cell,cell,cell);
+  x.fillStyle="#b9a6dc";x.font=`500 34px ${F}`;x.fillText("Mit der Handykamera scannen",W/2,oy+qs+110);
+  const blob=await new Promise(r=>c.toBlob(r,"image/png"));const file=new File([blob],"venue-tracker-einladung.png",{type:"image/png"});
+  try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:"Venue Tracker"});return}}catch(e){if(e&&e.name==="AbortError")return}
+  const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=file.name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500);toast("Bild gespeichert");
+}
 let authMode="login";
 function renderAuth(msg){
   $("#auth").classList.add("on");
@@ -1690,8 +1719,9 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if
 document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle("on",b.dataset.lang===LANG));
 
 /* ---------- Version & Neuigkeiten ---------- */
-const APP_VERSION="0.9.20";
+const APP_VERSION="0.9.21";
 const CHANGELOG=[
+ {v:"0.9.21",d:"06.12.2026",items:["QR-Code zum Freunde-Einladen: Kollege scannt mit der Handykamera und landet direkt bei deiner Einladung (auch als Bild zum Teilen)"]},
  {v:"0.9.20",d:"06.12.2026",items:["Feedback: Du bekommst eine Nachricht in der App, sobald dein Feedback erledigt ist"]},
  {v:"0.9.19",d:"06.12.2026",items:["„Leaflet“-Hinweis auf der Karte entfernt, Kartenquelle nur noch als kleines ⓘ"]},
  {v:"0.9.18",d:"06.12.2026",items:["Zoom-Knöpfe auf der Karte entfernt (überlappten mit dem +)"]},
@@ -1872,7 +1902,7 @@ async function openProfile(uid){
     if(p.bio)h+=`<div class="secttl">Über mich</div><div class="pbio">${esc(p.bio)}</div>`;
   }else h+=`<div class="fempty" style="text-align:center">Nur Freunde sehen das ganze Profil.</div>`;
   if(mine)h+=`<div class="formbtns"><button class="btn v" data-act="editProfile">Profil bearbeiten</button></div>
-    <div class="formbtns"><button class="btn" data-act="openFriends">${ic("users")} Freunde (${acceptedFriends().length})</button><button class="btn" data-act="shareInvite">Freunde einladen</button></div><div id="invBox"></div>`;
+    <div class="formbtns"><button class="btn" data-act="openFriends">${ic("users")} Freunde (${acceptedFriends().length})</button><button class="btn" data-act="shareInvite">Freunde einladen</button><button class="btn" data-act="inviteQR" aria-label="QR-Code zum Einladen">${ic("qr")} QR</button></div><div id="invBox"></div>`;
   else if(p.is_friend)h+=`<div class="secttl">${ic("users")} Gemeinsame Einsätze</div>${sharedGigsHtml(uid,p.username)}<div id="fof"></div>`;
   $("#sheetTitle").textContent=mine?"Mein Profil":p.username;$("#sheetBody").innerHTML=h;
   const fi=$("#avFile");if(fi)fi.onchange=()=>{if(fi.files[0])uploadAvatar(fi.files[0])};
@@ -1970,7 +2000,7 @@ function friendsHtml(){
 }
 async function openFriends(){
   openSheet(getUsername()||"Freunde",`<div class="cityhead">Dein Benutzername: <b>${esc(getUsername()||"–")}</b></div>
-    <button class="btn v invbtn" data-act="shareInvite">${ic("users")} Freunde einladen</button><div id="invBox"></div>
+    <div class="formbtns invrow"><button class="btn v invbtn" data-act="shareInvite">${ic("users")} Freunde einladen</button><button class="btn" data-act="inviteQR">${ic("qr")} QR-Code</button></div><div id="invBox"></div>
     <input class="in" id="fq" placeholder="Benutzer suchen …" autocomplete="off" autocapitalize="off">
     <div id="fres"></div><div id="fbox"><div class="fempty">Lade …</div></div>`,"friends");
   let tm=null;$("#fq").oninput=()=>{clearTimeout(tm);tm=setTimeout(searchUsers,300)};
