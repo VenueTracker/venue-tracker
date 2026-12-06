@@ -595,7 +595,7 @@ function venueBodyInner(v){
       <div class="addgig" data-vid="${v.id}">
         <div class="row"><input class="in" type="date" data-f="date" value="${today()}" title="Datum"><input class="in" type="date" data-f="date2" title="bis (mehrere Tage, optional)"></div><div class="dinfo" data-f="dinfo"></div>${prodFieldHtml('data-f="production"')}${acceptedFriends().length?`<div class="crewlbl">${ic("users")} Mit dabei</div>${crewFieldHtml()}`:""}
         <input class="in" data-f="note" placeholder="Notiz (optional)" style="margin-top:6px">
-        <div class="actions"><button class="btn v" data-act="addGig" data-id="${v.id}">+ Einsatz eintragen</button>
+        <div class="actions"><button class="btn v" data-act="addGig" data-id="${v.id}">+ Einsatz eintragen</button><button class="btn" data-act="multiGig" data-id="${v.id}">${ic("inbox")} Mehrere Termine</button>
         <a class="btn" href="${esc(mapsLink(v.name,v.address,v.city,v.country))}" target="_blank" rel="noopener">↗ Maps</a>
         <button class="btn" data-act="editVenue" data-id="${v.id}">Bearbeiten</button></div>
       </div>`;
@@ -872,6 +872,7 @@ document.addEventListener("click",async e=>{
     $("#stf").onsubmit=async ev=>{ev.preventDefault();const t=$("#stf").t.value.trim();if(!t)return;await setCurrentTour(t);toast("Gute Tour!");openProfile(state.user.id)}}
   else if(act==="editCrew"){openCrewEdit(id,b.dataset.gid,null)}
   else if(act==="gigEdit"){openGigEdit(id,b.dataset.gid)}
+  else if(act==="multiGig"){openMultiGig(id)}
   else if(act==="tourAddShow"){const p=allProductions().find(x=>x.name===b.dataset.p);if(!p)return;
     openVenueForm(null,null,null,{_gdate:p.last?addDays(p.last,1):today(),_gprod:p.name,_kind:"tour",_fixed:true,_crew:[]})}
   else if(act==="tourCrew"){openCrewEdit(null,null,b.dataset.p)}
@@ -1095,6 +1096,60 @@ function openVenueForm(v,cityPreset,carry,pre){
   };
   render();
 }
+
+/* ---------- Mehrere Einzeltermine in einer Venue auf einmal nachtragen ---------- */
+let mgRows=[],mgVid=null;
+function openMultiGig(vid){
+  const v=state.venues.find(x=>x.id===vid);if(!v)return;mgVid=vid;
+  const last=[...(v.gigs||[])].sort((a,b)=>(b.date||"").localeCompare(a.date||""))[0];
+  mgRows=[{date:"",production:last?last.production||"":""},{date:"",production:last?last.production||"":""},{date:"",production:last?last.production||"":""}];
+  const prods=allProductions().map(p=>p.name).filter(n=>n!=="ohne Produktion");
+  openSheet(`Termine in ${v.name}`,`<div id="mg">
+    <p class="hint">Trag hier beliebig viele <b>einzelne Termine</b> in <b>${esc(v.name)}</b> ein – jeder mit eigenem Datum und eigener Produktion. Leere Zeilen werden ignoriert.</p>
+    <datalist id="mgProds">${prods.map(p=>`<option value="${esc(p)}">`).join("")}</datalist>
+    <div id="mgRows"></div>
+    <div class="formbtns" style="margin:6px 0 10px"><button type="button" class="btn" data-mg="add">${ic("plus")} Termin</button><button type="button" class="btn" data-mg="paste">${ic("inbox")} Liste einfügen</button></div>
+    <div id="mgPaste" hidden><textarea class="in" id="mgText" rows="5" placeholder="12.03.2025 Musical X&#10;14.03.2025 Firmengala&#10;03/21/26 Konzert Y"></textarea>
+      <div class="formbtns" style="margin-top:6px"><button type="button" class="btn sm v" data-mg="parse">Übernehmen</button></div></div>
+    <label class="f">Art</label><div class="seg" id="mgKind"><button type="button" data-k="single" class="on">${ic("mic")} Einzeljob</button><button type="button" data-k="tour">${ic("ticket")} Tour</button></div>
+    <label class="f">${ic("users")} Mit dabei <small>(für alle Termine)</small></label>${crewFieldHtml([])}
+    <div class="formbtns" style="margin-top:12px"><button type="button" class="btn" data-mg="cancel">Abbrechen</button><button type="button" class="btn v" data-mg="save">Speichern</button></div>
+  </div>`,"form");
+  mgRender();
+}
+function mgRender(){
+  const box=$("#mgRows");if(!box)return;
+  box.innerHTML=mgRows.map((r,i)=>`<div class="mgrow" data-i="${i}"><input class="in" type="date" data-mf="date" value="${esc(r.date)}"><input class="in" data-mf="production" list="mgProds" placeholder="Produktion" value="${esc(r.production)}"><button type="button" class="mgdel" data-mg="del" aria-label="Zeile entfernen">✕</button></div>`).join("");
+  const n=mgRows.filter(r=>r.date&&r.production.trim()).length;const s=document.querySelector('[data-mg="save"]');if(s)s.textContent=n?`${n} Termin${n>1?"e":""} speichern`:"Speichern";
+}
+document.addEventListener("input",e=>{const r=e.target.closest(".mgrow");if(!r)return;const i=+r.dataset.i;mgRows[i][e.target.dataset.mf]=e.target.value;
+  const n=mgRows.filter(x=>x.date&&x.production.trim()).length;const s=document.querySelector('[data-mg="save"]');if(s)s.textContent=n?`${n} Termin${n>1?"e":""} speichern`:"Speichern"});
+document.addEventListener("click",async e=>{const b=e.target.closest("[data-mg]");if(!b)return;const a=b.dataset.mg;
+  if(a==="add"){const l=mgRows[mgRows.length-1]||{date:"",production:""};mgRows.push({date:l.date?addDays(l.date,1):"",production:l.production});mgRender();
+    const ins=$("#mgRows").querySelectorAll('[data-mf="date"]');ins[ins.length-1].focus()}
+  else if(a==="del"){const i=+b.closest(".mgrow").dataset.i;mgRows.splice(i,1);if(!mgRows.length)mgRows.push({date:"",production:""});mgRender()}
+  else if(a==="paste"){const p=$("#mgPaste");p.hidden=!p.hidden;if(!p.hidden)$("#mgText").focus()}
+  else if(a==="parse"){const lines=$("#mgText").value.split(/\n/).map(x=>x.trim()).filter(Boolean);const y=new Date().getFullYear();const fmt=detectDateFmt(lines);let ok=0;
+    const fallback=(mgRows.find(r=>r.production.trim())||{}).production||"";
+    mgRows=mgRows.filter(r=>r.date);
+    for(const l of lines){const d=parseDateIn(l,y,fmt);if(!d)continue;const prod=(d.src||l).replace(d.raw," ").replace(/^[\s–—\-|,:;]+|[\s–—\-|,:;]+$/g,"").trim();mgRows.push({date:d.date,production:prod||fallback});ok++}
+    if(!mgRows.length)mgRows.push({date:"",production:fallback});
+    mgRender();$("#mgPaste").hidden=true;$("#mgText").value="";toast(ok?`${ok} Termin${ok>1?"e":""} übernommen`:"Kein Datum erkannt")}
+  else if(a==="cancel"){const v=state.venues.find(x=>x.id===mgVid);closeSheet();if(v)openVenueDetail(v.id)}
+  else if(a==="save"){const v=state.venues.find(x=>x.id===mgVid);if(!v)return;
+    const kind=($("#mgKind .on")||{dataset:{k:"single"}}).dataset.k;const crew=readCrew($("#mg"));
+    const rows=mgRows.filter(r=>r.date&&r.production.trim());if(!rows.length){toast("Bitte mindestens ein Datum mit Produktion eintragen");return}
+    const add=[];for(const r of rows){const p=r.production.trim();if((v.gigs||[]).some(g=>g.date===r.date&&g.production===p)||add.some(g=>g.date===r.date&&g.production===p))continue;
+      add.push({id:uid(),date:r.date,production:p,note:"",kind,with:crew})}
+    if(!add.length){toast("Diese Termine gibt es schon");return}
+    b.disabled=true;b.textContent="Speichere …";
+    try{const n={...v,gigs:[...(v.gigs||[]),...add]};await save("venues",n);
+      const recent=add.filter(g=>g.date>=addDays(today(),-10));if(crew.length)recent.forEach(g=>notifyCrew(n,g));
+      openVenues.add(v.id);closeSheet();toast(`${v.name}: ${add.length} Termin${add.length>1?"e":""} eingetragen · jetzt ${n.gigs.length}×`)}
+    catch(_){b.disabled=false;b.textContent="Speichern"}}
+  else if(e.target.closest("#mgKind [data-k]")){}
+});
+document.addEventListener("click",e=>{const b=e.target.closest("#mgKind [data-k]");if(!b)return;$("#mgKind").querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b))});
 
 /* ---------- Einzelnen Einsatz bearbeiten (Datum, Halle, Produktion, Notiz) ---------- */
 function openGigEdit(vid,gid){
@@ -1774,8 +1829,9 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if
 document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle("on",b.dataset.lang===LANG));
 
 /* ---------- Version & Neuigkeiten ---------- */
-const APP_VERSION="0.9.29";
+const APP_VERSION="0.9.30";
 const CHANGELOG=[
+ {v:"0.9.30",d:"06.12.2026",items:["Mehrere Termine in einer Venue auf einmal nachtragen – jeder mit eigenem Datum und eigener Produktion, auch als Liste zum Einfügen"]},
  {v:"0.9.29",d:"06.12.2026",items:["„Neu im Venue Tracker“: kurzer Überblick über neue Funktionen nach einem Update"]},
  {v:"0.9.28",d:"06.12.2026",items:["Produktionen filtern: Alle, Touren oder Einzeljobs","Mehrtägige Einsätze: mit „bis“-Datum z. B. ein Festival über mehrere Tage auf einmal eintragen"]},
  {v:"0.9.27",d:"06.12.2026",items:["Errungenschaften erscheinen bei Freunden in „Freunde unterwegs“ – mit Daumen hoch, der als Benachrichtigung ankommt"]},
