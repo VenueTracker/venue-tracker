@@ -2012,7 +2012,7 @@ const SPECIAL_BADGES={
   "ff19f9c1-6239-4356-9ba4-7bf78a7981d7":[{k:"pioneer",de:"Pionier",en:"Pioneer",ic:"star"}]  // Pagi
 };
 function specialBadgesHtml(uid){const l=SPECIAL_BADGES[uid];if(!l||!l.length)return "";const en=typeof LANG!=="undefined"&&LANG==="en";
-  return `<div class="sbadges" data-noi18n>${l.map(b=>`<span class="sbadge ${b.k}" title="${b.k==="pioneer"?(en?"One of the first three users – thank you!":"Einer der ersten drei Nutzer – danke!"):""}">${b.ic?ic(b.ic)+" ":""}${esc(en?b.en:b.de)}${b.k==="pioneer"?`<small>${en?"Thank you!":"Danke!"}</small>`:""}</span>`).join("")}</div>`}
+  return `<div class="sbadges" data-noi18n>${l.map(b=>`<span class="sbadge ${b.k}" title="${b.k==="pioneer"?(en?"One of the first three users – thank you!":"Einer der ersten drei Nutzer – danke!"):""}">${b.ic?ic(b.ic)+" ":""}${esc(en?b.en:b.de)}</span>`).join("")}</div>`}
 async function openProfile(uid){
   if(!uid)return;const mine=uid===state.user.id;
   openSheet(mine?"Mein Profil":"Profil",`<div class="fempty">Lade …</div>`,"profile");
