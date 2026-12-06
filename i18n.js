@@ -230,6 +230,7 @@ const ONBOARD_EN=[
  {i:"camera",t:"Almost done!",d:"Quickly fill in your <b>profile</b> – picture, trade and qualifications. The full guide is always available in the settings."}
 ];
 const CHANGELOG_EN={
+ "0.9.18":["Removed the zoom buttons on the map (they overlapped the +)"],
  "0.9.17":["Profile: number of tours as a fourth figure"],
  "0.9.16":["Keyboard: Tab jumps from field to field (Shift+Tab back), focus stays in the open window"],
  "0.9.15":["Map search: entering a country (also UK, USA, England …) lists all its venues alphabetically"],

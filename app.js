@@ -238,7 +238,7 @@ function initMap(){
   });
   loadAtlas();
   setMapStyle(lsGet("vt-mapstyle","atlas"));
-  L.control.zoom({position:"bottomright"}).addTo(map);
+  // keine Zoom-Knöpfe: überlappen mit dem +-Knopf, gezoomt wird per Fingergeste bzw. Mausrad
   layerRoute=L.layerGroup().addTo(map);
   layerOthers=L.layerGroup().addTo(map);
   layerCities=L.layerGroup().addTo(map);
@@ -1688,8 +1688,9 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if
 document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle("on",b.dataset.lang===LANG));
 
 /* ---------- Version & Neuigkeiten ---------- */
-const APP_VERSION="0.9.17";
+const APP_VERSION="0.9.18";
 const CHANGELOG=[
+ {v:"0.9.18",d:"06.12.2026",items:["Zoom-Knöpfe auf der Karte entfernt (überlappten mit dem +)"]},
  {v:"0.9.17",d:"05.12.2026",items:["Profil: Anzahl der Touren als vierte Kennzahl"]},
  {v:"0.9.16",d:"05.12.2026",items:["Tastatur: mit Tab von Feld zu Feld springen (Shift+Tab zurück), der Fokus bleibt im offenen Fenster"]},
  {v:"0.9.15",d:"05.12.2026",items:["Kartensuche: Land eingeben (auch UK, USA, England …) zeigt alle Venues des Landes alphabetisch"]},
