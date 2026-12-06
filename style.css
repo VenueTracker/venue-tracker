@@ -723,3 +723,8 @@ details.achsec[open]>.achgrid{margin-top:10px}
 
 .achprev .ach{display:inline-flex}.achprev .achic{display:grid;place-items:center;gap:0}.achprev .achic svg{margin:0;vertical-align:0}
 .achic svg{vertical-align:0}
+
+/* Sonder-Abzeichen: Gold mit Platin-Glanz */
+.achic.shine{background:conic-gradient(from 210deg,#fff6d6,#f1c04d 18%,#c9e9ff 38%,#f1c04d 55%,#fff6d6 70%,#d9b04a 85%,#fff6d6);box-shadow:0 0 0 2px rgba(255,255,255,.35),0 0 14px rgba(241,192,77,.55)}
+.achic.shine::after{content:"";position:absolute;inset:0;border-radius:50%;background:linear-gradient(115deg,transparent 35%,rgba(255,255,255,.75) 50%,transparent 65%);background-size:250% 100%;animation:achShine 3.2s ease-in-out infinite;pointer-events:none}
+@keyframes achShine{0%{background-position:130% 0}60%,100%{background-position:-30% 0}}

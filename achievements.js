@@ -46,7 +46,7 @@ const ACH_DEFS=[
   {k:"arenas",stat:"bigArenas",steps:[10,30,50,100,200,300],ic:"arena",de:["Arena-Jäger","große Hallen aus dem Verzeichnis"],en:["Arena hunter","big venues from the directory"]},
   {k:"years",stat:"years",steps:[2,5,10,20],ic:"clock",de:["Urgestein","Jahre mit Einsätzen"],en:["Veteran","years with shows"]},
   {k:"overseas",stat:"outsideEurope",steps:[1,25,50,250],ic:"globe",de:["Übersee","Shows außerhalb Europas"],en:["Overseas","shows outside Europe"]},
-  {k:"profile",stat:"profileDone",steps:[1],ic:"check",label:{de:"Du bist der Beste",en:"You're the best"},de:["Visitenkarte","Profil komplett (Bild, Gewerk, Herkunft, Über mich)"],en:["Business card","profile complete (photo, trade, hometown, bio)"]}
+  {k:"profile",stat:"profileDone",steps:[1],ic:"check",label:{de:"Du bist der Beste",en:"You're the best"},special:true,de:["Visitenkarte","Profil komplett (Bild, Gewerk, Herkunft, Über mich)"],en:["Business card","profile complete (photo, trade, hometown, bio)"]}
 ];
 const ACH_FRIEND_STATS=new Set(["venues","gigs","tours","countries"]);
 
@@ -59,9 +59,9 @@ function achName(d){return (ACH_EN()?d.en:d.de)[0]}
 function achDesc(d,n){const f=x=>Number(x).toLocaleString(ACH_EN()?"en-GB":"de-DE");return `${f(n)} ${(ACH_EN()?d.en:d.de)[1]}`}
 function achTier(i,d){if(d&&d.label)return ACH_EN()?d.label.en:d.label.de;return (ACH_EN()?ACH_TIER_EN:ACH_TIER_DE)[Math.min(i,5)]}
 function achBadge(a,small,noclick){
-  const col=a.lvl?ACH_TIERS[Math.min(a.lvl-1,5)]:"#3a4654";
+  const col=a.lvl?(a.special?"#f1c04d":ACH_TIERS[Math.min(a.lvl-1,5)]):"#3a4654";
   return `<${noclick?"span":"button type=\"button\""} class="ach ${a.lvl?"":"locked"} ${small?"sm":""}" ${noclick?"":`data-ach="${a.k}"`} title="${esc(achName(a))}${a.lvl&&a.max>1?" · "+achTier(a.lvl-1):""}">
-    <span class="achic" style="--c:${col}">${ic(a.ic)}${a.lvl&&a.max>1?`<i>${a.lvl}</i>`:""}</span>
+    <span class="achic ${a.lvl&&a.special?"shine":""}" style="--c:${col}">${ic(a.ic)}${a.lvl&&a.max>1?`<i>${a.lvl}</i>`:""}</span>
     ${small?"":`<b>${esc(achName(a))}</b><small>${a.lvl?achTier(a.lvl-1,a):(ACH_EN()?"Locked":"Gesperrt")}</small>
     ${a.next?`<span class="achbar"><span style="width:${Math.round(a.prog*100)}%"></span></span>`:`<span class="achbar full"><span></span></span>`}`}
   </${noclick?"span":"button"}>`;
