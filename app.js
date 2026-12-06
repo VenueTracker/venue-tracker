@@ -153,13 +153,13 @@ function openOtherVenue(c){
 async function loadAll(){
   if(!state.user)return;
   const c=lsGet(cacheKey(),null);
-  if(c&&!state.places.length&&!state.venues.length){state.places=c.places||[];state.venues=c.venues||[];renderAll()}
+  if(c&&!state.places.length&&!state.venues.length){state.places=c.places||[];state.venues=c.venues||[];window._dataLoaded=true;renderAll()}
   if(!navigator.onLine){countStatus();return}
   setStatus("Lade …");
   try{
     await flushOutbox();
     const [p,v]=await Promise.all([fetchAll("places"),fetchAll("venues")]);
-    state.places=p;state.venues=v;cacheSave();renderAll();countStatus();
+    state.places=p;state.venues=v;window._dataLoaded=true;cacheSave();renderAll();countStatus();
     loadCatalog();loadDirectory();
   }catch(e){console.warn(e);setStatus(/permission|denied|42501/i.test((e&&(e.message||e.code))||"")?"Keine Datenbank-Rechte – siehe Chat-Anleitung":"Server nicht erreichbar – zeige gespeicherte Daten",true)}
 }
@@ -193,8 +193,9 @@ function setTab(t){tab=t;document.querySelectorAll("nav.tabs button").forEach(b=
   $("#fab").classList.toggle("venue",!SHOW_PLACES||t==="venues");
   if(t==="map"&&map)setTimeout(()=>map.invalidateSize(),30);
   if(t==="friends")loadFeed();
-  if(t==="venues"&&venuesDirty)renderVenues();}
-$("#fab").onclick=()=>{ if(!SHOW_PLACES||tab==="venues")trackHere(); else openPlaceForm(); };
+  if(t==="venues"&&venuesDirty)renderVenues();
+  if(typeof tipsForTab==="function")tipsForTab(t);if(typeof renderStarter==="function")renderStarter()}
+$("#fab").onclick=()=>{ if(!SHOW_PLACES||tab==="venues")openAddMenu(); else openPlaceForm(); };
 
 
 /* ---------- Karte (Leaflet + OpenStreetMap/CARTO) ---------- */
@@ -288,14 +289,15 @@ let _rmBand=null,_rmBounds=null;
 function renderMap(reason){
   if(!map)return;
   const z=map.getZoom();
-  const band=[z>=LABEL_ZOOM,z>=DIR_MIN_ZOOM,z>=DETAIL_ZOOM,z>=14,tourFilter,!!pickCb].join();
+  const band=[z>=6,z>=LABEL_ZOOM,z>=DIR_MIN_ZOOM,z>=DETAIL_ZOOM,z>=14,tourFilter,!!pickCb].join();
   if(reason==="view"&&band===_rmBand&&(!_rmBounds||_rmBounds.contains(map.getBounds())))return;
   _rmBand=band;
   // ab DIR_MIN_ZOOM nur Marker im (großzügigen) Ausschnitt zeichnen
   const cull=z>=DIR_MIN_ZOOM;_rmBounds=cull?map.getBounds().pad(0.75):null;
   const vis=p=>!cull||(p.lat!=null&&_rmBounds.contains([p.lat,p.lng]));
   layerCities.clearLayers();layerItems.clearLayers();layerRoute.clearLayers();layerOthers.clearLayers();
-  if(!tourFilter){otherVenues().filter(c=>(c.src!=="dir"||z>=DIR_MIN_ZOOM)&&vis(c)).forEach(c=>otherMarker(c).addTo(layerOthers));
+  const greyOk=z>=6||state.venues.some(hasGigs); // neue Nutzer: Kollegen-Punkte erst beim Reinzoomen, damit die Karte nicht überladen wirkt
+  if(!tourFilter){otherVenues().filter(c=>greyOk&&(c.src!=="dir"||z>=DIR_MIN_ZOOM)&&vis(c)).forEach(c=>otherMarker(c).addTo(layerOthers));
     state.venues.filter(v=>!hasGigs(v)&&v.lat!=null&&isFinite(v.lat)&&vis(v)).forEach(v=>otherMarker({...v,src:"own0"}).addTo(layerOthers))}
   let groups=cityGroups();
   const tour=tourFilter?tourGigs(tourFilter):null;
@@ -487,7 +489,7 @@ function renderLegend(){
   const used=new Set((SHOW_PLACES?state.places:[]).map(p=>p.cat));
   let h=Object.entries(CATS).filter(([k])=>used.has(k)).map(([k,c])=>`<span><i style="background:${c.color}"></i>${c.label}</span>`).join("");
   h+=`<span><i style="background:${VENUE_COLOR}"></i>Venue</span>`;
-  if(state.catalog.length&&otherVenues().some(c=>c.src!=="dir"))h+=`<span><i style="background:#7d8a97"></i>Kollegen</span>`;
+  if(state.catalog.length&&otherVenues().some(c=>c.src!=="dir"))h+=`<span><i style="background:#7d8a97"></i>Hier waren Kollegen</span>`;
   $("#legend").innerHTML=h;
 }
 
@@ -890,6 +892,7 @@ document.addEventListener("click",async e=>{
   else if(act==="quickNew"){openVenueForm(null,null,null,{_gdate:addDays(today(),-1),_kind:"single"})}
   else if(act==="impParse"){parseImport()}
   else if(act==="impBack"){openImport()}
+  else if(act==="impExample"){const t=$("#impLines");if(t){t.value="14.03.2025 Hamburg – Barclays Arena\n15.03.2025 Berlin, Uber Arena\nMo 17. März 2025 Köln LANXESS arena\n19.03. München · Olympiahalle";t.focus();toast("Jetzt auf „Termine erkennen“ tippen")}}
   else if(act==="impFlip"){const flip=impFmtUsed==="mdy"?"dmy":"mdy";const y=new Date().getFullYear();
     importRows.forEach(r=>{if(r.skip)return;const d=parseDateIn(r.line,+r.date.slice(0,4)||y,flip);if(d)r.date=d.date});impFmtUsed=flip;impFmt=flip;renderImport()}
   else if(act==="impSave"){saveImport()}
@@ -1366,6 +1369,13 @@ function openImport(){
     <div class="row" style="margin-top:8px"><div><label class="f">Jahr, falls nicht angegeben</label><input class="in" id="impYear" type="number" value="${new Date().getFullYear()}"></div>
       <div><label class="f">Datumsformat</label><select class="in" id="impFmt"><option value="auto" ${impFmt==="auto"?"selected":""}>Automatisch</option><option value="dmy" ${impFmt==="dmy"?"selected":""}>TT.MM. / TT/MM (DE)</option><option value="mdy" ${impFmt==="mdy"?"selected":""}>MM/TT/JJ (US)</option></select></div></div>
     <small class="pfhint">Erkannt werden z. B. 05.12.2026 · 5.12. · 2026-12-05 · 12/05/26 · 5. Dez. · Dec 5, 2026 · 5th December</small>
+    <details class="impex"><summary>${ic("inbox")} Beispiel ansehen</summary>
+      <pre>14.03.2025 Hamburg – Barclays Arena
+15.03.2025 Berlin, Uber Arena
+Mo 17. März 2025 Köln LANXESS arena
+19.03. München · Olympiahalle</pre>
+      <small class="pfhint">Eine Zeile pro Termin. Reihenfolge egal, Trennzeichen egal – einfach so einfügen, wie es auf der Tour-Webseite oder im Tourplan steht.</small>
+      <button type="button" class="btn sm" data-act="impExample">Beispiel ausprobieren</button></details>
     <div class="formbtns"><button class="btn v" data-act="impParse">Termine erkennen</button></div>`,"import");
 }
 let impFmtUsed="dmy";
@@ -1666,12 +1676,16 @@ document.addEventListener("click",async e=>{
 $("#settingsBtn").onclick=()=>{
   openSheet("Einstellungen",`
     <div class="cityhead">Angemeldet als <b>${esc(getUsername()||"–")}</b> · ${esc(state.user&&state.user.email||"")}</div>
-    <div class="formbtns" style="margin:0 0 10px"><button class="btn" data-act="changeName">Benutzernamen ändern</button><button class="btn v" data-act="openFriends">${ic("users")} Freunde</button></div>
-    <div class="langrow"><span>Tourroute auf der Karte</span><div class="seg" id="routeSeg"><button type="button" data-route="on" class="${showRoute()?"on":""}">An</button><button type="button" data-route="off" class="${showRoute()?"":"on"}">Aus</button></div></div>
+    <div class="secttl">Darstellung</div>
     <div class="langrow"><span>Sprache</span><div class="seg" id="langSeg"><button type="button" data-lang="de" class="${LANG==="de"?"on":""}" data-noi18n>Deutsch</button><button type="button" data-lang="en" class="${LANG==="en"?"on":""}" data-noi18n>English</button></div></div>
-    ${state.user&&state.user.id===ADMIN_ID?`<div class="formbtns" style="margin:0 0 6px"><button class="btn" data-act="fbInbox">${ic("inbox")} Feedback-Postfach</button></div>`:""}
-    ${recapEntryHtml()}
+    <div class="langrow"><span>Tourroute auf der Karte</span><div class="seg" id="routeSeg"><button type="button" data-route="on" class="${showRoute()?"on":""}">An</button><button type="button" data-route="off" class="${showRoute()?"":"on"}">Aus</button></div></div>
+    <div class="secttl">Hilfe</div>
     <div class="formbtns" style="margin:0 0 6px"><button class="btn v" data-act="openHelp">${ic("inbox")} Anleitung</button><button class="btn" data-act="openOnboard">Einführung ansehen</button></div>
+    ${recapEntryHtml()}
+    <div class="secttl">Konto</div>
+    <div class="formbtns" style="margin:0 0 6px"><button class="btn" data-act="changeName">Benutzernamen ändern</button><button class="btn" data-act="openFriends">${ic("users")} Freunde</button></div>
+    ${state.user&&state.user.id===ADMIN_ID?`<div class="formbtns" style="margin:0 0 6px"><button class="btn" data-act="fbInbox">${ic("inbox")} Feedback-Postfach</button></div>`:""}
+    <details class="more"><summary>Mehr: Tourdaten, Backup, App installieren</summary>
     <div class="secttl">Tourdaten eintragen</div>
     <p class="hint">Termine aus Webseite, Mail oder Tourplan einfach als Text einfügen – die App erkennt Datum, Stadt und Halle.</p>
     <div class="formbtns"><button class="btn v" data-act="openImport">${ic("inbox")} Vergangene Tour hinzufügen</button></div>
@@ -1685,7 +1699,8 @@ $("#settingsBtn").onclick=()=>{
     <div class="formbtns"><button class="btn" id="expGo">${ic("download")} Backup herunterladen</button></div>
     <div class="secttl">App installieren</div>
     <p class="hint">iPhone: In Safari auf „Teilen“ → „Zum Home-Bildschirm“. Android: Im Chrome-Menü „App installieren“.</p>
-    <div class="formbtns"><button class="btn danger" id="logoutGo">Abmelden</button></div>`,"settings");
+    </details>
+    <div class="formbtns" style="margin-top:14px"><button class="btn danger" id="logoutGo">Abmelden</button></div>`,"settings");
   $("#impFile").onchange=async ev=>{const f=ev.target.files[0];if(f)$("#impText").value=await f.text()};
   $("#impGo").onclick=async()=>{let obj;const raw=$("#impText").value.trim();
     try{obj=JSON.parse(raw)}catch(err){$("#impErr").textContent="Der Text ist unvollständig oder kein Daten-Text ("+raw.length+" Zeichen). Bitte nochmal komplett kopieren.";return}
@@ -1797,7 +1812,7 @@ function getUsername(){const m=state.user&&state.user.user_metadata;return (m&&m
 function renderUname(){const el=$("#uname");if(!el)return;const n=getUsername();
   // Bild (oder Anfangsbuchstabe) immer zeigen, den Namen nur wenn Platz ist
   el.innerHTML=n?(myProfile&&myProfile.avatar_url?`<img class="hav" src="${esc(myProfile.avatar_url)}" alt="">`:`<span class="hav hletter">${esc(n.slice(0,1).toUpperCase())}</span>`)+`<span class="unametext">${esc(n)}</span>`:""}
-async function loadMyProfile(){if(!state.user)return;const p=await fetchProfile(state.user.id);if(p){myProfile=p;renderUname();
+async function loadMyProfile(){if(!state.user)return;const p=await fetchProfile(state.user.id);if(p){myProfile=p;setTimeout(()=>typeof renderStarter==="function"&&renderStarter(),0);renderUname();
   // ältere Konten: laufende Tour einmalig ins Profil übernehmen
   const t=getCurrentTour();if("current_tour" in p&&(p.current_tour||"")!==t)sb.from("profiles").update({current_tour:t}).eq("id",state.user.id).then(()=>{})}}
 async function usernameFree(name){const {data,error}=await sb.rpc("username_available",{name});if(error){console.warn(error);return true}return data!==false}
@@ -1832,8 +1847,9 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if
 document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle("on",b.dataset.lang===LANG));
 
 /* ---------- Version & Neuigkeiten ---------- */
-const APP_VERSION="0.9.31";
+const APP_VERSION="0.9.32";
 const CHANGELOG=[
+ {v:"0.9.32",d:"07.12.2026",items:["Plus-Knopf mit Auswahl: Ich bin gerade hier, Einsatz nachtragen, ganze Tour einfügen, viele Termine in einer Halle","„Erste Schritte“-Checkliste für neue Nutzer","Kurze Tipps beim ersten Besuch eines Bereichs","Profil-Fortschritt im eigenen Profil","Beispiel beim Tour-Import, Einstellungen übersichtlicher"]},
  {v:"0.9.31",d:"07.12.2026",items:["Schnellere Karte bei vielen Kollegen-Venues","Weniger Datenverbrauch bei Updates: Kartendaten und Bibliotheken bleiben gespeichert","Profil-Abzeichen „App-Entwickler“ und „Pionier“"]},
  {v:"0.9.30",d:"06.12.2026",items:["Mehrere Termine in einer Venue auf einmal nachtragen – jeder mit eigenem Datum und eigener Produktion, auch als Liste zum Einfügen"]},
  {v:"0.9.29",d:"06.12.2026",items:["„Neu im Venue Tracker“: kurzer Überblick über neue Funktionen nach einem Update"]},
@@ -2036,6 +2052,7 @@ async function openProfile(uid){
   if(mine)h+=recapEntryHtml();
   if(mine&&!ct)h+=`<div class="formbtns" style="margin:0 0 10px"><button class="btn" data-act="startTourDlg">${ic("ticket")} Ich bin gerade auf Tour …</button></div>`;
   if(full)h+=`<div class="pstats"><div><b>${st.venues??"–"}</b><span>Venues</span></div><div><b>${st.gigs??"–"}</b><span>Einsätze</span></div><div><b>${st.countries??"–"}</b><span>Länder</span></div><div><b>${st.tours??"–"}</b><span>Touren</span></div></div>`;
+  if(mine&&typeof profileProgressHtml==="function")h+=profileProgressHtml(p);
   if(full&&typeof achSectionHtml==="function")h+=achSectionHtml(mine,{...p,...st});
   if(full){
     h+=`<div class="secttl">Gewerk</div>${chipsHtml(p.trades)||`<div class="fempty">${mine?"Noch nichts eingetragen.":"–"}</div>`}`;
@@ -2046,6 +2063,7 @@ async function openProfile(uid){
     <div class="formbtns"><button class="btn" data-act="openFriends">${ic("users")} Freunde (${acceptedFriends().length})</button><button class="btn" data-act="shareInvite">Freunde einladen</button><button class="btn" data-act="inviteQR" aria-label="QR-Code zum Einladen">${ic("qr")} QR</button></div><div id="invBox"></div>`;
   else if(p.is_friend)h+=`<div class="secttl">${ic("users")} Gemeinsame Einsätze</div>${sharedGigsHtml(uid,p.username)}<div id="fof"></div>`;
   $("#sheetTitle").textContent=mine?"Mein Profil":p.username;$("#sheetBody").innerHTML=h;
+  if(mine&&typeof tipOnce==="function")setTimeout(()=>tipOnce("ach",".achsec","Deine Errungenschaften – antippen zum Aufklappen. Für Venues, Shows, Touren und mehr gibt es Abzeichen.","Your achievements – tap to expand. Earn badges for venues, shows, tours and more."),600);
   const fi=$("#avFile");if(fi)fi.onchange=()=>{if(fi.files[0])uploadAvatar(fi.files[0])};
   if(!mine&&p.is_friend)loadFof(uid,p.username);
 }
@@ -2120,7 +2138,7 @@ function offensive(t){const words=String(t).split(/[\s,;\/]+/).filter(w=>w.lengt
 
 /* ---------- Freunde ---------- */
 let friends=[]; // {friendship_id,other_id,username,status,incoming}
-async function loadFriends(){_lfAt=Date.now();setTimeout(()=>typeof checkAchievements==="function"&&checkAchievements(),2000);
+async function loadFriends(){_lfAt=Date.now();setTimeout(()=>{typeof checkAchievements==="function"&&checkAchievements();typeof renderStarter==="function"&&renderStarter()},2000);
   const {data,error}=await sb.rpc("my_friends");
   if(error){console.warn(error);friends=[];return false}
   const before=JSON.stringify(friends);friends=data||[];renderFriendBadge();if(before!==JSON.stringify(friends)&&state.venues.length)renderVenues();return true;
@@ -2290,7 +2308,7 @@ sb.auth.onAuthStateChange(async(ev,session)=>{
 });
 
 /* ---------- Render ---------- */
-function renderAll(){renderMap();renderLegend();renderCatFilter();renderPlaces();renderVenues();refreshCitySheet();refreshTourSheet();if(typeof checkAchievements==="function")checkAchievements()}
+function renderAll(){renderMap();renderLegend();renderCatFilter();renderPlaces();renderVenues();refreshCitySheet();refreshTourSheet();if(typeof checkAchievements==="function")checkAchievements();if(typeof renderStarter==="function")renderStarter()}
 
 /* ---------- Start ---------- */
 initMap();

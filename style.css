@@ -770,3 +770,42 @@ input[type=date].set{border-color:rgba(180,140,255,.6)}
 .sbadge.dev{background:linear-gradient(120deg,#7b3fd1,#4a6cf7);color:#fff;box-shadow:0 0 0 1px rgba(255,255,255,.2),0 4px 14px rgba(123,63,209,.45)}
 .sbadge.pioneer{background:linear-gradient(120deg,#f1c04d,#e39b2d);color:#2a1700;box-shadow:0 0 0 1px rgba(255,255,255,.3),0 4px 14px rgba(241,192,77,.4)}
 .sbadge small{font-weight:700;opacity:.75;font-size:11px}
+
+/* Plus-Menü */
+.addmenu{display:flex;flex-direction:column;gap:8px}
+.addopt{display:flex;align-items:center;gap:14px;width:100%;padding:14px;border-radius:16px;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.04);color:inherit;font:inherit;text-align:left;cursor:pointer;font-size:20px}
+.addopt:active{background:rgba(123,63,209,.18)}
+.addopt>span:nth-child(2){flex:1;display:flex;flex-direction:column;min-width:0}.addopt b{font-size:15.5px}.addopt small{color:var(--muted);font-size:12.5px;line-height:1.35;margin-top:2px}
+.addic{flex:none;width:44px;height:44px;border-radius:13px;background:rgba(123,63,209,.22);display:grid;place-items:center;color:#cdb3ff}.addic .ic{width:22px;height:22px}
+.vplist{margin-top:8px;border-radius:14px;overflow:hidden;border:1px solid rgba(255,255,255,.06)}
+/* Erste Schritte */
+.starter{position:absolute;left:10px;top:62px;z-index:4;width:min(290px,calc(100% - 20px));border-radius:14px;background:rgba(19,31,43,.94);border:1px solid rgba(180,140,255,.4);box-shadow:0 6px 20px rgba(0,0,0,.35);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);color:#eef3f7;overflow:hidden}
+.starter.low{top:118px}
+.starter.done{padding:12px 14px;font-weight:700;width:auto}
+.sthead{display:flex;align-items:center;gap:8px;width:100%;padding:10px 12px;background:none;border:0;color:inherit;font:inherit;cursor:pointer;text-align:left}
+.sthead span:first-child{flex:1;font-weight:700;font-size:14px}.sthead b{color:#cdb3ff;font-size:13px}
+.sthead .caret{font-size:12px;color:var(--muted);transition:transform .2s}.starter:not(.open) .caret{transform:rotate(-90deg)}
+.stlist{padding:0 8px 8px;display:flex;flex-direction:column;gap:4px}
+.stitem{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:10px;background:rgba(255,255,255,.05);border:0;color:inherit;font:inherit;font-size:13.5px;text-align:left;cursor:pointer}
+.stitem span{flex:1}.stitem i{width:20px;height:20px;border-radius:50%;border:2px solid rgba(255,255,255,.3);display:grid;place-items:center;font-style:normal;font-size:12px;font-weight:800;flex:none}
+.stitem.ok{opacity:.55;cursor:default}.stitem.ok span{text-decoration:line-through}.stitem.ok i{background:#6fd19a;border-color:#6fd19a;color:#0b131c}
+.stoff{background:none;border:0;color:var(--muted);font:inherit;font-size:12px;padding:4px;cursor:pointer;align-self:flex-end}
+/* Tipps */
+.tipbub{position:fixed;z-index:130;display:flex;align-items:flex-start;gap:10px;padding:12px 12px 12px 14px;border-radius:14px;background:#7b3fd1;color:#fff;font-size:13.5px;line-height:1.4;box-shadow:0 10px 30px rgba(0,0,0,.45);animation:tipIn .3s ease both}
+.tipbub::before{content:"";position:absolute;left:calc(var(--ax) - 8px);width:16px;height:16px;background:#7b3fd1;transform:rotate(45deg)}
+.tipbub.below::before{top:-7px}.tipbub.above::before{bottom:-7px}
+.tipbub span{flex:1;position:relative}.tipbub button{position:relative;flex:none;border:0;border-radius:8px;background:rgba(255,255,255,.2);color:#fff;font:inherit;font-weight:800;font-size:12px;padding:5px 10px;cursor:pointer}
+.tipbub.bye{opacity:0;transition:opacity .25s}
+@keyframes tipIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+/* Profil-Fortschritt */
+.pprog{display:flex;flex-direction:column;gap:6px;width:100%;margin:0 0 12px;padding:12px 14px;border-radius:14px;border:1px solid rgba(180,140,255,.35);background:rgba(123,63,209,.12);color:inherit;font:inherit;text-align:left;cursor:pointer}
+.pptop{display:flex;justify-content:space-between;align-items:center}.pptop b{font-size:14px}.pptop small{color:#cdb3ff;font-weight:700}
+.ppbar{height:7px;border-radius:4px;background:rgba(255,255,255,.1);overflow:hidden}.ppbar span{display:block;height:100%;background:linear-gradient(90deg,#9b5cff,#cdb3ff);border-radius:4px}
+.ppmiss{color:var(--muted);font-size:12px}
+/* Import-Beispiel, Einstellungen */
+.impex{margin:8px 0;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.07);padding:8px 12px}
+.impex summary{cursor:pointer;font-size:13px;font-weight:700;color:#cdb3ff;display:flex;align-items:center;gap:6px}.impex summary .ic{width:15px;height:15px}
+.impex pre{font:12.5px/1.5 ui-monospace,monospace;background:rgba(0,0,0,.25);border-radius:8px;padding:8px 10px;margin:8px 0;white-space:pre-wrap}
+.impex .btn{margin-top:6px}
+details.more{margin-top:14px;border-top:1px solid rgba(255,255,255,.08);padding-top:10px}
+details.more>summary{cursor:pointer;color:var(--muted);font-size:13.5px;font-weight:700;padding:6px 0}
