@@ -30,7 +30,7 @@ function tsCanvas(d,story){
   // Titel
   let Y=top+(story?200:150);
   const ts=fitSize(d.name,W-160,story?88:76,800);txt(d.name,80,Y,ts,"#fff",800);
-  Y+=story?66:58;txt(tsFmtRange(d.first,d.last,en)+(d.startCity&&d.endCity&&d.startCity!==d.endCity?`  ·  ${d.startCity} → ${d.endCity}`:""),82,Y,story?36:32,"#b9a6dc",600);
+  Y+=story?66:58;txt(tsFmtRange(d.first,d.last,en),82,Y,story?36:32,"#b9a6dc",600);
   // Karte
   const mY=Y+(story?50:36),mH=story?900:610,mX=60,mW=W-120;
   x.save();rr(mX,mY,mW,mH,36);x.clip();x.fillStyle="#141c2b";x.fillRect(mX,mY,mW,mH);
@@ -59,7 +59,7 @@ function tsCanvas(d,story){
       if(!label)return;x.font=`700 28px ${F}`;const w=x.measureText(label).width+28;let lx=Math.min(Math.max(p[0]-w/2,mX+16),mX+mW-16-w),ly=p[1]-64;if(ly<mY+14)ly=p[1]+28;
       x.fillStyle="rgba(13,18,30,.85)";rr(lx,ly,w,44,22);x.fill();txt(label,lx+w/2,ly+31,28,"#fff",700,"center")};
     const sameEnd=Math.hypot(P[0][0]-P[P.length-1][0],P[0][1]-P[P.length-1][1])<6;
-    flag(P[P.length-1],sameEnd?"":d.endCity,"#e0b3ff");flag(P[0],d.startCity,"#8f5bff")}
+    flag(P[P.length-1],"","#e0b3ff");flag(P[0],"","#8f5bff")}
   x.restore();
   // Zahlen
   Y=mY+mH+(story?70:44);
@@ -69,16 +69,36 @@ function tsCanvas(d,story){
   stats.forEach(([n,l],i)=>{const X=60+i*(bw4+20);x.fillStyle="rgba(255,255,255,.07)";rr(X,Y,bw4,bh,28);x.fill();
     const sz=fitSize(n,bw4-30,story?76:68,800);txt(n,X+bw4/2,Y+(story?105:95),sz,"#fff",800,"center");txt(l,X+bw4/2,Y+(story?152:138),28,"#b9a6dc",600,"center")});
   if(story){Y+=bh+90;txt(en?`${d.venues} venues · ${d.days} show days`:`${d.venues} Venues · ${d.days} Showtage`,W/2,Y,40,"#e9ddff",700,"center")}
-  txt("venuetracker.github.io/venue-tracker",W/2,H-(story?110:46),28,"rgba(255,255,255,.55)",600,"center");
+  if(!story){Y+=bh+66;txt(en?`${d.venues} venues · ${d.days} show days`:`${d.venues} Venues · ${d.days} Showtage`,W/2,Y,34,"#e9ddff",700,"center")}
+  txt(en?"Tracked with Venue Tracker":"Getrackt mit Venue Tracker",W/2,H-(story?110:46),30,"rgba(255,255,255,.6)",600,"center");
   return c;
 }
+function tsCanShare(p){return !!(p&&p.isTour&&tourPts(p.gigs).length>=2)}
+function tsButtonsHtml(name){const en=typeof LANG!=="undefined"&&LANG==="en";
+  return `<div class="formbtns tsbtns" data-noi18n><button type="button" class="btn v" data-ts="post" data-p="${esc(name)}">${ic("share")} ${en?"Share as post":"Als Post teilen"}</button><button type="button" class="btn v" data-ts="story" data-p="${esc(name)}">${ic("share")} ${en?"Share as story":"Als Story teilen"}</button></div>`}
+/* Nach „Tour vorbei“: kurz feiern und Teilen anbieten */
+function tsCongrats(name){
+  const p=allProductions().find(x=>x.name===name);if(!tsCanShare(p))return false;const en=typeof LANG!=="undefined"&&LANG==="en";
+  const d=tsData(p);
+  openSheet(en?"Tour completed! 🎉":"Tour geschafft! 🎉",`<div class="tscongrats" data-noi18n>
+    <p><b>${esc(p.name)}</b><br>${d.gigs.length} Shows · ${d.cities.length} ${en?"cities":"Städte"} · ${d.countries.length} ${en?"countries":"Länder"} · ${d.km.toLocaleString(en?"en-GB":"de-DE")} km</p>
+    <p class="tshint">${en?"Share your tour route as an image – e.g. on Instagram:":"Teil deine Tourroute als Bild – z. B. auf Instagram:"}</p>
+    ${tsButtonsHtml(p.name)}
+    <div class="formbtns"><button type="button" class="btn" data-ts="close">${en?"Not now":"Jetzt nicht"}</button></div></div>`,"form");
+  return true;
+}
+document.addEventListener("click",e=>{const b=e.target.closest("[data-ts]");if(!b)return;
+  if(b.dataset.ts==="close"){closeSheet();return}
+  const old=b.innerHTML;b.disabled=true;b.textContent="…";
+  tsShare(b.dataset.p,b.dataset.ts==="story").finally(()=>{b.disabled=false;b.innerHTML=old});
+});
 async function tsShare(prodName,story){
   const p=allProductions().find(x=>x.name===prodName);if(!p)return;const en=typeof LANG!=="undefined"&&LANG==="en";
   if(!window._tsGeo&&typeof atlasLayer!=="undefined"&&atlasLayer)window._tsGeo=atlasLayer.toGeoJSON();
   const d=tsData(p);if(d.pts.length>1&&roadKmCached(d.pts)==null){try{d.km=await roadKm(d.pts)}catch(_){}}
   const c=tsCanvas(d,story);const blob=await new Promise(r=>c.toBlob(r,"image/png"));
   const name=`tour-${p.name.replace(/[^\w\-]+/g,"-").toLowerCase()}.png`;const file=new File([blob],name,{type:"image/png"});
-  try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:p.name,text:"Venue Tracker"});return}}
+  try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:p.name});return}}
   catch(e){if(e&&e.name==="AbortError")return}
   const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500);
   toast(en?"Image saved":"Bild gespeichert");
