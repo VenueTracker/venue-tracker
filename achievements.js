@@ -107,6 +107,9 @@ function checkAchievements(){
   },1500);
 }
 function achCelebrate(list){
+  // für Freunde im Tab „Freunde unterwegs“ sichtbar machen
+  try{sb.from("achievement_events").upsert(list.map(a=>({user_id:state.user.id,k:a.k,lvl:a.lvl,val:a.steps[a.lvl-1]})),{onConflict:"user_id,k,lvl",ignoreDuplicates:true})
+    .then(({error})=>{if(error)console.warn("Errungenschaft nicht im Feed",error)})}catch(_){}
   // auch als Benachrichtigung in der Glocke ablegen
   try{sb.from("notifications").insert(list.map(a=>({user_id:state.user.id,actor:state.user.id,type:"achievement",data:{k:a.k,lvl:a.lvl,val:a.steps[a.lvl-1]}})))
     .then(({error})=>{if(error)console.warn("Errungenschaft nicht als Benachrichtigung gespeichert",error);else if(typeof loadNotes==="function")loadNotes()})}catch(_){}

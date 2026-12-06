@@ -1744,8 +1744,9 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if
 document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle("on",b.dataset.lang===LANG));
 
 /* ---------- Version & Neuigkeiten ---------- */
-const APP_VERSION="0.9.26";
+const APP_VERSION="0.9.27";
 const CHANGELOG=[
+ {v:"0.9.27",d:"06.12.2026",items:["Errungenschaften erscheinen bei Freunden in „Freunde unterwegs“ – mit Daumen hoch, der als Benachrichtigung ankommt"]},
  {v:"0.9.26",d:"06.12.2026",items:["Neue Stufen bei Errungenschaften erscheinen auch als Benachrichtigung"]},
  {v:"0.9.25",d:"06.12.2026",items:["Errungenschaften im Profil: Abzeichen in bis zu 6 Stufen für Venues, Einsätze, Touren, Länder, Städte, Freunde, Kilometer und mehr – mit Meldung, sobald du eine neue erreichst"]},
  {v:"0.9.24",d:"06.12.2026",items:["Schneller: Venue-Liste baut Details erst beim Aufklappen, Seite lädt schneller, weniger doppelte Abfragen"]},
@@ -2078,15 +2079,29 @@ async function loadFeed(){
   if(!feed.length)el.innerHTML=`<div class="fempty">Lade …</div>`;
   if(!friends.length)await loadFriends();
   if(!acceptedFriends().length){el.innerHTML=`<div class="empty"><b>Noch keine Freunde</b>Tippe oben auf deinen Namen, such nach Kollegen und schick ihnen eine Anfrage. Danach siehst du hier, wo sie unterwegs sind.</div>`;return}
-  const {data,error}=await sb.rpc("friend_activity",{days:FEED_DAYS});
+  const [{data,error},ach]=await Promise.all([sb.rpc("friend_activity",{days:FEED_DAYS}),sb.rpc("friend_achievements",{days:FEED_DAYS})]);
   if(error){console.warn(error);el.innerHTML=`<div class="empty">${/function|schema cache/i.test(error.message)?"„Freunde unterwegs“ ist in der Datenbank noch nicht eingerichtet.":"Konnte nicht geladen werden – bist du offline?"}</div>`;return}
-  feed=data||[];renderFeed();
+  feed=data||[];achFeed=ach&&!ach.error?(ach.data||[]):[];renderFeed();
+}
+let achFeed=[];
+function achFeedCard(e,ix){
+  const def=typeof ACH_DEFS!=="undefined"&&ACH_DEFS.find(x=>x.k===e.k);if(!def)return "";
+  const a={...def,lvl:e.lvl,max:def.steps.length};const mine=e.user_id===state.user.id;
+  const others=(e.likers||[]).filter(n=>n!==getUsername());
+  return `<div class="fcard achcard">${achBadge(a,true,true)}
+    <div class="fbody"><div class="ft"><b>${mine?"Du":esc(e.username)}</b> ${mine?"hast":"hat"} <b>${esc(achName(def))}</b>${a.max>1||def.label?` · ${esc(achTier(e.lvl-1,def))}`:""} erreicht</div>
+      <div class="fm">${esc(achDesc(def,e.val!=null?e.val:def.steps[e.lvl-1]))}</div>
+      ${e.likes?`<div class="fm likers">${ic("thumbup")} ${esc(others.slice(0,3).join(", "))}${e.liked?(others.length?" und du":"du"):""}${others.length>3?` +${others.length-3}`:""}</div>`:""}</div>
+    ${mine?(e.likes?`<span class="likecnt">${ic("thumbup")} ${e.likes}</span>`:""):`<button class="likebtn ${e.liked?"on":""}" data-achlike="${ix}" aria-label="Daumen hoch">${ic("thumbup")}${e.likes?` <span>${e.likes}</span>`:""}</button>`}</div>`;
 }
 function renderFeed(){
   const el=$("#feed");if(!el)return;
-  if(!feed.length){el.innerHTML=`<div class="empty"><b>Gerade ruhig</b>In den letzten ${FEED_DAYS} Tagen hat keiner deiner Freunde einen Einsatz eingetragen.</div>`;return}
-  const byDay=new Map();feed.forEach(a=>{const d=a.gig_date;if(!byDay.has(d))byDay.set(d,[]);byDay.get(d).push(a)});
-  el.innerHTML=[...byDay.entries()].map(([d,list])=>`<div class="secttl">${esc(dayLabel(d))}</div>`+list.map((a,i)=>{
+  if(!feed.length&&!achFeed.length){el.innerHTML=`<div class="empty"><b>Gerade ruhig</b>In den letzten ${FEED_DAYS} Tagen hat keiner deiner Freunde einen Einsatz eingetragen.</div>`;return}
+  const byDay=new Map();const put=(d,x)=>{if(!byDay.has(d))byDay.set(d,[]);byDay.get(d).push(x)};
+  feed.forEach(a=>put(a.gig_date,a));
+  achFeed.forEach((e,i)=>{const dt=new Date(e.created_at);const d=`${dt.getFullYear()}-${String(dt.getMonth()+1).padStart(2,"0")}-${String(dt.getDate()).padStart(2,"0")}`;put(d,{_ach:i})});
+  el.innerHTML=[...byDay.entries()].sort((x,y)=>y[0].localeCompare(x[0])).map(([d,list])=>`<div class="secttl">${esc(dayLabel(d))}</div>`+list.map((a,i)=>{
+    if(a._ach!=null)return achFeedCard(achFeed[a._ach],a._ach);
     const ix=feed.indexOf(a);const isToday=d===today();
     return `<div class="fcard" data-feed="${ix}"><span class="fav">${esc((a.username||"?").slice(0,1).toUpperCase())}</span>
       <div class="fbody"><div class="ft"><b>${esc(a.username)}</b> ${isToday?"ist heute":"war"} ${isToday?"in":"in"} <b>${esc(a.venue_name||"?")}</b></div>
@@ -2094,6 +2109,12 @@ function renderFeed(){
       <div class="ftags">${a.production?`<span class="ftg">${a.kind==="tour"?ic("ticket"):ic("mic")} ${esc(a.production)}</span>`:""}${a.with_me?`<span class="ftg me">${ic("users")} mit dir</span>`:""}</div></div>
       ${a.lat!=null?`<span class="fgo">${ic("map")}</span>`:""}</div>`}).join("")).join("");
 }
+document.addEventListener("click",async e=>{const b=e.target.closest("[data-achlike]");if(!b)return;e.stopPropagation();
+  const ev=achFeed[+b.dataset.achlike];if(!ev||b.disabled)return;b.disabled=true;
+  const res=ev.liked?await sb.from("achievement_likes").delete().eq("event_id",ev.id).eq("user_id",state.user.id)
+    :await sb.from("achievement_likes").insert({event_id:ev.id,user_id:state.user.id});
+  b.disabled=false;if(res.error){console.warn(res.error);toast("Hat nicht geklappt");return}
+  ev.liked=!ev.liked;ev.likes+=ev.liked?1:-1;const me=getUsername();ev.likers=ev.liked?[...(ev.likers||[]),me]:(ev.likers||[]).filter(n=>n!==me);renderFeed()});
 document.addEventListener("click",e=>{const c=e.target.closest("[data-feed]");if(!c)return;const a=feed[+c.dataset.feed];if(!a||a.lat==null)return;
   setTab("map");setTimeout(()=>{flyTo({lat:a.lat,lng:a.lng},15)},80)});
 
@@ -2115,6 +2136,8 @@ function noteHtml(n,i){
     txt+=`<small class="nsub">${d.date?fmtDate(d.date):""}${d.production?` · ${esc(d.production)}`:""}</small>`}
   else if(n.type==="friend_request"){txt=`${who} möchte mit dir befreundet sein.`;btn=`<button class="btn sm v" data-act="openFriends">Ansehen</button>`}
   else if(n.type==="friend_accepted"){txt=`${who} hat deine Freundschaftsanfrage angenommen.`}
+  else if(n.type==="achievement_like"){const def=typeof ACH_DEFS!=="undefined"&&ACH_DEFS.find(x=>x.k===d.k);
+    txt=`${who} gefällt deine Errungenschaft <b>${def?esc(achName(def)):"?"}</b>${def&&(def.steps.length>1||def.label)?` · ${esc(achTier((d.lvl||1)-1,def))}`:""} ${ic("thumbup")}`}
   else if(n.type==="achievement"){txt=typeof achNoteHtml==="function"?achNoteHtml(d):"Neue Errungenschaft"}
   else if(n.type==="feedback"){txt=`<b>Venue Tracker</b>: Dein Feedback ist erledigt.${d.reply?`<span class="fbmsg">${esc(d.reply)}</span>`:""}${d.feedback?`<small class="nsub">Dein Feedback: „${esc(d.feedback.length>120?d.feedback.slice(0,120)+"…":d.feedback)}“</small>`:""}`}
   return `<div class="note ${n.read_at?"":"new"} ${n.type==="achievement"?"achn":""}">${n.type==="achievement"?"":n.type==="feedback"?`<span class="fav vt">${ic("check")}</span>`:`<span class="fav">${esc((n.username||"?").slice(0,1).toUpperCase())}</span>`}<div class="nbody"><div>${txt}</div><small class="nt">${timeAgo(n.created_at)}</small></div>${btn?`<div class="nbtn">${btn}</div>`:""}<button class="ndel" data-note-del="${n.id}" aria-label="Benachrichtigung löschen">✕</button></div>`;

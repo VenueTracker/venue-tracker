@@ -732,3 +732,13 @@ details.achsec[open]>.achgrid{margin-top:10px}
 .achnote{display:flex;align-items:center;gap:10px}.achnote>span{display:flex;flex-direction:column;min-width:0}
 .achnote small{color:var(--muted);font-size:12px}
 .note.achn{border-color:rgba(241,192,77,.35)}
+
+.fcard.achcard{border-color:rgba(241,192,77,.3);background:linear-gradient(120deg,rgba(241,192,77,.07),rgba(255,255,255,.02))}
+.fcard.achcard .ach.sm .achic{width:38px;height:38px}
+.likebtn{flex:none;display:flex;align-items:center;gap:5px;padding:7px 11px;border-radius:20px;border:1px solid rgba(255,255,255,.15);background:rgba(255,255,255,.05);color:#cdd6df;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+.likebtn svg{width:17px;height:17px}
+.likebtn.on{background:#7b3fd1;border-color:#b48cff;color:#fff}
+.likebtn.on svg{animation:likePop .35s ease}
+@keyframes likePop{50%{transform:scale(1.35) rotate(-12deg)}}
+.likecnt{display:flex;align-items:center;gap:4px;color:#cdb3ff;font-weight:700;font-size:13px}.likecnt svg{width:16px;height:16px}
+.fm.likers{color:#cdb3ff}.fm.likers svg{width:13px;height:13px;vertical-align:-2px}
