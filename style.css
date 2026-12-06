@@ -751,3 +751,10 @@ details.achsec[open]>.achgrid{margin-top:10px}
 .addgig .dinfo{display:flex;margin-top:4px}
 .dclr{border:0;background:rgba(255,255,255,.1);color:#fff;width:20px;height:20px;border-radius:50%;font-size:11px;line-height:20px;padding:0;cursor:pointer}
 input[type=date].set{border-color:rgba(180,140,255,.6)}
+
+.wnlead{color:var(--muted);margin:0 0 12px;font-size:14px}
+.wnrow{display:flex;gap:12px;align-items:flex-start;padding:10px 12px;border-radius:14px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.06);margin-bottom:7px;animation:wnIn .4s ease both}
+.wnic{flex:none;width:36px;height:36px;border-radius:11px;background:rgba(123,63,209,.22);display:grid;place-items:center;color:#cdb3ff}
+.wnic .ic{width:19px;height:19px}
+.wnrow b{display:block;font-size:14.5px}.wnrow small{display:block;color:var(--muted);font-size:12.5px;line-height:1.4;margin-top:2px}
+@keyframes wnIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}

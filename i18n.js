@@ -230,6 +230,7 @@ const ONBOARD_EN=[
  {i:"camera",t:"Almost done!",d:"Quickly fill in your <b>profile</b> – picture, trade and qualifications. The full guide is always available in the settings."}
 ];
 const CHANGELOG_EN={
+ "0.9.29":["“What's new”: a short overview of new features after an update"],
  "0.9.28":["Filter productions: all, tours or one-off jobs","Multi-day jobs: add e.g. a festival over several days at once with a “to” date"],
  "0.9.27":["Achievements show up for friends in “Friends on the road” – with a thumbs-up that arrives as a notification"],
  "0.9.26":["New achievement levels also show up as a notification"],

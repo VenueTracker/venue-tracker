@@ -1774,8 +1774,9 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if
 document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle("on",b.dataset.lang===LANG));
 
 /* ---------- Version & Neuigkeiten ---------- */
-const APP_VERSION="0.9.28";
+const APP_VERSION="0.9.29";
 const CHANGELOG=[
+ {v:"0.9.29",d:"06.12.2026",items:["„Neu im Venue Tracker“: kurzer Überblick über neue Funktionen nach einem Update"]},
  {v:"0.9.28",d:"06.12.2026",items:["Produktionen filtern: Alle, Touren oder Einzeljobs","Mehrtägige Einsätze: mit „bis“-Datum z. B. ein Festival über mehrere Tage auf einmal eintragen"]},
  {v:"0.9.27",d:"06.12.2026",items:["Errungenschaften erscheinen bei Freunden in „Freunde unterwegs“ – mit Daumen hoch, der als Benachrichtigung ankommt"]},
  {v:"0.9.26",d:"06.12.2026",items:["Neue Stufen bei Errungenschaften erscheinen auch als Benachrichtigung"]},
@@ -2202,7 +2203,7 @@ async function onSession(session){
   if(session&&session.user){
     const first=!state.user||state.user.id!==session.user.id;
     state.user=session.user;$("#auth").classList.remove("on");renderUname();
-    if(first){state.places=[];state.venues=[];loadAll();ensureUsername();loadFriends().then(handleInvite);loadNotes();loadMyProfile();maybeOnboard();if(typeof maybeRecapPopup==="function")maybeRecapPopup()}
+    if(first){state.places=[];state.venues=[];loadAll();ensureUsername();loadFriends().then(handleInvite);loadNotes();loadMyProfile();maybeOnboard();if(typeof maybeWhatsNew==="function")maybeWhatsNew();if(typeof maybeRecapPopup==="function")maybeRecapPopup()}
   }else{state.user=null;renderUname();renderAuth();
     if(lsGet("vt-invite",null)&&!inviter)resolvePendingInvite().then(i=>{if(i&&!state.user){authMode="signup";renderAuth()}});}
 }
