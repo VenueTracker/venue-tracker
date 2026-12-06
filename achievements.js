@@ -42,7 +42,7 @@ const ACH_DEFS=[
   {k:"streak",stat:"streak",steps:[3,7,14,30],ic:"clock",de:["Durchzieher","Show-Tage am Stück"],en:["Non-stop","show days in a row"]},
   {k:"same",stat:"maxSame",steps:[5,10,20,50],ic:"star",de:["Stammgast","Einsätze in derselben Halle"],en:["Regular","shows at the same venue"]},
   {k:"crew",stat:"crewShows",steps:[10,50,100,250],ic:"users",de:["Teamplayer","Einsätze mit Kollegen eingetragen"],en:["Team player","shows logged with crew"]},
-  {k:"arenas",stat:"bigArenas",steps:[5,15,30,60,100,150],ic:"arena",de:["Arena-Jäger","große Hallen aus dem Verzeichnis"],en:["Arena hunter","big venues from the directory"]},
+  {k:"arenas",stat:"bigArenas",steps:[10,30,50,100,200,300],ic:"arena",de:["Arena-Jäger","große Hallen aus dem Verzeichnis"],en:["Arena hunter","big venues from the directory"]},
   {k:"years",stat:"years",steps:[2,5,10,20],ic:"clock",de:["Urgestein","Jahre mit Einsätzen"],en:["Veteran","years with shows"]},
   {k:"overseas",stat:"outsideEurope",steps:[1],ic:"globe",de:["Übersee","Show außerhalb Europas"],en:["Overseas","show outside Europe"]},
   {k:"profile",stat:"profileDone",steps:[1],ic:"check",de:["Visitenkarte","Profil komplett (Bild, Gewerk, Herkunft, Über mich)"],en:["Business card","profile complete (photo, trade, hometown, bio)"]}
