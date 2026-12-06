@@ -237,6 +237,7 @@ const ONBOARD_EN=[
  {i:"camera",t:"Almost done!",d:"Quickly fill in your <b>profile</b> – picture, trade and qualifications. The full guide is always available in the settings."}
 ];
 const CHANGELOG_EN={
+ "0.9.33":["All ways to add something are now under the purple + (the buttons in the Venues tab have moved)"],
  "0.9.32":["Plus button with choices: I'm here, add a past show, paste a whole tour, many dates at one venue","“First steps” checklist for new users","Short tips on your first visit of a section","Profile progress in your own profile","Example in the tour import, tidier settings"],
  "0.9.31":["Faster map with many colleague venues","Less data usage on updates: map data and libraries stay cached","Profile badges “App developer” and “Pioneer”"],
  "0.9.30":["Add many separate dates at one venue at once – each with its own date and production, also as a pasted list"],

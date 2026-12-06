@@ -1844,8 +1844,9 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if
 document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle("on",b.dataset.lang===LANG));
 
 /* ---------- Version & Neuigkeiten ---------- */
-const APP_VERSION="0.9.32";
+const APP_VERSION="0.9.33";
 const CHANGELOG=[
+ {v:"0.9.33",d:"07.12.2026",items:["Alle Wege zum Eintragen gesammelt unter dem lila + (die Knöpfe im Venues-Reiter sind umgezogen)"]},
  {v:"0.9.32",d:"07.12.2026",items:["Plus-Knopf mit Auswahl: Ich bin gerade hier, Einsatz nachtragen, ganze Tour einfügen, viele Termine in einer Halle","„Erste Schritte“-Checkliste für neue Nutzer","Kurze Tipps beim ersten Besuch eines Bereichs","Profil-Fortschritt im eigenen Profil","Beispiel beim Tour-Import, Einstellungen übersichtlicher"]},
  {v:"0.9.31",d:"07.12.2026",items:["Schnellere Karte bei vielen Kollegen-Venues","Weniger Datenverbrauch bei Updates: Kartendaten und Bibliotheken bleiben gespeichert","Profil-Abzeichen „App-Entwickler“ und „Pionier“"]},
  {v:"0.9.30",d:"06.12.2026",items:["Mehrere Termine in einer Venue auf einmal nachtragen – jeder mit eigenem Datum und eigener Produktion, auch als Liste zum Einfügen"]},
@@ -2295,7 +2296,7 @@ async function onSession(session){
   if(session&&session.user){
     const first=!state.user||state.user.id!==session.user.id;
     state.user=session.user;$("#auth").classList.remove("on");renderUname();
-    if(first){state.places=[];state.venues=[];loadAll();ensureUsername();loadFriends().then(handleInvite);loadNotes();loadMyProfile();maybeOnboard();if(typeof maybeWhatsNew==="function")maybeWhatsNew();if(typeof maybeRecapPopup==="function")maybeRecapPopup()}
+    if(first){state.places=[];state.venues=[];loadAll();ensureUsername();loadFriends().then(handleInvite);loadNotes();loadMyProfile();maybeOnboard();if(typeof maybeWhatsNew==="function")maybeWhatsNew();if(typeof maybePlusInfo==="function")maybePlusInfo();if(typeof maybeRecapPopup==="function")maybeRecapPopup()}
   }else{state.user=null;renderUname();renderAuth();
     if(lsGet("vt-invite",null)&&!inviter)resolvePendingInvite().then(i=>{if(i&&!state.user){authMode="signup";renderAuth()}});}
 }
