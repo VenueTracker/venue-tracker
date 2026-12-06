@@ -1,5 +1,5 @@
 // Venue Tracker – Offline-Unterstützung
-const V="vt-v83";
+const V="vt-v84";
 const CORE=["./","./index.html","./style.css","./app.js","./gazetteer.js","./namefilter.js","./icons.js","./aliases.js","./i18n.js","./recap.js","./qr.js","./achievements.js","./whatsnew.js","./starter.js","./config.js","./manifest.webmanifest","./icons/icon-192.png","./icons/icon-512.png"];
 // Fremd-Bibliotheken und Weltkarte ändern sich nicht: eigener Cache, der bei App-Updates erhalten bleibt (spart ~1 MB pro Update)
 const LIB="vt-lib-1";
@@ -25,6 +25,10 @@ self.addEventListener("fetch",e=>{
     const net=fetch(e.request).then(r=>{if(r.ok)c.put(e.request,r.clone());return r}).catch(()=>hit);
     if(hit){if(u.hostname==="cdn.jsdelivr.net"&&u.pathname.includes("supabase-js"))e.waitUntil(net.catch(()=>{}));return hit}return net}));return}
   // App-Dateien: erst Netz, sonst Cache
-  e.respondWith(fetch(e.request,u.origin===location.origin?{cache:"no-cache"}:{}).then(r=>{if(r.ok&&u.origin===location.origin){const cl=r.clone();caches.open(V).then(c=>c.put(e.request,cl))}return r})
+  // (Server-Fehler wie 503 während eines Updates: lieber die gespeicherte Version nehmen als eine kaputte Seite)
+  e.respondWith(fetch(e.request,u.origin===location.origin?{cache:"no-cache"}:{}).then(async r=>{
+      if(r.ok){if(u.origin===location.origin){const cl=r.clone();caches.open(V).then(c=>c.put(e.request,cl))}return r}
+      if(r.status>=500){const h=await caches.match(e.request);if(h)return h}
+      return r})
     .catch(()=>caches.match(e.request).then(h=>h||caches.match("./index.html"))));
 });

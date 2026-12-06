@@ -193,4 +193,4 @@ async function rcShare(btn){
   toast(en?"Image saved":"Bild gespeichert");
 }
 
-if(state.user)setTimeout(maybeRecapPopup,500);
+if(typeof state!=="undefined"&&state.user)setTimeout(maybeRecapPopup,500);

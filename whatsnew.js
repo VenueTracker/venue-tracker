@@ -82,4 +82,4 @@ function showPlusInfo(){
 document.addEventListener("click",e=>{const b=e.target.closest("[data-pi]");if(!b)return;if(b.dataset.pi==="show")openAddMenu();else closeSheet()});
 
 // falls die Anmeldung schon vor dem Laden dieser Datei fertig war
-if(state.user){maybeWhatsNew();maybePlusInfo()}
+if(typeof state!=="undefined"&&state.user){maybeWhatsNew();maybePlusInfo()}
