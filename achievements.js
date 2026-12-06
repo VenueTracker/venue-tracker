@@ -32,7 +32,7 @@ function achStats(){
 
 /* Definitionen: key, Kennzahl, Stufen, Symbol, Name/Beschreibung DE+EN */
 const ACH_DEFS=[
-  {k:"venues",stat:"venues",steps:[1,10,25,50,100,250],ic:"arena",de:["Venue-Sammler","Venues bespielt"],en:["Venue collector","venues played"]},
+  {k:"venues",stat:"venues",steps:[10,50,100,250,300,500],ic:"arena",de:["Venue-Sammler","Venues bespielt"],en:["Venue collector","venues played"]},
   {k:"gigs",stat:"gigs",steps:[1,25,100,250,500,1000],ic:"ticket",de:["Showtime","Einsätze eingetragen"],en:["Showtime","shows logged"]},
   {k:"tours",stat:"tours",steps:[1,3,10,25,50],ic:"route",de:["Tourhund","Touren gefahren"],en:["Road dog","tours done"]},
   {k:"countries",stat:"countries",steps:[2,5,10,20,30],ic:"globe",de:["Grenzgänger","Länder"],en:["Border crosser","countries"]},
