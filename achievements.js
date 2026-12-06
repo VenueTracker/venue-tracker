@@ -107,6 +107,9 @@ function checkAchievements(){
   },1500);
 }
 function achCelebrate(list){
+  // auch als Benachrichtigung in der Glocke ablegen
+  try{sb.from("notifications").insert(list.map(a=>({user_id:state.user.id,actor:state.user.id,type:"achievement",data:{k:a.k,lvl:a.lvl,val:a.steps[a.lvl-1]}})))
+    .then(({error})=>{if(error)console.warn("Errungenschaft nicht als Benachrichtigung gespeichert",error);else if(typeof loadNotes==="function")loadNotes()})}catch(_){}
   const en=ACH_EN();let el=document.getElementById("achToast");
   if(!el){el=document.createElement("div");el.id="achToast";el.setAttribute("data-noi18n","");document.body.appendChild(el)}
   const a=list[0];
@@ -117,3 +120,9 @@ function achCelebrate(list){
 }
 
 document.addEventListener("toggle",e=>{const d=e.target;if(d.matches&&d.matches("details.achsec[data-achmine]"))try{localStorage.setItem("vt-ach-open",d.open?"1":"0")}catch(_){}},true);
+
+/* Text für die Benachrichtigung */
+function achNoteHtml(d){const def=ACH_DEFS.find(x=>x.k===d.k);if(!def)return "";const a={...def,lvl:d.lvl||1,max:def.steps.length};
+  const en=ACH_EN();
+  return `<span class="achnote">${achBadge(a,true,true)}<span><b>${en?"New achievement":"Neue Errungenschaft"}: ${esc(achName(def))}</b>
+    <small>${a.max>1||def.label?achTier(a.lvl-1,def)+" · ":""}${achDesc(def,d.val!=null?d.val:def.steps[a.lvl-1])}</small></span></span>`}

@@ -1744,8 +1744,9 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if
 document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle("on",b.dataset.lang===LANG));
 
 /* ---------- Version & Neuigkeiten ---------- */
-const APP_VERSION="0.9.25";
+const APP_VERSION="0.9.26";
 const CHANGELOG=[
+ {v:"0.9.26",d:"06.12.2026",items:["Neue Stufen bei Errungenschaften erscheinen auch als Benachrichtigung"]},
  {v:"0.9.25",d:"06.12.2026",items:["Errungenschaften im Profil: Abzeichen in bis zu 6 Stufen für Venues, Einsätze, Touren, Länder, Städte, Freunde, Kilometer und mehr – mit Meldung, sobald du eine neue erreichst"]},
  {v:"0.9.24",d:"06.12.2026",items:["Schneller: Venue-Liste baut Details erst beim Aufklappen, Seite lädt schneller, weniger doppelte Abfragen"]},
  {v:"0.9.23",d:"06.12.2026",items:["Venues ohne Einsatz (z. B. nach dem Löschen des letzten Eintrags) werden auf der Karte grau und zählen nicht mehr in deinen Zahlen"]},
@@ -2114,8 +2115,9 @@ function noteHtml(n,i){
     txt+=`<small class="nsub">${d.date?fmtDate(d.date):""}${d.production?` · ${esc(d.production)}`:""}</small>`}
   else if(n.type==="friend_request"){txt=`${who} möchte mit dir befreundet sein.`;btn=`<button class="btn sm v" data-act="openFriends">Ansehen</button>`}
   else if(n.type==="friend_accepted"){txt=`${who} hat deine Freundschaftsanfrage angenommen.`}
+  else if(n.type==="achievement"){txt=typeof achNoteHtml==="function"?achNoteHtml(d):"Neue Errungenschaft"}
   else if(n.type==="feedback"){txt=`<b>Venue Tracker</b>: Dein Feedback ist erledigt.${d.reply?`<span class="fbmsg">${esc(d.reply)}</span>`:""}${d.feedback?`<small class="nsub">Dein Feedback: „${esc(d.feedback.length>120?d.feedback.slice(0,120)+"…":d.feedback)}“</small>`:""}`}
-  return `<div class="note ${n.read_at?"":"new"}">${n.type==="feedback"?`<span class="fav vt">${ic("check")}</span>`:`<span class="fav">${esc((n.username||"?").slice(0,1).toUpperCase())}</span>`}<div class="nbody"><div>${txt}</div><small class="nt">${timeAgo(n.created_at)}</small></div>${btn?`<div class="nbtn">${btn}</div>`:""}<button class="ndel" data-note-del="${n.id}" aria-label="Benachrichtigung löschen">✕</button></div>`;
+  return `<div class="note ${n.read_at?"":"new"} ${n.type==="achievement"?"achn":""}">${n.type==="achievement"?"":n.type==="feedback"?`<span class="fav vt">${ic("check")}</span>`:`<span class="fav">${esc((n.username||"?").slice(0,1).toUpperCase())}</span>`}<div class="nbody"><div>${txt}</div><small class="nt">${timeAgo(n.created_at)}</small></div>${btn?`<div class="nbtn">${btn}</div>`:""}<button class="ndel" data-note-del="${n.id}" aria-label="Benachrichtigung löschen">✕</button></div>`;
 }
 function notesHtml(){return notes.length?notes.map(noteHtml).join("")+(notes.length>1?`<div class="formbtns"><button class="btn" data-note-clear>Alle löschen</button></div>`:""):`<div class="empty"><b>Alles ruhig</b>Hier erscheint es, wenn dich ein Freund als „mit dabei“ einträgt oder dir eine Anfrage schickt.</div>`}
 document.addEventListener("click",async e=>{
