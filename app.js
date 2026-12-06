@@ -1974,6 +1974,7 @@ const HELP=[
  {i:"globe",t:"Als App installieren",d:"iPhone: in Safari auf <b>Teilen → Zum Home-Bildschirm</b>. Android: im Chrome-Menü <b>App installieren</b>. Die App funktioniert auch offline – Einträge werden gespeichert, sobald du wieder Netz hast."}
 ];
 function openHelp(){
+  try{if(state.user){lsSet("vt-help-"+state.user.id,1);if(typeof renderStarter==="function")renderStarter()}}catch(_){}
   openSheet("Anleitung",`<div class="helplist" data-noi18n>${(LANG==="en"?HELP_EN:HELP).map((h,k)=>`<details class="helpitem" ${k===0?"open":""}><summary><span class="stic">${ic(h.i)}</span><b>${h.t}</b></summary><p>${h.d}</p></details>`).join("")}</div>
     <div class="formbtns"><button class="btn" data-act="openOnboard">Einführung nochmal ansehen</button></div>`,"help");
 }

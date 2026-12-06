@@ -35,7 +35,8 @@ function starterSteps(){
   const p=typeof myProfile!=="undefined"&&myProfile||{};
   return [
     {k:"gig",done:state.venues.some(v=>(v.gigs||[]).length),t:stT("Ersten Einsatz eintragen","Add your first show")},
-    {k:"profile",done:!!(p.avatar_url&&(p.trades||[]).length),t:stT("Profilbild & Gewerk","Profile picture & trade")}
+    {k:"profile",done:!!(p.avatar_url&&(p.trades||[]).length),t:stT("Profilbild & Gewerk","Profile picture & trade")},
+    {k:"help",done:!!lsGet("vt-help-"+state.user.id,null),t:stT("Anleitung ansehen (Einstellungen)","Read the guide (settings)")}
   ];
 }
 let _stOpen=null;
@@ -46,7 +47,7 @@ function renderStarter(){
   const key="vt-starter-"+state.user.id;const st=lsGet(key,{});
   const steps=starterSteps(),n=steps.filter(s=>s.done).length;
   if(st.off||st.done){el.hidden=true;return}
-  if(n===steps.length&&!st.seen){lsSet(key,{...st,done:1});el.hidden=true;return} // war schon alles erledigt: gar nicht erst zeigen
+  if(!st.seen&&steps.every(s=>s.done||s.k==="help")){lsSet(key,{...st,done:1});el.hidden=true;return} // war schon alles erledigt: gar nicht erst zeigen
   if(!st.seen)lsSet(key,{...st,seen:1});
   if(n===steps.length){ // gerade alles erledigt: kurz feiern, dann weg
     lsSet(key,{...st,done:1});el.hidden=false;el.className="starter done";el.innerHTML=`🎉 ${stT("Alles erledigt – viel Spaß!","All done – have fun!")}`;setTimeout(()=>{el.hidden=true},5000);return}
@@ -64,6 +65,7 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-st]");if(!
   else if(a==="tour"){impText="";impOpts={...impOpts,prod:"",crew:[]};openImport()}
   else if(a==="profile"){openProfile(state.user.id);setTimeout(()=>{if(typeof openProfileEdit==="function"&&myProfile)openProfileEdit()},900)}
   else if(a==="friend")showInviteQR();
+  else if(a==="help"){document.getElementById("settingsBtn").click();setTimeout(()=>{const h=document.querySelector('[data-act="openHelp"]');if(h){h.scrollIntoView({block:"center"});h.classList.add("sthl")}},350)}
 });
 
 /* ---------- 3) Tipps beim ersten Mal ---------- */

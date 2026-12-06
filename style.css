@@ -814,3 +814,5 @@ details.more>summary{cursor:pointer;color:var(--muted);font-size:13.5px;font-wei
 .pifab{width:64px;height:64px;border-radius:50%;margin:4px auto 12px;display:grid;place-items:center;font-size:38px;font-weight:300;color:#fff;background:linear-gradient(135deg,#9b5cff,#6a2fd0);box-shadow:0 8px 24px rgba(123,63,209,.55);animation:piPulse 1.8s ease-in-out infinite}
 @keyframes piPulse{50%{transform:scale(1.08);box-shadow:0 8px 34px rgba(123,63,209,.8)}}
 .pirow{display:flex;align-items:center;gap:12px;padding:8px 10px;border-radius:12px;background:rgba(255,255,255,.04);margin-bottom:6px;font-size:14px}
+.sthl{animation:sthl 1.2s ease-in-out 3;box-shadow:0 0 0 3px rgba(180,140,255,.8)}
+@keyframes sthl{50%{box-shadow:0 0 0 7px rgba(180,140,255,.25)}}
