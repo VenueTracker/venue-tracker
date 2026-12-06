@@ -681,3 +681,5 @@ header .verbadge{margin-right:auto}
 .qrcard small{color:#7a6a99;font-size:12px}
 .qrhint{color:var(--muted);font-size:13.5px;line-height:1.45;margin:12px 6px 6px}
 .invrow{margin:0}.invrow .invbtn{flex:2}
+
+.venue .ico.empty svg{color:#8fa0b2}

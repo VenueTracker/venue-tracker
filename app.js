@@ -138,7 +138,7 @@ function otherMarker(c){
   const z=map.getZoom(),size=z>=DETAIL_ZOOM?14:9;
   const m=L.marker([c.lat,c.lng],{keyboard:false,icon:L.divIcon({className:"vt-ico",html:`<div class="vt-other" style="width:${size}px;height:${size}px"></div>`,iconSize:[size,size],iconAnchor:[size/2,size/2]})});
   m.bindTooltip(esc(c.name),{permanent:z>=14,direction:"right",offset:[size/2,0],className:"vt-label small other"});
-  m.on("click",()=>{if(!pickCb)openOtherVenue(c)});
+  m.on("click",()=>{if(pickCb)return;if(c.src==="own0")openVenueDetail(c.id);else openOtherVenue(c)});
   return m;
 }
 function openOtherVenue(c){
@@ -291,7 +291,8 @@ function renderMap(reason){
   const cull=z>=DIR_MIN_ZOOM;_rmBounds=cull?map.getBounds().pad(0.75):null;
   const vis=p=>!cull||(p.lat!=null&&_rmBounds.contains([p.lat,p.lng]));
   layerCities.clearLayers();layerItems.clearLayers();layerRoute.clearLayers();layerOthers.clearLayers();
-  if(!tourFilter)otherVenues().filter(c=>(c.src!=="dir"||z>=DIR_MIN_ZOOM)&&vis(c)).forEach(c=>otherMarker(c).addTo(layerOthers));
+  if(!tourFilter){otherVenues().filter(c=>(c.src!=="dir"||z>=DIR_MIN_ZOOM)&&vis(c)).forEach(c=>otherMarker(c).addTo(layerOthers));
+    state.venues.filter(v=>!hasGigs(v)&&v.lat!=null&&isFinite(v.lat)&&vis(v)).forEach(v=>otherMarker({...v,src:"own0"}).addTo(layerOthers))}
   let groups=cityGroups();
   const tour=tourFilter?tourGigs(tourFilter):null;
   let ids=null;
@@ -468,11 +469,13 @@ function openNearby(me){
     :`<div class="empty"><b>Hier warst du noch nicht</b>Im Umkreis von 50 km gibt es noch keine Einträge. Leg doch gleich einen an!</div><div class="formbtns">${SHOW_PLACES?`<button class="btn primary" data-act="newPlaceHere" data-lat="${me.lat}" data-lng="${me.lng}">+ Ort hier anlegen</button>`:""}</div>`,"near");
 }
 
+// Venue ohne Einsätze (z. B. letzter Eintrag gelöscht) gilt als „noch nicht da gewesen“ → grau
+function hasGigs(v){return (v.gigs||[]).length>0}
 function cityGroups(){
   const g=new Map();
   const key=(x)=>norm(x.city)+"|"+norm(x.country);
   for(const p of (SHOW_PLACES?state.places:[])){if(p.lat==null||!isFinite(p.lat))continue;const k=key(p);if(!g.has(k))g.set(k,{city:p.city,country:p.country,lat:p.lat,lng:p.lng,places:[],venues:[]});g.get(k).places.push(p)}
-  for(const v of state.venues){if(v.lat==null||!isFinite(v.lat))continue;const k=key(v);if(!g.has(k))g.set(k,{city:v.city,country:v.country,lat:v.lat,lng:v.lng,places:[],venues:[]});g.get(k).venues.push(v)}
+  for(const v of state.venues){if(v.lat==null||!isFinite(v.lat)||!hasGigs(v))continue;const k=key(v);if(!g.has(k))g.set(k,{city:v.city,country:v.country,lat:v.lat,lng:v.lng,places:[],venues:[]});g.get(k).venues.push(v)}
   return [...g.values()];
 }
 
@@ -577,7 +580,7 @@ function venueRow(v,inCity){
   const prodChips=Object.entries(s.prods).sort((a,b)=>b[1]-a[1]).map(([p,n])=>`<span class="prod">${esc(p)}${n>1?` · ${n}×`:""}</span>`).join("");
   const isOpen=openVenues.has(v.id);
   return `<details class="venue" data-vid="${v.id}" ${isOpen?"open":""}><summary>
-    <div class="ico" style="background:#7b3fd11f">${ic("arena")}</div>
+    <div class="ico ${s.count?"":"empty"}" style="background:${s.count?"#7b3fd11f":"rgba(255,255,255,.06)"}">${ic("arena")}</div>
     <span class="t" style="flex:1;min-width:0"><b>${esc(v.name)}</b><small style="display:block;color:var(--muted);font-size:12px">${inCity?"":esc(v.city)}${!inCity&&s.count?" · ":""}${s.count?Object.keys(s.prods).length+" Produktion"+(Object.keys(s.prods).length>1?"en":""):""}</small></span>
     <span class="badge v">${s.count}×</span></summary>
     <div class="vbody">
@@ -811,8 +814,8 @@ function renderVenues(){
   const all=state.venues;
   const totalGigs=all.reduce((a,v)=>a+(v.gigs||[]).length,0);
   const prods=new Set();all.forEach(v=>(v.gigs||[]).forEach(g=>g.production&&prods.add(g.production.trim())));
-  const countries=new Set(all.map(v=>v.country));
-  $("#venueStats").innerHTML=all.length?`<div class="stat"><b>${all.length}</b><span>Venues</span></div><div class="stat"><b>${totalGigs}</b><span>Einsätze</span></div><div class="stat"><b>${countries.size}</b><span>Länder</span></div><button class="stat click ${prodOpen?"open":""}" data-act="toggleProds"><b>${prods.size}</b><span>Produktionen</span></button>`:"";
+  const countries=new Set(all.filter(hasGigs).map(v=>v.country));
+  $("#venueStats").innerHTML=all.length?`<div class="stat"><b>${all.filter(hasGigs).length}</b><span>Venues</span></div><div class="stat"><b>${totalGigs}</b><span>Einsätze</span></div><div class="stat"><b>${countries.size}</b><span>Länder</span></div><button class="stat click ${prodOpen?"open":""}" data-act="toggleProds"><b>${prods.size}</b><span>Produktionen</span></button>`:"";
   renderProdPanel();
   if(!all.length){$("#venuesList").innerHTML=`<div class="empty"><b>Noch keine Venues</b>Tippe auf <strong>+</strong>, um eine Halle oder Arena anzulegen – danach trägst du dort jeden Einsatz mit Produktion ein.</div>`;return}
   const vs=all.filter(v=>!q||norm([v.name,v.city,v.country,v.notes,...venueAliases(v.name,v.city),...(v.gigs||[]).map(g=>g.production+" "+(g.note||""))].join(" ")).includes(q));
@@ -1728,8 +1731,9 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if
 document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle("on",b.dataset.lang===LANG));
 
 /* ---------- Version & Neuigkeiten ---------- */
-const APP_VERSION="0.9.22";
+const APP_VERSION="0.9.23";
 const CHANGELOG=[
+ {v:"0.9.23",d:"06.12.2026",items:["Venues ohne Einsatz (z. B. nach dem Löschen des letzten Eintrags) werden auf der Karte grau und zählen nicht mehr in deinen Zahlen"]},
  {v:"0.9.22",d:"06.12.2026",items:["Tour-Import: Hallen mit Allerweltsnamen (z. B. „Arena“) werden nicht mehr in der falschen Stadt vorgeschlagen"]},
  {v:"0.9.21",d:"06.12.2026",items:["QR-Code zum Freunde-Einladen: Kollege scannt mit der Handykamera und landet direkt bei deiner Einladung (auch als Bild zum Teilen)"]},
  {v:"0.9.20",d:"06.12.2026",items:["Feedback: Du bekommst eine Nachricht in der App, sobald dein Feedback erledigt ist"]},
@@ -1885,7 +1889,7 @@ async function fetchProfile(uid){const {data,error}=await sb.rpc("get_profile",{
 function tourCount(){const m=new Map();
   for(const v of state.venues)for(const g of (v.gigs||[])){const p=(g.production||"").trim();if(!p)continue;const e=m.get(p)||{n:0,t:false,s:true};e.n++;if(g.kind==="tour")e.t=true;if(g.kind!=="single")e.s=false;m.set(p,e)}
   return [...m.values()].filter(e=>e.t||(e.n>=2&&!e.s)).length}
-function ownStats(){const gigs=state.venues.reduce((a,v)=>a+(v.gigs||[]).length,0);return {venues:state.venues.length,gigs,countries:new Set(state.venues.map(v=>v.country)).size,tours:tourCount()}}
+function ownStats(){const gigs=state.venues.reduce((a,v)=>a+(v.gigs||[]).length,0);return {venues:state.venues.filter(hasGigs).length,gigs,countries:new Set(state.venues.filter(hasGigs).map(v=>v.country)).size,tours:tourCount()}}
 function chipsHtml(list){return (list||[]).length?`<div class="pchips">${list.map(x=>`<span class="pchip">${esc(x)}</span>`).join("")}</div>`:""}
 async function openProfile(uid){
   if(!uid)return;const mine=uid===state.user.id;

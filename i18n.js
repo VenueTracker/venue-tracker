@@ -230,6 +230,7 @@ const ONBOARD_EN=[
  {i:"camera",t:"Almost done!",d:"Quickly fill in your <b>profile</b> – picture, trade and qualifications. The full guide is always available in the settings."}
 ];
 const CHANGELOG_EN={
+ "0.9.23":["Venues without shows (e.g. after deleting the last entry) turn grey on the map and no longer count in your numbers"],
  "0.9.22":["Tour import: venues with generic names (e.g. “Arena”) are no longer suggested in the wrong city"],
  "0.9.21":["QR code to invite friends: a colleague scans it with the phone camera and lands right on your invite (also as an image to share)"],
  "0.9.20":["Feedback: you get a message in the app as soon as your feedback has been dealt with"],
