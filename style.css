@@ -665,3 +665,4 @@ header .verbadge{margin-right:auto}
 .leaflet-control-attribution::before{content:"i";position:absolute;inset:0;display:grid;place-items:center;font:600 11px/1 Georgia,serif;color:#a9b8c7;background:rgba(11,19,28,.8);border-radius:50%}
 .leaflet-control-attribution.open{width:auto;height:auto;padding:2px 8px!important;border-radius:8px!important;opacity:1}
 .leaflet-control-attribution.open::before{display:none}
+.leaflet-control-attribution:empty{display:none}
