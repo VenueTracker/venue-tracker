@@ -833,7 +833,7 @@ function renderVenues(){
   const countries=new Set(all.filter(hasGigs).map(v=>v.country));
   $("#venueStats").innerHTML=all.length?`<div class="stat"><b>${all.filter(hasGigs).length}</b><span>Venues</span></div><div class="stat"><b>${totalGigs}</b><span>Einsätze</span></div><div class="stat"><b>${countries.size}</b><span>Länder</span></div><button class="stat click ${prodOpen?"open":""}" data-act="toggleProds"><b>${prods.size}</b><span>Produktionen</span></button>`:"";
   renderProdPanel();
-  if(!all.length){$("#venuesList").innerHTML=`<div class="empty"><b>Noch keine Venues</b>Tippe auf <strong>+</strong>, um eine Halle oder Arena anzulegen – danach trägst du dort jeden Einsatz mit Produktion ein.</div>`;return}
+  if(!all.length){$("#venuesList").innerHTML=`<div class="empty"><b>Noch keine Venues</b>Tippe unten rechts auf das lila <strong>+</strong> – dort trägst du deinen ersten Einsatz ein oder fügst eine ganze vergangene Tour auf einmal ein.<br><br><button class="btn v" onclick="openAddMenu()">+ Jetzt eintragen</button></div>`;return}
   const vs=all.filter(v=>!q||norm([v.name,v.city,v.country,v.notes,...venueAliases(v.name,v.city),...(v.gigs||[]).map(g=>g.production+" "+(g.note||""))].join(" ")).includes(q));
   if(!vs.length){$("#venuesList").innerHTML=`<div class="empty">Nichts gefunden.</div>`;return}
   const byC=new Map();vs.forEach(v=>{if(!byC.has(v.country))byC.set(v.country,[]);byC.get(v.country).push(v)});

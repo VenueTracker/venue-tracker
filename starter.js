@@ -86,7 +86,7 @@ function tipOnce(key,target,de,en,place){
   setTimeout(()=>document.addEventListener("pointerdown",close,true),400);setTimeout(close,12000);
 }
 function tipsForTab(t){setTimeout(()=>{
-  if(t==="venues")tipOnce("venues","#venueStats","Hier siehst du alle deine Venues. Tippe eine an, um ihre Einsätze zu sehen – neue Einsätze und ganze Touren trägst du über das lila + ein.","All your venues are here. Tap one to see its shows – add new shows and whole tours with the purple +.");
+  if(t==="venues"&&state.venues.length)tipOnce("venues","#venueStats","Hier siehst du alle deine Venues. Tippe eine an, um ihre Einsätze zu sehen – neue Einsätze und ganze Touren trägst du über das lila + ein.","All your venues are here. Tap one to see its shows – add new shows and whole tours with the purple +.");
   else if(t==="friends")tipOnce("friends","#feed","Hier siehst du, wo deine Freunde in den letzten 10 Tagen gearbeitet haben – und ihre neuen Errungenschaften.","See where your friends worked in the last 10 days – and their new achievements.");
   else if(t==="map"&&!state.venues.some(v=>(v.gigs||[]).length))tipOnce("fab","#fab","Tippe hier, um deinen ersten Einsatz einzutragen.","Tap here to add your first show.","above");
 },700)}

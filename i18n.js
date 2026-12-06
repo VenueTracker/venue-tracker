@@ -38,7 +38,7 @@ const I18N_EN={
 "+ Einsatz eintragen":"+ Add gig","Bearbeiten":"Edit","↗ Maps":"↗ Maps","Noch keine Einsätze eingetragen.":"No gigs yet.","Einsatz löschen":"Delete gig",
 "Kollegen bearbeiten":"Edit crew","Kollegen hinzufügen":"Add colleagues","Notiz (optional)":"Note (optional)","z. B. Aufbau, Probe, Show":"e.g. load-in, rehearsal, show",
 "Venues":"Venues","Einsätze":"Gigs","Länder":"Countries","Produktionen":"Productions","Noch keine Produktionen.":"No productions yet.",
-"Noch keine Venues":"No venues yet","Nichts gefunden.":"Nothing found.","Nichts gefunden":"Nothing found",
+"+ Jetzt eintragen":"+ Add now","Noch keine Venues":"No venues yet","Nichts gefunden.":"Nothing found.","Nichts gefunden":"Nothing found",
 "Tour auf der Karte zeigen":"Show tour on map","Gute Tour!":"Have a great tour!",
 "Produktion bearbeiten":"Edit production","Name":"Name","Art":"Type","Alle löschen":"Delete all","Produktion gespeichert":"Production saved","Produktionen zusammengelegt":"Productions merged",
 "Einsätze gelöscht":"Gigs deleted","Zusammenlegen":"Merge",
