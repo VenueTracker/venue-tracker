@@ -192,3 +192,5 @@ async function rcShare(btn){
   const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500);
   toast(en?"Image saved":"Bild gespeichert");
 }
+
+if(state.user)setTimeout(maybeRecapPopup,500);

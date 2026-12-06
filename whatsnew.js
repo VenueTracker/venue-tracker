@@ -46,3 +46,6 @@ function showWhatsNew(){
 }
 document.addEventListener("click",e=>{const b=e.target.closest("[data-wn]");if(!b)return;
   if(b.dataset.wn==="ok")closeSheet();else if(typeof openChangelog==="function")openChangelog()});
+
+// falls die Anmeldung schon vor dem Laden dieser Datei fertig war
+if(state.user)maybeWhatsNew();
