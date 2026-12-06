@@ -17,7 +17,8 @@ function achStats(){
   const days=[...new Set(past.map(g=>g.date))].sort();let streak=days.length?1:0,run=1;
   for(let i=1;i<days.length;i++){run=addDays(days[i-1],1)===days[i]?run+1:1;streak=Math.max(streak,run)}
   // Kilometer Luftlinie von Show zu Show über alle Jahre
-  let km=0,last=null;for(const g of past){if(g.v.lat==null||!isFinite(g.v.lat))continue;const p={lat:+g.v.lat,lng:+g.v.lng};if(last){const d=distKm(last,p);if(d>0.2)km+=d}last=p}
+  // nur Touren: pro Tour die Strecke von Show zu Show (bis heute) – Einzeljobs und Wege zwischen Touren zählen nicht
+  let km=0;if(typeof allProductions==="function")for(const pr of allProductions())if(pr.isTour)km+=airKm(tourPts(pr.gigs,t));
   const crewShows=gigs.filter(g=>(g.with||[]).length).length;
   const dirNames=new Set((state.directory||[]).map(d=>norm(d.name)+"|"+norm(d.city)));
   const bigArenas=vs.filter(v=>dirNames.has(norm(v.name)+"|"+norm(v.city))).length;
@@ -39,7 +40,7 @@ const ACH_DEFS=[
   {k:"countries",stat:"countries",steps:[2,5,10,20,30],ic:"globe",de:["Grenzgänger","Länder"],en:["Border crosser","countries"]},
   {k:"cities",stat:"cities",steps:[10,25,50,100,200],ic:"map",de:["Städtetrip","Städte"],en:["City hopper","cities"]},
   {k:"friends",stat:"friends",steps:[1,10,25,50,100],ic:"users",de:["Crew-Netzwerk","Freunde in der App"],en:["Crew network","friends in the app"]},
-  {k:"km",stat:"km",steps:[1000,30000,60000,150000,400000],ic:"route",de:["Kilometerfresser","km Luftlinie von Show zu Show"],en:["Mile muncher","km between shows (as the crow flies)"],fmt:true},
+  {k:"km",stat:"km",steps:[1000,30000,60000,150000,400000],ic:"route",de:["Kilometerfresser","km auf Tour (Luftlinie von Show zu Show)"],en:["Mile muncher","km on tour (show to show, as the crow flies)"],fmt:true},
   {k:"streak",stat:"streak",steps:[3,7,14,30],ic:"clock",de:["Durchzieher","Show-Tage am Stück"],en:["Non-stop","show days in a row"]},
   {k:"same",stat:"maxSame",steps:[5,25,50,100],ic:"star",de:["Stammgast","Einsätze in derselben Halle"],en:["Regular","shows at the same venue"]},
   {k:"crew",stat:"crewShows",steps:[10,50,100,250],ic:"users",de:["Teamplayer","Einsätze mit Kollegen eingetragen"],en:["Team player","shows logged with crew"]},
