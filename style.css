@@ -666,3 +666,10 @@ header .verbadge{margin-right:auto}
 .leaflet-control-attribution.open{width:auto;height:auto;padding:2px 8px!important;border-radius:8px!important;opacity:1}
 .leaflet-control-attribution.open::before{display:none}
 .leaflet-control-attribution:empty{display:none}
+
+.fbitem.done{opacity:.6}
+.fbdone{margin-top:8px;font-size:12.5px;color:#6fd19a;display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+.fbdone svg{width:14px;height:14px}.fbdone span{flex-basis:100%;color:var(--muted);font-style:italic}
+.fbreply{margin-top:8px}
+.fav.vt{background:#7b3fd1;color:#fff;display:grid;place-items:center}.fav.vt svg{width:16px;height:16px}
+.fbmsg{display:block;margin:6px 0 2px;padding:8px 10px;border-radius:10px;background:rgba(123,63,209,.14);border:1px solid rgba(180,140,255,.25);white-space:pre-wrap}

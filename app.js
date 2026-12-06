@@ -1690,8 +1690,9 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if
 document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle("on",b.dataset.lang===LANG));
 
 /* ---------- Version & Neuigkeiten ---------- */
-const APP_VERSION="0.9.19";
+const APP_VERSION="0.9.20";
 const CHANGELOG=[
+ {v:"0.9.20",d:"06.12.2026",items:["Feedback: Du bekommst eine Nachricht in der App, sobald dein Feedback erledigt ist"]},
  {v:"0.9.19",d:"06.12.2026",items:["„Leaflet“-Hinweis auf der Karte entfernt, Kartenquelle nur noch als kleines ⓘ"]},
  {v:"0.9.18",d:"06.12.2026",items:["Zoom-Knöpfe auf der Karte entfernt (überlappten mit dem +)"]},
  {v:"0.9.17",d:"05.12.2026",items:["Profil: Anzahl der Touren als vierte Kennzahl"]},
@@ -1763,11 +1764,28 @@ function openFeedback(){
 async function openFeedbackInbox(){
   const {data,error}=await sb.from("feedback").select("*").order("created_at",{ascending:false}).limit(100);
   if(error){toast("Feedback konnte nicht geladen werden");return}
-  openSheet(`Feedback (${data.length})`,data.length?data.map(f=>`<div class="note"><div class="nbody"><b>${esc(f.username||"?")}</b> <small class="nt">${new Date(f.created_at).toLocaleString("de-DE")}</small>
-    <div style="white-space:pre-wrap;margin-top:4px">${esc(f.message)}</div>${f.screenshot_url?`<a href="${esc(f.screenshot_url)}" target="_blank" rel="noopener"><img src="${esc(f.screenshot_url)}" style="max-width:100%;max-height:200px;border-radius:10px;margin-top:8px"></a>`:""}</div>
-    <button class="ndel" data-fbdel="${f.id}" aria-label="Löschen">✕</button></div>`).join(""):`<div class="empty">Noch kein Feedback.</div>`,"form");
+  const open=data.filter(f=>f.status!=="done").length;
+  const item=f=>`<div class="note fbitem ${f.status==="done"?"done":""}" data-fbid="${f.id}"><div class="nbody"><b>${esc(f.username||"?")}</b> <small class="nt">${new Date(f.created_at).toLocaleString("de-DE")}</small>
+    <div style="white-space:pre-wrap;margin-top:4px">${esc(f.message)}</div>${f.screenshot_url?`<a href="${esc(f.screenshot_url)}" target="_blank" rel="noopener"><img src="${esc(f.screenshot_url)}" style="max-width:100%;max-height:200px;border-radius:10px;margin-top:8px"></a>`:""}
+    ${f.status==="done"?`<div class="fbdone">${ic("check")} Erledigt gemeldet${f.resolved_at?` · ${new Date(f.resolved_at).toLocaleDateString("de-DE")}`:""}${f.reply?`<span>„${esc(f.reply)}“</span>`:""}</div>`
+      :`<div class="fbreply"><button class="btn sm v" data-fbres="${f.id}">${ic("check")} Als erledigt melden</button></div>`}</div>
+    <button class="ndel" data-fbdel="${f.id}" aria-label="Löschen">✕</button></div>`;
+  openSheet(`Feedback (${open} offen)`,data.length?data.map(item).join(""):`<div class="empty">Noch kein Feedback.</div>`,"form");
 }
-document.addEventListener("click",async e=>{const d=e.target.closest("[data-fbdel]");if(!d)return;await sb.from("feedback").delete().eq("id",+d.dataset.fbdel);d.closest(".note").remove()});
+document.addEventListener("click",async e=>{const d=e.target.closest("[data-fbdel]");if(!d)return;
+  if(!await confirmDlg("Feedback löschen?","Löschen"))return;await sb.from("feedback").delete().eq("id",+d.dataset.fbdel);d.closest(".note").remove()});
+document.addEventListener("click",async e=>{
+  const r=e.target.closest("[data-fbres]");
+  if(r){const box=r.closest(".fbreply");box.innerHTML=`<textarea class="in" rows="3" maxlength="1000" data-fbtxt>Danke für dein Feedback! Das ist jetzt behoben – lade die App einmal neu, dann ist es da.</textarea>
+      <div class="formbtns" style="margin-top:6px"><button class="btn sm" data-fbcancel>Abbrechen</button><button class="btn sm v" data-fbsend="${r.dataset.fbres}">Senden</button></div>`;
+    const t=box.querySelector("textarea");t.focus();t.select();return}
+  if(e.target.closest("[data-fbcancel]")){openFeedbackInbox();return}
+  const s=e.target.closest("[data-fbsend]");if(!s)return;
+  const msg=s.closest(".fbreply").querySelector("[data-fbtxt]").value.trim();s.disabled=true;s.textContent="Sende …";
+  const {error}=await sb.rpc("resolve_feedback",{fid:+s.dataset.fbsend,msg});
+  if(error){console.warn(error);toast(/function|schema cache/i.test(error.message)?"Bitte zuerst feedback_reply.sql in Supabase ausführen":"Senden fehlgeschlagen");s.disabled=false;s.textContent="Senden";return}
+  toast("Nutzer benachrichtigt");openFeedbackInbox();
+});
 $("#fbBtn").onclick=()=>openFeedback();
 
 /* ---------- Anleitung & Einführung ---------- */
@@ -2036,7 +2054,8 @@ function noteHtml(n,i){
     txt+=`<small class="nsub">${d.date?fmtDate(d.date):""}${d.production?` · ${esc(d.production)}`:""}</small>`}
   else if(n.type==="friend_request"){txt=`${who} möchte mit dir befreundet sein.`;btn=`<button class="btn sm v" data-act="openFriends">Ansehen</button>`}
   else if(n.type==="friend_accepted"){txt=`${who} hat deine Freundschaftsanfrage angenommen.`}
-  return `<div class="note ${n.read_at?"":"new"}"><span class="fav">${esc((n.username||"?").slice(0,1).toUpperCase())}</span><div class="nbody"><div>${txt}</div><small class="nt">${timeAgo(n.created_at)}</small></div>${btn?`<div class="nbtn">${btn}</div>`:""}<button class="ndel" data-note-del="${n.id}" aria-label="Benachrichtigung löschen">✕</button></div>`;
+  else if(n.type==="feedback"){txt=`<b>Venue Tracker</b>: Dein Feedback ist erledigt.${d.reply?`<span class="fbmsg">${esc(d.reply)}</span>`:""}${d.feedback?`<small class="nsub">Dein Feedback: „${esc(d.feedback.length>120?d.feedback.slice(0,120)+"…":d.feedback)}“</small>`:""}`}
+  return `<div class="note ${n.read_at?"":"new"}">${n.type==="feedback"?`<span class="fav vt">${ic("check")}</span>`:`<span class="fav">${esc((n.username||"?").slice(0,1).toUpperCase())}</span>`}<div class="nbody"><div>${txt}</div><small class="nt">${timeAgo(n.created_at)}</small></div>${btn?`<div class="nbtn">${btn}</div>`:""}<button class="ndel" data-note-del="${n.id}" aria-label="Benachrichtigung löschen">✕</button></div>`;
 }
 function notesHtml(){return notes.length?notes.map(noteHtml).join("")+(notes.length>1?`<div class="formbtns"><button class="btn" data-note-clear>Alle löschen</button></div>`:""):`<div class="empty"><b>Alles ruhig</b>Hier erscheint es, wenn dich ein Freund als „mit dabei“ einträgt oder dir eine Anfrage schickt.</div>`}
 document.addEventListener("click",async e=>{
