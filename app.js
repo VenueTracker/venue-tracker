@@ -1744,8 +1744,9 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if
 document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle("on",b.dataset.lang===LANG));
 
 /* ---------- Version & Neuigkeiten ---------- */
-const APP_VERSION="0.9.24";
+const APP_VERSION="0.9.25";
 const CHANGELOG=[
+ {v:"0.9.25",d:"06.12.2026",items:["Errungenschaften im Profil: Abzeichen in bis zu 6 Stufen für Venues, Einsätze, Touren, Länder, Städte, Freunde, Kilometer und mehr – mit Meldung, sobald du eine neue erreichst"]},
  {v:"0.9.24",d:"06.12.2026",items:["Schneller: Venue-Liste baut Details erst beim Aufklappen, Seite lädt schneller, weniger doppelte Abfragen"]},
  {v:"0.9.23",d:"06.12.2026",items:["Venues ohne Einsatz (z. B. nach dem Löschen des letzten Eintrags) werden auf der Karte grau und zählen nicht mehr in deinen Zahlen"]},
  {v:"0.9.22",d:"06.12.2026",items:["Tour-Import: Hallen mit Allerweltsnamen (z. B. „Arena“) werden nicht mehr in der falschen Stadt vorgeschlagen"]},
@@ -1924,6 +1925,7 @@ async function openProfile(uid){
   if(mine)h+=recapEntryHtml();
   if(mine&&!ct)h+=`<div class="formbtns" style="margin:0 0 10px"><button class="btn" data-act="startTourDlg">${ic("ticket")} Ich bin gerade auf Tour …</button></div>`;
   if(full)h+=`<div class="pstats"><div><b>${st.venues??"–"}</b><span>Venues</span></div><div><b>${st.gigs??"–"}</b><span>Einsätze</span></div><div><b>${st.countries??"–"}</b><span>Länder</span></div><div><b>${st.tours??"–"}</b><span>Touren</span></div></div>`;
+  if(full&&typeof achSectionHtml==="function")h+=achSectionHtml(mine,{...p,...st});
   if(full){
     h+=`<div class="secttl">Gewerk</div>${chipsHtml(p.trades)||`<div class="fempty">${mine?"Noch nichts eingetragen.":"–"}</div>`}`;
     h+=`<div class="secttl">Qualifikationen</div>${chipsHtml(p.quals)||`<div class="fempty">${mine?"Noch nichts eingetragen.":"–"}</div>`}`;
@@ -2007,7 +2009,7 @@ function offensive(t){const words=String(t).split(/[\s,;\/]+/).filter(w=>w.lengt
 
 /* ---------- Freunde ---------- */
 let friends=[]; // {friendship_id,other_id,username,status,incoming}
-async function loadFriends(){_lfAt=Date.now();
+async function loadFriends(){_lfAt=Date.now();setTimeout(()=>typeof checkAchievements==="function"&&checkAchievements(),2000);
   const {data,error}=await sb.rpc("my_friends");
   if(error){console.warn(error);friends=[];return false}
   const before=JSON.stringify(friends);friends=data||[];renderFriendBadge();if(before!==JSON.stringify(friends)&&state.venues.length)renderVenues();return true;
@@ -2154,7 +2156,7 @@ sb.auth.onAuthStateChange(async(ev,session)=>{
 });
 
 /* ---------- Render ---------- */
-function renderAll(){renderMap();renderLegend();renderCatFilter();renderPlaces();renderVenues();refreshCitySheet();refreshTourSheet()}
+function renderAll(){renderMap();renderLegend();renderCatFilter();renderPlaces();renderVenues();refreshCitySheet();refreshTourSheet();if(typeof checkAchievements==="function")checkAchievements()}
 
 /* ---------- Start ---------- */
 initMap();

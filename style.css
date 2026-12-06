@@ -683,3 +683,29 @@ header .verbadge{margin-right:auto}
 .invrow{margin:0}.invrow .invbtn{flex:2}
 
 .venue .ico.empty svg{color:#8fa0b2}
+
+/* Errungenschaften */
+.achsec{margin:4px 0 14px}
+.achhead{display:flex;align-items:center;justify-content:space-between;margin:0 2px 8px;font-weight:700}
+.achhead span{display:flex;align-items:center;gap:6px}.achhead svg{width:16px;height:16px;color:#f1c04d}.achhead small{color:var(--muted);font-weight:600}
+.achgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}
+.ach{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 6px 9px;border-radius:14px;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.04);color:inherit;font:inherit;cursor:pointer;text-align:center;min-width:0}
+.ach b{font-size:12px;line-height:1.2;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ach small{font-size:10.5px;color:var(--muted)}
+.achic{position:relative;width:46px;height:46px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 35% 30%,color-mix(in srgb,var(--c) 55%,#fff),var(--c) 60%,color-mix(in srgb,var(--c) 60%,#000));box-shadow:0 0 0 2px rgba(255,255,255,.12),0 4px 12px color-mix(in srgb,var(--c) 40%,transparent)}
+.achic svg{width:22px;height:22px;color:#1b1030}
+.achic i{position:absolute;right:-3px;bottom:-3px;min-width:18px;height:18px;border-radius:9px;background:#0b131c;border:1.5px solid var(--c);color:#fff;font:700 10px/15px system-ui;font-style:normal;text-align:center;padding:0 3px}
+.ach.locked .achic{background:#26313d;box-shadow:none}.ach.locked .achic svg{color:#5d6b79}.ach.locked b{color:var(--muted)}
+.achbar{width:80%;height:4px;border-radius:2px;background:rgba(255,255,255,.1);overflow:hidden;margin-top:2px}
+.achbar span{display:block;height:100%;background:#b48cff;border-radius:2px}.achbar.full span{width:100%;background:#f1c04d}
+.ach.sm{padding:0;border:0;background:none}.ach.sm .achic{width:34px;height:34px}.ach.sm .achic svg{width:17px;height:17px}
+.achsec .achgrid:has(.ach.sm){display:flex;flex-wrap:wrap;gap:8px}
+.achbig{display:flex;justify-content:center;margin:4px 0 8px}.achbig .ach.sm .achic{width:72px;height:72px}.achbig .ach.sm .achic svg{width:34px;height:34px}
+.achnow{text-align:center;color:var(--muted);margin:0 0 12px}
+.achstep{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:10px;background:rgba(255,255,255,.04);margin-bottom:6px;color:var(--muted)}
+.achstep.ok{color:inherit}.achstep span:nth-child(2){flex:1}.achstep svg{width:16px;height:16px;color:#6fd19a}
+.achdot{width:12px;height:12px;border-radius:50%;background:var(--c);opacity:.35}.achstep.ok .achdot{opacity:1}
+#achToast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 12px);transform:translate(-50%,-140%);z-index:120;display:flex;align-items:center;gap:12px;padding:10px 16px 10px 10px;border-radius:16px;background:rgba(30,16,52,.97);border:1px solid rgba(241,192,77,.5);box-shadow:0 10px 30px rgba(0,0,0,.45);color:#fff;transition:transform .45s cubic-bezier(.2,1.3,.4,1);max-width:calc(100% - 24px);cursor:pointer}
+#achToast.on{transform:translate(-50%,0)}
+#achToast div{display:flex;flex-direction:column;min-width:0}#achToast small{color:#f1c04d;font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.05em}
+#achToast b{font-size:15px}#achToast span{font-size:12.5px;color:#cdb3ff}

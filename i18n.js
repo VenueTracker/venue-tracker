@@ -230,6 +230,7 @@ const ONBOARD_EN=[
  {i:"camera",t:"Almost done!",d:"Quickly fill in your <b>profile</b> – picture, trade and qualifications. The full guide is always available in the settings."}
 ];
 const CHANGELOG_EN={
+ "0.9.25":["Achievements in your profile: badges with up to 6 levels for venues, shows, tours, countries, cities, friends, kilometres and more – with a notice when you reach a new one"],
  "0.9.24":["Faster: venue list builds details only when opened, quicker page load, fewer duplicate requests"],
  "0.9.23":["Venues without shows (e.g. after deleting the last entry) turn grey on the map and no longer count in your numbers"],
  "0.9.22":["Tour import: venues with generic names (e.g. “Arena”) are no longer suggested in the wrong city"],

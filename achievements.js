@@ -1,0 +1,111 @@
+/* Venue Tracker – Errungenschaften
+   Werden aus den eigenen Daten berechnet (keine Datenbank nötig). Für Freunde nur die Zahlen,
+   die get_profile liefert (Venues, Einsätze, Länder, Touren). */
+const ACH_EN=()=>typeof LANG!=="undefined"&&LANG==="en";
+const ACH_TIERS=["#c98a4b","#b9c2cc","#f1c04d","#8fd3ff","#c9a2ff","#ff8fb1"]; // Bronze, Silber, Gold, Platin, Diamant, Legende
+const ACH_TIER_DE=["Bronze","Silber","Gold","Platin","Diamant","Legende"],ACH_TIER_EN=["Bronze","Silver","Gold","Platinum","Diamond","Legend"];
+
+/* Kennzahlen aus den eigenen Daten */
+function achStats(){
+  const vs=state.venues.filter(v=>(v.gigs||[]).length);const t=today();
+  const gigs=[];for(const v of vs)for(const g of v.gigs)gigs.push({...g,v});
+  const past=gigs.filter(g=>g.date&&g.date<=t).sort((a,b)=>a.date.localeCompare(b.date));
+  const cities=new Set(vs.map(v=>norm(v.city)+"|"+norm(v.country))).size;
+  const countries=new Set(vs.map(v=>v.country).filter(Boolean)).size;
+  const maxSame=Math.max(0,...vs.map(v=>v.gigs.length));
+  // längste Serie aufeinanderfolgender Show-Tage
+  const days=[...new Set(past.map(g=>g.date))].sort();let streak=days.length?1:0,run=1;
+  for(let i=1;i<days.length;i++){run=addDays(days[i-1],1)===days[i]?run+1:1;streak=Math.max(streak,run)}
+  // Kilometer Luftlinie von Show zu Show über alle Jahre
+  let km=0,last=null;for(const g of past){if(g.v.lat==null||!isFinite(g.v.lat))continue;const p={lat:+g.v.lat,lng:+g.v.lng};if(last){const d=distKm(last,p);if(d>0.2)km+=d}last=p}
+  const crewShows=gigs.filter(g=>(g.with||[]).length).length;
+  const dirNames=new Set((state.directory||[]).map(d=>norm(d.name)+"|"+norm(d.city)));
+  const bigArenas=vs.filter(v=>dirNames.has(norm(v.name)+"|"+norm(v.city))).length;
+  const outsideEurope=vs.some(v=>v.lat!=null&&(v.lat<34||v.lat>72||v.lng<-25||v.lng>45));
+  const years=new Set(past.map(g=>g.date.slice(0,4))).size;
+  const p=typeof myProfile!=="undefined"&&myProfile||{};
+  const profileDone=!!(p.avatar_url&&(p.trades||[]).length&&p.hometown&&p.bio);
+  return {venues:vs.length,gigs:gigs.length,tours:typeof tourCount==="function"?tourCount():0,countries,cities,
+    friends:typeof acceptedFriends==="function"?acceptedFriends().length:0,maxSame,streak,km:Math.round(km),crewShows,bigArenas,
+    outsideEurope:outsideEurope?1:0,years,profileDone:profileDone?1:0};
+}
+
+/* Definitionen: key, Kennzahl, Stufen, Symbol, Name/Beschreibung DE+EN */
+const ACH_DEFS=[
+  {k:"venues",stat:"venues",steps:[1,10,25,50,100,250],ic:"arena",de:["Venue-Sammler","Venues bespielt"],en:["Venue collector","venues played"]},
+  {k:"gigs",stat:"gigs",steps:[1,25,100,250,500,1000],ic:"ticket",de:["Showtime","Einsätze eingetragen"],en:["Showtime","shows logged"]},
+  {k:"tours",stat:"tours",steps:[1,3,10,25,50],ic:"route",de:["Tourhund","Touren gefahren"],en:["Road dog","tours done"]},
+  {k:"countries",stat:"countries",steps:[2,5,10,20,30],ic:"globe",de:["Grenzgänger","Länder"],en:["Border crosser","countries"]},
+  {k:"cities",stat:"cities",steps:[10,25,50,100,200],ic:"map",de:["Städtetrip","Städte"],en:["City hopper","cities"]},
+  {k:"friends",stat:"friends",steps:[1,5,10,25,50],ic:"users",de:["Crew-Netzwerk","Freunde in der App"],en:["Crew network","friends in the app"]},
+  {k:"km",stat:"km",steps:[1000,10000,40075,100000,250000],ic:"route",de:["Kilometerfresser","km Luftlinie von Show zu Show"],en:["Mile muncher","km between shows (as the crow flies)"],fmt:true},
+  {k:"streak",stat:"streak",steps:[3,7,14,30],ic:"clock",de:["Durchzieher","Show-Tage am Stück"],en:["Non-stop","show days in a row"]},
+  {k:"same",stat:"maxSame",steps:[5,10,20,50],ic:"star",de:["Stammgast","Einsätze in derselben Halle"],en:["Regular","shows at the same venue"]},
+  {k:"crew",stat:"crewShows",steps:[10,50,100,250],ic:"users",de:["Teamplayer","Einsätze mit Kollegen eingetragen"],en:["Team player","shows logged with crew"]},
+  {k:"arenas",stat:"bigArenas",steps:[5,15,30,60],ic:"arena",de:["Arena-Jäger","große Hallen aus dem Verzeichnis"],en:["Arena hunter","big venues from the directory"]},
+  {k:"years",stat:"years",steps:[2,5,10,20],ic:"clock",de:["Urgestein","Jahre mit Einsätzen"],en:["Veteran","years with shows"]},
+  {k:"overseas",stat:"outsideEurope",steps:[1],ic:"globe",de:["Übersee","Show außerhalb Europas"],en:["Overseas","show outside Europe"]},
+  {k:"profile",stat:"profileDone",steps:[1],ic:"check",de:["Visitenkarte","Profil komplett (Bild, Gewerk, Herkunft, Über mich)"],en:["Business card","profile complete (photo, trade, hometown, bio)"]}
+];
+const ACH_FRIEND_STATS=new Set(["venues","gigs","tours","countries"]);
+
+function achEval(st){
+  return ACH_DEFS.map(d=>{const val=st[d.stat]||0;let lvl=0;d.steps.forEach((s,i)=>{if(val>=s)lvl=i+1});
+    const next=d.steps[lvl];const prev=lvl?d.steps[lvl-1]:0;
+    return {...d,val,lvl,max:d.steps.length,next,prog:next?Math.max(0,Math.min(1,(val-prev)/(next-prev))):1}});
+}
+function achName(d){return (ACH_EN()?d.en:d.de)[0]}
+function achDesc(d,n){const f=x=>Number(x).toLocaleString(ACH_EN()?"en-GB":"de-DE");return `${f(n)} ${(ACH_EN()?d.en:d.de)[1]}`}
+function achTier(i){return (ACH_EN()?ACH_TIER_EN:ACH_TIER_DE)[Math.min(i,5)]}
+function achBadge(a,small,noclick){
+  const col=a.lvl?ACH_TIERS[Math.min(a.lvl-1,5)]:"#3a4654";
+  return `<${noclick?"span":"button type=\"button\""} class="ach ${a.lvl?"":"locked"} ${small?"sm":""}" ${noclick?"":`data-ach="${a.k}"`} title="${esc(achName(a))}${a.lvl&&a.max>1?" · "+achTier(a.lvl-1):""}">
+    <span class="achic" style="--c:${col}">${ic(a.ic)}${a.lvl&&a.max>1?`<i>${a.lvl}</i>`:""}</span>
+    ${small?"":`<b>${esc(achName(a))}</b><small>${a.lvl?achTier(a.lvl-1):(ACH_EN()?"Locked":"Gesperrt")}</small>
+    ${a.next?`<span class="achbar"><span style="width:${Math.round(a.prog*100)}%"></span></span>`:`<span class="achbar full"><span></span></span>`}`}
+  </${noclick?"span":"button"}>`;
+}
+/* Abschnitt im Profil */
+function achSectionHtml(mine,p){
+  const en=ACH_EN();
+  let list;
+  if(mine)list=achEval(achStats());
+  else{const st={venues:p.venues,gigs:p.gigs,tours:p.tours,countries:p.countries};if(st.venues==null)return "";
+    list=achEval(st).filter(a=>ACH_FRIEND_STATS.has(a.stat))}
+  const got=list.reduce((n,a)=>n+a.lvl,0),all=list.reduce((n,a)=>n+a.max,0);
+  const show=mine?list:list.filter(a=>a.lvl);
+  if(!mine&&!show.length)return "";
+  return `<div class="achsec" data-noi18n><div class="achhead"><span>${ic("star")} ${en?"Achievements":"Errungenschaften"}</span><small>${got} / ${all}</small></div>
+    <div class="achgrid">${show.sort((a,b)=>(b.lvl>0)-(a.lvl>0)||b.lvl-a.lvl).map(a=>achBadge(a,!mine,!mine)).join("")}</div></div>`;
+}
+/* Detail zu einem Abzeichen */
+document.addEventListener("click",e=>{const b=e.target.closest("[data-ach]");if(!b)return;
+  const a=achEval(achStats()).find(x=>x.k===b.dataset.ach);if(!a)return;const en=ACH_EN();
+  const lines=a.steps.map((s,i)=>`<div class="achstep ${a.val>=s?"ok":""}"><span class="achdot" style="--c:${ACH_TIERS[Math.min(i,5)]}"></span><span>${a.max>1?achTier(i)+": ":""}${achDesc(a,s)}</span>${a.val>=s?ic("check"):""}</div>`).join("");
+  const f=x=>Number(x).toLocaleString(en?"en-GB":"de-DE");
+  openSheet(achName(a),`<div data-noi18n><div class="achbig">${achBadge(a,true,true)}</div>
+    <p class="achnow">${en?"Your status":"Dein Stand"}: <b>${f(a.val)}</b>${a.next?` · ${en?"next level at":"nächste Stufe bei"} <b>${f(a.next)}</b>`:` · ${en?"all levels reached":"alle Stufen erreicht"} 🎉`}</p>${lines}</div>`,"form");
+});
+
+/* Neue Errungenschaften feiern – beim allerersten Mal nur still merken, damit nicht 20 Meldungen auf einmal kommen */
+let _achTimer=null;
+function checkAchievements(){
+  clearTimeout(_achTimer);_achTimer=setTimeout(()=>{
+    if(!state.user||!state.venues.length)return;
+    const key="vt-ach-"+state.user.id;const cur={};achEval(achStats()).forEach(a=>{if(a.lvl)cur[a.k]=a.lvl});
+    let prev=null;try{prev=JSON.parse(localStorage.getItem(key)||"null")}catch(_){}
+    try{localStorage.setItem(key,JSON.stringify(cur))}catch(_){}
+    if(!prev)return;
+    const fresh=achEval(achStats()).filter(a=>a.lvl>(prev[a.k]||0));
+    if(fresh.length)achCelebrate(fresh);
+  },1500);
+}
+function achCelebrate(list){
+  const en=ACH_EN();let el=document.getElementById("achToast");
+  if(!el){el=document.createElement("div");el.id="achToast";el.setAttribute("data-noi18n","");document.body.appendChild(el)}
+  const a=list[0];
+  el.innerHTML=`${achBadge(a,true,true)}<div><small>${en?"New achievement":"Neue Errungenschaft"}${list.length>1?` (+${list.length-1})`:""}</small><b>${esc(achName(a))}</b><span>${a.max>1?achTier(a.lvl-1)+" · ":""}${achDesc(a,a.steps[a.lvl-1])}</span></div>`;
+  el.classList.remove("on");void el.offsetWidth;el.classList.add("on");
+  el.onclick=()=>{el.classList.remove("on");if(typeof openProfile==="function")openProfile(state.user.id)};
+  setTimeout(()=>el.classList.remove("on"),6000);
+}
