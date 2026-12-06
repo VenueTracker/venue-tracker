@@ -238,6 +238,8 @@ function initMap(){
   });
   loadAtlas();
   setMapStyle(lsGet("vt-mapstyle","atlas"));
+  map.attributionControl.setPrefix(false);
+  {const at=map.attributionControl.getContainer();L.DomEvent.disableClickPropagation(at);at.addEventListener("click",e=>{if(!at.classList.contains("open")){e.preventDefault();at.classList.add("open");setTimeout(()=>at.classList.remove("open"),5000)}})} // kein „Leaflet“-Hinweis; OSM-Nennung ist Pflicht und bleibt (eingeklappt als ⓘ)
   // keine Zoom-Knöpfe: überlappen mit dem +-Knopf, gezoomt wird per Fingergeste bzw. Mausrad
   layerRoute=L.layerGroup().addTo(map);
   layerOthers=L.layerGroup().addTo(map);
@@ -1688,8 +1690,9 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if
 document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle("on",b.dataset.lang===LANG));
 
 /* ---------- Version & Neuigkeiten ---------- */
-const APP_VERSION="0.9.18";
+const APP_VERSION="0.9.19";
 const CHANGELOG=[
+ {v:"0.9.19",d:"06.12.2026",items:["„Leaflet“-Hinweis auf der Karte entfernt, Kartenquelle nur noch als kleines ⓘ"]},
  {v:"0.9.18",d:"06.12.2026",items:["Zoom-Knöpfe auf der Karte entfernt (überlappten mit dem +)"]},
  {v:"0.9.17",d:"05.12.2026",items:["Profil: Anzahl der Touren als vierte Kennzahl"]},
  {v:"0.9.16",d:"05.12.2026",items:["Tastatur: mit Tab von Feld zu Feld springen (Shift+Tab zurück), der Fokus bleibt im offenen Fenster"]},

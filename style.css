@@ -659,3 +659,9 @@ header .verbadge{margin-right:auto}
 .msugrow.country svg{color:#9cc4ff;opacity:1}
 
 .pstats{gap:6px}.pstats>div{min-width:0;padding:10px 2px}.pstats span{white-space:nowrap}
+
+/* Kartenquelle als kleines ⓘ, Tippen klappt den OSM-Hinweis aus */
+.leaflet-control-attribution{position:relative;width:18px;height:18px;padding:0!important;border-radius:50%!important;overflow:hidden;white-space:nowrap;cursor:pointer;margin:0 6px 6px 0!important;opacity:.7}
+.leaflet-control-attribution::before{content:"i";position:absolute;inset:0;display:grid;place-items:center;font:600 11px/1 Georgia,serif;color:#a9b8c7;background:rgba(11,19,28,.8);border-radius:50%}
+.leaflet-control-attribution.open{width:auto;height:auto;padding:2px 8px!important;border-radius:8px!important;opacity:1}
+.leaflet-control-attribution.open::before{display:none}
