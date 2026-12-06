@@ -1888,8 +1888,12 @@ const HELP=[
  {i:"inbox",t:"Alte Termine nachtragen",d:"Im Tab <b>Venues</b> oben: <b>Mehrere Termine einfügen</b> – Tourdaten von Webseite, Mail oder Tourplan als Text hineinkopieren, die App erkennt Datum, Stadt und Halle (auch unter alten Hallennamen). Für einzelne Jobs: <b>Einsatz nachtragen</b> und <b>Speichern &amp; nächster</b>."},
  {i:"map",t:"Karte",d:"Lila Punkte sind deine Venues, die Zahl zeigt wie viele es in der Stadt sind. <b>Graue Punkte</b> sind Hallen, in denen du noch nicht warst – von Kollegen oder aus dem Verzeichnis großer Hallen. Beim Reinzoomen siehst du Straßen und die genaue Lage. Oben: Suche, Kartenstil und „In der Nähe“."},
  {i:"arena",t:"Venues-Liste",d:"Alle deine Venues nach Land, sortierbar nach <b>meiste Einsätze</b> oder <b>A–Z</b>. Aufklappen zeigt jeden Einsatz; über das Personen-Symbol trägst du Kollegen auch nachträglich ein – für eine Show oder die ganze Tour. Unter <b>Produktionen</b> siehst du jede Tour und kannst sie auf der Karte anzeigen."},
- {i:"users",t:"Freunde & Mit dabei",d:"Tippe oben auf deinen Namen → <b>Freunde einladen</b> schickt deinen persönlichen Link, z. B. per WhatsApp. Beim Eintragen wählst du unter <b>Mit dabei</b>, wer dabei war – dein Kollege bekommt einen Hinweis und kann den Einsatz mit einem Tipp übernehmen. Jeder trägt in seiner eigenen Liste ein."},
+ {i:"users",t:"Freunde & Mit dabei",d:"Tippe oben auf deinen Namen → <b>Freunde einladen</b> schickt deinen persönlichen Link (oder zeig den <b>QR-Code</b>), z. B. per WhatsApp. Beim Eintragen wählst du unter <b>Mit dabei</b>, wer dabei war – dein Kollege bekommt einen Hinweis und kann den Einsatz mit einem Tipp übernehmen. Jeder trägt in seiner eigenen Liste ein."},
  {i:"users",t:"Freunde unterwegs",d:"Der dritte Tab zeigt, wo deine Freunde in den letzten 10 Tagen gearbeitet haben. Antippen springt auf der Karte zur Halle."},
+ {i:"edit",t:"Einsätze bearbeiten",d:"Jede Show hat einen <b>Stift</b>: Datum, Halle, Produktion oder Notiz ändern oder löschen. In einer Tour fügt <b>+ Show</b> weitere Termine hinzu – auch wenn die Tour schon vorbei ist. Mehrtägige Einsätze wie Festivals trägst du mit dem <b>bis</b>-Datum auf einmal ein."},
+ {i:"route",t:"Tourroute & Kilometer",d:"Die laufende Tour erscheint als Linie auf der Karte (gespielt durchgezogen, kommend gestrichelt) – über das Auge ein- und ausblendbar. Bei jeder Produktion stehen die gefahrenen Straßenkilometer. Produktionen lassen sich nach <b>Touren</b> und <b>Einzeljobs</b> filtern."},
+ {i:"star",t:"Errungenschaften",d:"Im Profil unter <b>Errungenschaften</b>: Abzeichen für Venues, Shows, Touren, Länder, Städte, Freunde, Kilometer und mehr – in bis zu 6 Stufen. Neue Stufen erscheinen bei deinen Freunden in <b>Freunde unterwegs</b>, dort kann man <b>Daumen hoch</b> geben."},
+ {i:"clock",t:"Jahresrückblick",d:"Ab dem 25. Dezember gibt es im Profil <b>Dein Jahr</b>: Shows, Kilometer, Halle des Jahres, Crew und stärkster Monat – auch als Bild zum Teilen. Frühere Jahre jederzeit."},
  {i:"bell",t:"Benachrichtigungen",d:"Die Glocke oben zeigt Freundschaftsanfragen und wenn dich jemand als „mit dabei“ einträgt. Einzelne Hinweise löschst du mit ✕."},
  {i:"camera",t:"Profil",d:"Tippe oben auf deinen Namen: Profilbild, Gewerk, Qualifikationen, Herkunft und „Über mich“. Freunde sehen dein Profil, deine Zahlen und eure gemeinsamen Touren – Fremde nur Name und Bild."},
  {i:"settings",t:"Privatsphäre & Daten",d:"Andere sehen von deinen Venues nur Name und Ort als grauen Punkt. Einsätze, Produktionen und Notizen sehen nur bestätigte Freunde (Freunde unterwegs, gemeinsame Einsätze) – Notizen niemand. In den Einstellungen kannst du ein Backup herunterladen."},
@@ -1900,11 +1904,14 @@ function openHelp(){
     <div class="formbtns"><button class="btn" data-act="openOnboard">Einführung nochmal ansehen</button></div>`,"help");
 }
 const ONBOARD=[
- {i:"arena",t:"Willkommen beim Venue Tracker",d:"Hier sammelst du jede Halle, in der du gearbeitet hast – mit Tour, Datum und Kollegen. Ein kurzer Überblick in 5 Schritten."},
- {i:"pin",t:"Einsatz in Sekunden",d:"Vor Ort einfach auf das lila <b>+</b> tippen. Die App erkennt die Halle über deinen Standort – du bestätigst nur noch."},
- {i:"ticket",t:"Tour starten",d:"Wähle beim ersten Eintrag <b>Tour starten</b>. Danach steht die Tour bei jedem Eintrag schon drin, bis du <b>Tour vorbei</b> drückst."},
- {i:"inbox",t:"Alte Touren nachtragen",d:"Im Tab <b>Venues</b> → <b>Mehrere Termine einfügen</b>: Tourdaten als Text hineinkopieren, die App erkennt Datum, Stadt und Halle."},
- {i:"users",t:"Kollegen dazuholen",d:"Tippe oben auf deinen Namen → <b>Freunde einladen</b>. Unter <b>Mit dabei</b> markierst du, wer mit dir unterwegs war – und unter <b>Freunde unterwegs</b> siehst du, wo deine Freunde gerade arbeiten."},
+ {i:"arena",t:"Willkommen beim Venue Tracker",d:"Hier sammelst du jede Halle, in der du gearbeitet hast – mit Tour, Datum und Kollegen. Ein kurzer Überblick in ein paar Schritten."},
+ {i:"pin",t:"Einsatz in Sekunden",d:"Vor Ort einfach auf das lila <b>+</b> tippen. Die App erkennt die Halle über deinen Standort – du bestätigst nur noch. Festival über mehrere Tage? Einfach ein <b>bis</b>-Datum wählen."},
+ {i:"ticket",t:"Tour starten",d:"Wähle beim ersten Eintrag <b>Tour starten</b>. Danach steht die Tour bei jedem Eintrag schon drin, bis du <b>Tour vorbei</b> drückst. Deine Route siehst du auf der Karte, die gefahrenen Kilometer bei der Produktion."},
+ {i:"inbox",t:"Alte Touren nachtragen",d:"Im Tab <b>Venues</b> → <b>Mehrere Termine einfügen</b>: Tourdaten als Text hineinkopieren – die App erkennt Datum, Stadt und Halle. Fehlt eine Halle, legst du sie einmal an und übernimmst sie für alle Termine dort."},
+ {i:"edit",t:"Alles bleibt änderbar",d:"Mit dem <b>Stift</b> bei jeder Show änderst du Datum, Halle oder Produktion. Mit <b>+ Show</b> ergänzt du Touren auch später noch."},
+ {i:"search",t:"Karte & Suche",d:"Lila Punkte sind deine Venues, graue die deiner Kollegen. Oben suchst du nach Stadt, Halle, Adresse oder <b>Land</b> – unbekannte Hallen findet die App auch online."},
+ {i:"users",t:"Kollegen dazuholen",d:"Im Profil: <b>Freunde einladen</b> per Link oder <b>QR-Code</b>. Unter <b>Mit dabei</b> markierst du, wer mit dir unterwegs war – <b>Freunde unterwegs</b> zeigt, wo deine Freunde gerade arbeiten."},
+ {i:"star",t:"Errungenschaften",d:"Für Venues, Shows, Touren, Länder und mehr bekommst du Abzeichen – von Bronze bis Legende. Deine Freunde sehen neue Stufen und können dir <b>Daumen hoch</b> geben. Ab 25. Dezember wartet dein <b>Jahresrückblick</b>."},
  {i:"camera",t:"Fast fertig!",d:"Füll noch kurz dein <b>Profil</b> aus – Bild, Gewerk und Qualifikationen. Die ganze Anleitung findest du jederzeit in den Einstellungen."}
 ];
 let obStep=0;
@@ -1913,7 +1920,7 @@ function renderOnboarding(){
   const OB=LANG==="en"?ONBOARD_EN:ONBOARD;const s=OB[obStep],last=obStep===OB.length-1;
   $("#onboard").innerHTML=`<div class="obcard"><button class="obskip" data-ob="skip">Überspringen</button>
     <div class="obicon">${ic(s.i)}</div><h2 data-noi18n>${s.t}</h2><p data-noi18n>${s.d}</p>
-    <div class="obdots">${ONBOARD.map((_,k)=>`<i class="${k===obStep?"on":""}"></i>`).join("")}</div>
+    <div class="obdots">${OB.map((_,k)=>`<i class="${k===obStep?"on":""}"></i>`).join("")}</div>
     <div class="formbtns">${obStep?`<button class="btn" data-ob="back">Zurück</button>`:""}${last?`<button class="btn" data-ob="profile">Profil ausfüllen</button><button class="btn v" data-ob="done">Los geht's</button>`:`<button class="btn v" data-ob="next">Weiter</button>`}</div></div>`;
 }
 function finishOnboarding(){$("#onboard").classList.remove("on");lsSet("vt-onboarded-"+(state.user?state.user.id:""),1);

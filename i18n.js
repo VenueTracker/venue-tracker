@@ -216,17 +216,24 @@ const HELP_EN=[
  {i:"arena",t:"Venue list",d:"All your venues by country, sortable by <b>most gigs</b> or <b>A–Z</b>. Expand a venue to see every gig; the people icon lets you add colleagues afterwards – for one show or per person for the whole tour. Under <b>Productions</b> you see every tour and can show it on the map."},
  {i:"users",t:"Friends & crew",d:"Tap your name at the top → <b>Invite friends</b> sends your personal link, e.g. via WhatsApp. When adding a gig, pick under <b>Crew</b> who was there – your colleague gets a notification and can copy the gig with one tap. Everyone keeps their own list."},
  {i:"users",t:"Friends on the road",d:"The third tab shows where your friends worked in the last 10 days. Tap to jump to the venue on the map."},
+ {i:"edit",t:"Editing shows",d:"Every show has a <b>pencil</b>: change or delete date, venue, production or note. In a tour, <b>+ Show</b> adds more dates – even after the tour has ended. Add multi-day jobs like festivals at once with the <b>to</b> date."},
+ {i:"route",t:"Tour route & kilometres",d:"Your current tour appears as a line on the map (played solid, upcoming dashed) – toggle it with the eye. Every production shows the road kilometres driven. Filter productions by <b>tours</b> and <b>one-off jobs</b>."},
+ {i:"star",t:"Achievements",d:"In your profile under <b>Achievements</b>: badges for venues, shows, tours, countries, cities, friends, kilometres and more – up to 6 levels. New levels appear for your friends in <b>Friends on the road</b>, where they can give a <b>thumbs up</b>."},
+ {i:"clock",t:"Year in review",d:"From 25 December your profile has <b>Your year</b>: shows, kilometres, venue of the year, crew and busiest month – also as an image to share. Past years any time."},
  {i:"bell",t:"Notifications",d:"The bell at the top shows friend requests and when someone adds you as crew. Delete single notifications with ✕."},
  {i:"camera",t:"Profile",d:"Tap your name at the top: profile picture, trade, qualifications, hometown, Instagram and “About me”. Friends see your profile, your numbers and your tours together – strangers only name and picture."},
  {i:"settings",t:"Privacy & data",d:"Others only see the name and location of your venues as a grey dot. Gigs and productions are only visible to confirmed friends – notes to nobody. You can download a backup in the settings."},
  {i:"globe",t:"Install as an app",d:"iPhone: in Safari tap <b>Share → Add to Home Screen</b>. Android: in the Chrome menu <b>Install app</b>. The app works offline too – entries are saved as soon as you're back online."}
 ];
 const ONBOARD_EN=[
- {i:"arena",t:"Welcome to Venue Tracker",d:"Collect every venue you've worked in – with tour, date and crew. A quick overview in 5 steps."},
- {i:"pin",t:"A gig in seconds",d:"At the venue, just tap the purple <b>+</b>. The app recognizes the venue by your location – you only confirm."},
- {i:"ticket",t:"Start a tour",d:"Choose <b>Start tour</b> on your first entry. After that the tour is pre-filled on every entry until you tap <b>Tour over</b>."},
- {i:"inbox",t:"Add past tours",d:"In the <b>Venues</b> tab → <b>Paste several dates</b>: paste tour dates as text, the app recognizes date, city and venue."},
- {i:"users",t:"Bring your crew",d:"Tap your name at the top → <b>Invite friends</b>. Under <b>Crew</b> you mark who was with you – and <b>Friends on the road</b> shows where your friends are working."},
+ {i:"arena",t:"Welcome to Venue Tracker",d:"Collect every venue you've worked in – with tour, date and crew. A quick overview in a few steps."},
+ {i:"pin",t:"A gig in seconds",d:"At the venue, just tap the purple <b>+</b>. The app recognises the venue by your location – you only confirm. Festival over several days? Just pick a <b>to</b> date."},
+ {i:"ticket",t:"Start a tour",d:"Choose <b>Start tour</b> on your first entry. After that the tour is pre-filled until you tap <b>Tour over</b>. Your route shows on the map, the kilometres driven at the production."},
+ {i:"inbox",t:"Add past tours",d:"In the <b>Venues</b> tab → <b>Paste several dates</b>: paste tour dates as text – the app recognises date, city and venue. Missing a venue? Create it once and use it for all dates there."},
+ {i:"edit",t:"Everything stays editable",d:"Use the <b>pencil</b> on any show to change date, venue or production. <b>+ Show</b> adds to tours later on."},
+ {i:"search",t:"Map & search",d:"Purple dots are your venues, grey ones your colleagues'. Search for a city, venue, address or <b>country</b> at the top – unknown venues are found online too."},
+ {i:"users",t:"Bring your crew",d:"In your profile: <b>Invite friends</b> by link or <b>QR code</b>. Under <b>Crew</b> you mark who was with you – <b>Friends on the road</b> shows where your friends are working."},
+ {i:"star",t:"Achievements",d:"Earn badges for venues, shows, tours, countries and more – from bronze to legend. Friends see new levels and can give you a <b>thumbs up</b>. From 25 December your <b>year in review</b> is waiting."},
  {i:"camera",t:"Almost done!",d:"Quickly fill in your <b>profile</b> – picture, trade and qualifications. The full guide is always available in the settings."}
 ];
 const CHANGELOG_EN={
