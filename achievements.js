@@ -40,7 +40,7 @@ const ACH_DEFS=[
   {k:"friends",stat:"friends",steps:[1,10,25,50,100],ic:"users",de:["Crew-Netzwerk","Freunde in der App"],en:["Crew network","friends in the app"]},
   {k:"km",stat:"km",steps:[1000,30000,60000,150000,400000],ic:"route",de:["Kilometerfresser","km Luftlinie von Show zu Show"],en:["Mile muncher","km between shows (as the crow flies)"],fmt:true},
   {k:"streak",stat:"streak",steps:[3,7,14,30],ic:"clock",de:["Durchzieher","Show-Tage am Stück"],en:["Non-stop","show days in a row"]},
-  {k:"same",stat:"maxSame",steps:[5,10,20,50],ic:"star",de:["Stammgast","Einsätze in derselben Halle"],en:["Regular","shows at the same venue"]},
+  {k:"same",stat:"maxSame",steps:[5,25,50,100],ic:"star",de:["Stammgast","Einsätze in derselben Halle"],en:["Regular","shows at the same venue"]},
   {k:"crew",stat:"crewShows",steps:[10,50,100,250],ic:"users",de:["Teamplayer","Einsätze mit Kollegen eingetragen"],en:["Team player","shows logged with crew"]},
   {k:"arenas",stat:"bigArenas",steps:[10,30,50,100,200,300],ic:"arena",de:["Arena-Jäger","große Hallen aus dem Verzeichnis"],en:["Arena hunter","big venues from the directory"]},
   {k:"years",stat:"years",steps:[2,5,10,20],ic:"clock",de:["Urgestein","Jahre mit Einsätzen"],en:["Veteran","years with shows"]},
