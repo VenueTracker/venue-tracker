@@ -1358,7 +1358,7 @@ function guessNew(rest){
 let importRows=[];
 let impText="",impFmt="auto";
 function openImport(){
-  openSheet("Mehrere Termine eintragen",`<p class="hint">Kopiere Tourdaten (z. B. von der Tour-Webseite, aus einer Mail oder dem Tourplan) hier hinein – <b>eine Zeile pro Termin</b>, mit Datum, Stadt und Halle in beliebiger Reihenfolge.</p>
+  openSheet("Vergangene Tour hinzufügen",`<p class="hint">Kopiere Tourdaten (z. B. von der Tour-Webseite, aus einer Mail oder dem Tourplan) hier hinein – <b>eine Zeile pro Termin</b>, mit Datum, Stadt und Halle in beliebiger Reihenfolge.</p>
     <textarea class="in" id="impLines" style="min-height:150px;font-size:13.5px" placeholder="15.03.2025 Hamburg – Barclays Arena&#10;16.03.2025 Berlin, Uber Arena&#10;Sa 18. März 2025 München Olympiahalle&#10;03/21/26 Glasgow – OVO Hydro&#10;Mar 22, 2026 Cardiff Utilita Arena">${esc(impText)}</textarea>
     <div class="row" style="margin-top:8px"><div><label class="f">Jahr, falls nicht angegeben</label><input class="in" id="impYear" type="number" value="${new Date().getFullYear()}"></div>
       <div><label class="f">Datumsformat</label><select class="in" id="impFmt"><option value="auto" ${impFmt==="auto"?"selected":""}>Automatisch</option><option value="dmy" ${impFmt==="dmy"?"selected":""}>TT.MM. / TT/MM (DE)</option><option value="mdy" ${impFmt==="mdy"?"selected":""}>MM/TT/JJ (US)</option></select></div></div>
@@ -1671,7 +1671,7 @@ $("#settingsBtn").onclick=()=>{
     <div class="formbtns" style="margin:0 0 6px"><button class="btn v" data-act="openHelp">${ic("inbox")} Anleitung</button><button class="btn" data-act="openOnboard">Einführung ansehen</button></div>
     <div class="secttl">Tourdaten eintragen</div>
     <p class="hint">Termine aus Webseite, Mail oder Tourplan einfach als Text einfügen – die App erkennt Datum, Stadt und Halle.</p>
-    <div class="formbtns"><button class="btn v" data-act="openImport">${ic("inbox")} Mehrere Termine einfügen</button></div>
+    <div class="formbtns"><button class="btn v" data-act="openImport">${ic("inbox")} Vergangene Tour hinzufügen</button></div>
     <div class="secttl">Backup-Datei einspielen</div>
     <p class="hint">Füge hier die Daten aus deinem alten Tour-Atlas ein (Text kopieren & einfügen) oder wähle eine Backup-Datei.</p>
     <textarea class="in" id="impText" placeholder='{"venues":[…],"places":[…]}' style="min-height:90px;font-family:monospace;font-size:12px"></textarea>
@@ -1941,7 +1941,7 @@ $("#fbBtn").onclick=()=>openFeedback();
 const HELP=[
  {i:"arena",t:"Venue tracken",d:"Tippe unten rechts auf das lila <b>+</b>. Die App sucht über deinen Standort die Halle, in der du gerade bist, und fragt: „Venue tracken: Olympiahalle“. Mit <b>Track</b> landest du auf der Eintragsseite – Datum ist schon heute, du bestätigst nur noch die Produktion. Erlaube dafür einmal den Standortzugriff."},
  {i:"ticket",t:"Tour oder Einzeljob",d:"Beim Eintragen wählst du <b>Einzeljob</b> (gilt nur für diesen Termin) oder <b>Tour starten</b>. Eine laufende Tour steht bei jedem weiteren Eintrag automatisch drin – bis du <b>Tour vorbei</b> drückst. Deine laufende Tour siehst du auch im Profil."},
- {i:"inbox",t:"Alte Termine nachtragen",d:"Im Tab <b>Venues</b> oben: <b>Mehrere Termine einfügen</b> – Tourdaten von Webseite, Mail oder Tourplan als Text hineinkopieren, die App erkennt Datum, Stadt und Halle (auch unter alten Hallennamen). Für einzelne Jobs: <b>Einsatz nachtragen</b> und <b>Speichern &amp; nächster</b>."},
+ {i:"inbox",t:"Alte Termine nachtragen",d:"Im Tab <b>Venues</b> oben: <b>Vergangene Tour hinzufügen</b> – Tourdaten von Webseite, Mail oder Tourplan als Text hineinkopieren, die App erkennt Datum, Stadt und Halle (auch unter alten Hallennamen). Für einzelne Jobs: <b>Einsatz nachtragen</b> und <b>Speichern &amp; nächster</b>."},
  {i:"map",t:"Karte",d:"Lila Punkte sind deine Venues, die Zahl zeigt wie viele es in der Stadt sind. <b>Graue Punkte</b> sind Hallen, in denen du noch nicht warst – von Kollegen oder aus dem Verzeichnis großer Hallen. Beim Reinzoomen siehst du Straßen und die genaue Lage. Oben: Suche, Kartenstil und „In der Nähe“."},
  {i:"arena",t:"Venues-Liste",d:"Alle deine Venues nach Land, sortierbar nach <b>meiste Einsätze</b> oder <b>A–Z</b>. Aufklappen zeigt jeden Einsatz; über das Personen-Symbol trägst du Kollegen auch nachträglich ein – für eine Show oder die ganze Tour. Unter <b>Produktionen</b> siehst du jede Tour und kannst sie auf der Karte anzeigen."},
  {i:"users",t:"Freunde & Mit dabei",d:"Tippe oben auf deinen Namen → <b>Freunde einladen</b> schickt deinen persönlichen Link (oder zeig den <b>QR-Code</b>), z. B. per WhatsApp. Beim Eintragen wählst du unter <b>Mit dabei</b>, wer dabei war – dein Kollege bekommt einen Hinweis und kann den Einsatz mit einem Tipp übernehmen. Jeder trägt in seiner eigenen Liste ein."},
@@ -1963,7 +1963,7 @@ const ONBOARD=[
  {i:"arena",t:"Willkommen beim Venue Tracker",d:"Hier sammelst du jede Halle, in der du gearbeitet hast – mit Tour, Datum und Kollegen. Ein kurzer Überblick in ein paar Schritten."},
  {i:"pin",t:"Einsatz in Sekunden",d:"Vor Ort einfach auf das lila <b>+</b> tippen. Die App erkennt die Halle über deinen Standort – du bestätigst nur noch. Festival über mehrere Tage? Einfach ein <b>bis</b>-Datum wählen."},
  {i:"ticket",t:"Tour starten",d:"Wähle beim ersten Eintrag <b>Tour starten</b>. Danach steht die Tour bei jedem Eintrag schon drin, bis du <b>Tour vorbei</b> drückst. Deine Route siehst du auf der Karte, die gefahrenen Kilometer bei der Produktion."},
- {i:"inbox",t:"Alte Touren nachtragen",d:"Im Tab <b>Venues</b> → <b>Mehrere Termine einfügen</b>: Tourdaten als Text hineinkopieren – die App erkennt Datum, Stadt und Halle. Fehlt eine Halle, legst du sie einmal an und übernimmst sie für alle Termine dort."},
+ {i:"inbox",t:"Alte Touren nachtragen",d:"Im Tab <b>Venues</b> → <b>Vergangene Tour hinzufügen</b>: Tourdaten als Text hineinkopieren – die App erkennt Datum, Stadt und Halle. Fehlt eine Halle, legst du sie einmal an und übernimmst sie für alle Termine dort."},
  {i:"edit",t:"Alles bleibt änderbar",d:"Mit dem <b>Stift</b> bei jeder Show änderst du Datum, Halle oder Produktion. Mit <b>+ Show</b> ergänzt du Touren auch später noch."},
  {i:"search",t:"Karte & Suche",d:"Lila Punkte sind deine Venues, graue die deiner Kollegen. Oben suchst du nach Stadt, Halle, Adresse oder <b>Land</b> – unbekannte Hallen findet die App auch online."},
  {i:"users",t:"Kollegen dazuholen",d:"Im Profil: <b>Freunde einladen</b> per Link oder <b>QR-Code</b>. Unter <b>Mit dabei</b> markierst du, wer mit dir unterwegs war – <b>Freunde unterwegs</b> zeigt, wo deine Freunde gerade arbeiten."},
