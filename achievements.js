@@ -75,8 +75,13 @@ function achSectionHtml(mine,p){
   const got=list.reduce((n,a)=>n+a.lvl,0),all=list.reduce((n,a)=>n+a.max,0);
   const show=mine?list:list.filter(a=>a.lvl);
   if(!mine&&!show.length)return "";
-  return `<div class="achsec" data-noi18n><div class="achhead"><span>${ic("star")} ${en?"Achievements":"Errungenschaften"}</span><small>${got} / ${all}</small></div>
-    <div class="achgrid">${show.sort((a,b)=>(b.lvl>0)-(a.lvl>0)||b.lvl-a.lvl).map(a=>achBadge(a,!mine,!mine)).join("")}</div></div>`;
+  // eingeklappt: nur Titel, Stand und die 5 besten Abzeichen als Vorschau
+  const sorted=show.sort((a,b)=>(b.lvl>0)-(a.lvl>0)||b.lvl/b.max-a.lvl/a.max||b.lvl-a.lvl);
+  const prev=sorted.filter(a=>a.lvl).slice(0,5).map(a=>achBadge(a,true,true)).join("");
+  let open=false;try{open=mine&&localStorage.getItem("vt-ach-open")==="1"}catch(_){}
+  return `<details class="achsec" data-noi18n ${open?"open":""} ${mine?'data-achmine':""}><summary class="achhead"><span>${ic("star")} ${en?"Achievements":"Errungenschaften"}</span>
+      <span class="achprev">${prev}</span><small>${got} / ${all}</small><span class="caret">▶</span></summary>
+    <div class="achgrid">${sorted.map(a=>achBadge(a,!mine,!mine)).join("")}</div></details>`;
 }
 /* Detail zu einem Abzeichen */
 document.addEventListener("click",e=>{const b=e.target.closest("[data-ach]");if(!b)return;
@@ -109,3 +114,5 @@ function achCelebrate(list){
   el.onclick=()=>{el.classList.remove("on");if(typeof openProfile==="function")openProfile(state.user.id)};
   setTimeout(()=>el.classList.remove("on"),6000);
 }
+
+document.addEventListener("toggle",e=>{const d=e.target;if(d.matches&&d.matches("details.achsec[data-achmine]"))try{localStorage.setItem("vt-ach-open",d.open?"1":"0")}catch(_){}},true);

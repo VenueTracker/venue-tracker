@@ -709,3 +709,14 @@ header .verbadge{margin-right:auto}
 #achToast.on{transform:translate(-50%,0)}
 #achToast div{display:flex;flex-direction:column;min-width:0}#achToast small{color:#f1c04d;font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.05em}
 #achToast b{font-size:15px}#achToast span{font-size:12.5px;color:#cdb3ff}
+
+details.achsec{border:1px solid rgba(255,255,255,.08);border-radius:14px;background:rgba(255,255,255,.03);padding:10px 12px}
+details.achsec>summary{list-style:none;cursor:pointer;margin:0;gap:8px;justify-content:flex-start}
+details.achsec>summary::-webkit-details-marker{display:none}
+details.achsec>summary>span:first-child{flex:none}
+.achprev{flex:1;display:flex;gap:4px;justify-content:flex-end;min-width:0;overflow:hidden}
+.achprev .ach.sm .achic{width:24px;height:24px;box-shadow:none}.achprev .ach.sm .achic svg{width:13px;height:13px}.achprev .achic i{display:none}
+details.achsec[open] .achprev{visibility:hidden}
+details.achsec .caret{font-size:10px;color:var(--muted);transition:transform .2s}
+details.achsec[open] .caret{transform:rotate(90deg)}
+details.achsec[open]>.achgrid{margin-top:10px}
