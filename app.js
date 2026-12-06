@@ -593,7 +593,7 @@ function venueBodyInner(v){
       ${gigs.length?`<ul class="gigs">${gigs.map(g=>`<li><span class="d">${g.date?fmtDate(g.date):"–"}</span><span class="p">${esc(g.production||"–")}${g.note?`<small>${esc(g.note)}</small>`:""}${crewText(g)?`<small class="crew">${ic("users")} ${esc(crewText(g))}</small>`:""}</span><button data-act="gigEdit" data-id="${v.id}" data-gid="${g.id}" aria-label="Einsatz bearbeiten" title="Datum, Halle oder Produktion ändern">${ic("edit")}</button><button data-act="editCrew" data-id="${v.id}" data-gid="${g.id}" aria-label="Kollegen bearbeiten" title="Kollegen hinzufügen">${ic("users")}</button><button data-act="delGig" data-id="${v.id}" data-gid="${g.id}" aria-label="Einsatz löschen">✕</button></li>`).join("")}</ul>`:`<div class="meta" style="color:var(--muted);font-size:13px">Noch keine Einsätze eingetragen.</div>`}
       ${v.notes?`<div class="notes" style="font-size:13.5px;margin-top:8px;white-space:pre-wrap">${esc(v.notes)}</div>`:""}
       <div class="addgig" data-vid="${v.id}">
-        <input class="in" type="date" data-f="date" value="${today()}">${prodFieldHtml('data-f="production"')}${acceptedFriends().length?`<div class="crewlbl">${ic("users")} Mit dabei</div>${crewFieldHtml()}`:""}
+        <div class="row"><input class="in" type="date" data-f="date" value="${today()}" title="Datum"><input class="in" type="date" data-f="date2" title="bis (mehrere Tage, optional)"></div>${prodFieldHtml('data-f="production"')}${acceptedFriends().length?`<div class="crewlbl">${ic("users")} Mit dabei</div>${crewFieldHtml()}`:""}
         <input class="in" data-f="note" placeholder="Notiz (optional)" style="margin-top:6px">
         <div class="actions"><button class="btn v" data-act="addGig" data-id="${v.id}">+ Einsatz eintragen</button>
         <a class="btn" href="${esc(mapsLink(v.name,v.address,v.city,v.country))}" target="_blank" rel="noopener">↗ Maps</a>
@@ -898,9 +898,12 @@ document.addEventListener("click",async e=>{
     openVenues.add(v.id);
     const kind=prodKind(box);
     const crew=readCrew(box);
-    const n={...v,gigs:[...(v.gigs||[]),{id:uid(),date,production,note,kind,with:crew}]};
-    afterGigSaved(kind,production,crew);
-    try{await save("venues",n);notifyCrew(n,n.gigs[n.gigs.length-1]);toast(`${v.name}: jetzt ${n.gigs.length}×`)}catch(_){}
+    const days=gigDays(date,(box.querySelector('[data-f="date2"]')||{}).value);if(days===null){toast("„bis“ muss nach dem Startdatum liegen (max. 31 Tage)");return}
+    const add=days.filter(d=>!(v.gigs||[]).some(g=>g.date===d&&g.production===production)).map(d=>({id:uid(),date:d,production,note,kind,with:crew}));
+    if(!add.length){toast("Diesen Einsatz gibt es schon");return}
+    const n={...v,gigs:[...(v.gigs||[]),...add]};
+    afterGigSaved(kind,production,crew,add[add.length-1].date);
+    try{await save("venues",n);notifyCrew(n,add[0]);toast(`${v.name}: ${add.length>1?add.length+" Tage eingetragen · ":""}jetzt ${n.gigs.length}×`)}catch(_){}
   }
   else if(act==="delGig"){
     const v=state.venues.find(x=>x.id===id);if(!v)return;const g=(v.gigs||[]).find(x=>x.id===b.dataset.gid);
@@ -1053,7 +1056,7 @@ function openVenueForm(v,cityPreset,carry,pre){
       <div><label class="f">Land *</label><input class="in" name="country" value="${esc(f.country)}" placeholder="Land" required></div></div>
       <div class="coord"><span class="st"></span><button type="button" class="btn" data-geo>${ic("search")} Genau finden</button><button type="button" class="btn" data-pick>${ic("pin")} Auf Karte</button></div><div class="georesults"></div>
       <label class="f">Adresse</label><input class="in" name="address" value="${esc(f.address||"")}" placeholder="optional">
-      ${isNew?`<div class="row"><div><label class="f">Erster Einsatz – Datum</label><input class="in" type="date" name="_gdate" value="${esc(f._gdate||today())}"></div></div><label class="f">Produktion / Tour</label>${prodFieldHtml('name="_gprod"',f._fixed?"fixed":f._kind,f._gprod)}<label class="f">${ic("users")} Mit dabei</label>${crewFieldHtml(f._crew)}`:""}
+      ${isNew?`<div class="row"><div><label class="f">Datum</label><input class="in" type="date" name="_gdate" value="${esc(f._gdate||today())}"></div><div><label class="f">bis <small>(mehrere Tage)</small></label><input class="in" type="date" name="_gdate2" value=""></div></div><label class="f">Produktion / Tour</label>${prodFieldHtml('name="_gprod"',f._fixed?"fixed":f._kind,f._gprod)}<label class="f">${ic("users")} Mit dabei</label>${crewFieldHtml(f._crew)}`:""}
       <label class="f">Notizen zur Venue</label><textarea class="in" name="notes" placeholder="Ladezone, Catering, Backstage, Parken, Ansprechpartner …">${esc(f.notes||"")}</textarea>
       <div class="formbtns">${isNew?`<button type="submit" class="btn" data-next>Speichern &amp; nächster</button>`:`<button type="button" class="btn danger" data-del>Löschen</button>`}<button type="submit" class="btn v">Speichern</button></div>
     ${isNew&&f._existing?`<div class="pfhint" style="text-align:center">Wird bei deiner Venue „${esc(f.name)}“ eingetragen.</div>`:""}
@@ -1065,21 +1068,23 @@ function openVenueForm(v,cityPreset,carry,pre){
     const del=form.querySelector("[data-del]");if(del)del.onclick=async()=>{if(!await confirmDlg(`Venue „${f.name}“ mit allen ${(f.gigs||[]).length} Einsätzen löschen?`))return;try{await remove("venues",f.id);closeSheet();toast("Gelöscht")}catch(_){}};
     let goNext=false;const nb=form.querySelector("[data-next]");if(nb)nb.onclick=()=>{goNext=true};
     form.onsubmit=async ev=>{ev.preventDefault();const val=readForm(form);const next=goNext;goNext=false;
-      const nextPre=()=>({_gdate:addDays(val._gdate||today(),1),_gprod:(val._gprod||"").trim(),_kind:prodKind(form),_crew:readCrew(form).map(c=>c.id),_fixed:f._fixed});
+      const days=gigDays(val._gdate,val._gdate2);if(days===null){toast("„bis“ muss nach dem Startdatum liegen (max. 31 Tage)");return}
+      const nextPre=()=>({_gdate:addDays(days[days.length-1]||val._gdate||today(),1),_gprod:(val._gprod||"").trim(),_kind:prodKind(form),_crew:readCrew(form).map(c=>c.id),_fixed:f._fixed});
       const after=(kind,prod,crew,date)=>{if(!f._fixed)afterGigSaved(kind,prod,crew,date)};
       const finish=()=>{if(f._fixed&&allProductions().some(p=>p.name===f._gprod))openTour(f._gprod);else closeSheet()};
       // eigene, schon vorhandene Venue gewählt → nur Einsatz anhängen
       if(isNew&&f._existing){const ex=state.venues.find(x=>x.id===f._existing);const prod=(val._gprod||"").trim();
         if(ex){if(!prod){toast("Bitte die Produktion eintragen");return}
-          if((ex.gigs||[]).some(g=>g.date===val._gdate&&g.production===prod)){toast("Diesen Einsatz gibt es schon");return}
-          const kind=prodKind(form),crew=readCrew(form);const gig={id:uid(),date:val._gdate,production:prod,note:"",kind,with:crew};
-          const n={...ex,gigs:[...(ex.gigs||[]),gig]};
-          try{await save("venues",n);if(gig.date>=addDays(today(),-10))notifyCrew(n,gig);after(kind,prod,crew,gig.date);toast(`${ex.name}: jetzt ${n.gigs.length}×`);
+          const kind=prodKind(form),crew=readCrew(form);
+          const add=days.filter(d=>!(ex.gigs||[]).some(g=>g.date===d&&g.production===prod)).map(d=>({id:uid(),date:d,production:prod,note:"",kind,with:crew}));
+          if(!add.length){toast("Diesen Einsatz gibt es schon");return}
+          const n={...ex,gigs:[...(ex.gigs||[]),...add]};const gig=add[0];
+          try{await save("venues",n);if(gig.date>=addDays(today(),-10))notifyCrew(n,gig);after(kind,prod,crew,add[add.length-1].date);toast(`${ex.name}: ${add.length>1?add.length+" Tage eingetragen · ":""}jetzt ${n.gigs.length}×`);
             if(next)openVenueForm(null,null,null,nextPre());else finish()}catch(_){}
           return}}
-      const out={...f,name:val.name.trim(),city:val.city.trim(),country:val.country.trim(),address:val.address.trim(),notes:val.notes};delete out._gprod;delete out._gdate;delete out._kind;delete out._crew;delete out._existing;delete out._fixed;
+      const out={...f,name:val.name.trim(),city:val.city.trim(),country:val.country.trim(),address:val.address.trim(),notes:val.notes};delete out._gprod;delete out._gdate;delete out._kind;delete out._crew;delete out._existing;delete out._fixed;delete out._gdate2;
       if(!out.name||!out.city||!out.country){toast("Name, Stadt und Land sind Pflicht");return}
-      if(isNew&&val._gprod&&val._gprod.trim()){const kind=prodKind(form),crew=readCrew(form);out.gigs=[{id:uid(),date:val._gdate,production:val._gprod.trim(),note:"",kind,with:crew}];after(kind,val._gprod.trim(),crew,val._gdate)}
+      if(isNew&&val._gprod&&val._gprod.trim()){const kind=prodKind(form),crew=readCrew(form);out.gigs=days.map(d=>({id:uid(),date:d,production:val._gprod.trim(),note:"",kind,with:crew}));after(kind,val._gprod.trim(),crew,days[days.length-1])}
       if(out.lat==null){const m=findCity(out.city);if(m){out.lat=m.lat;out.lng=m.lng}}
       try{await save("venues",out);if(isNew&&(out.gigs||[]).length&&out.gigs[0].date>=addDays(today(),-10))notifyCrew(out,out.gigs[0]);openVenues.add(out.id);openCountries.add(out.country);toast(isNew&&!(out.gigs||[]).length?"Venue gespeichert – ohne Einsatz (keine Produktion eingetragen)":"Venue gespeichert");
         if(next&&isNew)openVenueForm(null,null,null,nextPre());
@@ -1473,15 +1478,20 @@ async function saveImportInner(production){
 
 /* ---------- Produktionen / Touren ---------- */
 let prodOpen=false, tourFilter=null;
+// Tage von … bis (inkl.); ohne „bis“ nur der eine Tag; null bei ungültigem Zeitraum
+function gigDays(from,to){if(!from)return [today()];if(!to||to===from)return [from];if(to<from)return null;
+  const out=[];let d=from;while(d<=to&&out.length<=31){out.push(d);d=addDays(d,1)}return out.length>31?null:out}
 function allProductions(){
   const m=new Map();
   for(const v of state.venues)for(const g of (v.gigs||[])){
     const p=(g.production||"").trim()||"ohne Produktion";
     if(!m.has(p))m.set(p,[]);
-    m.get(p).push({date:g.date||"",note:g.note||"",gid:g.id,vid:v.id,venue:v.name,city:v.city,country:v.country,lat:v.lat,lng:v.lng});
+    m.get(p).push({date:g.date||"",note:g.note||"",kind:g.kind||"",gid:g.id,vid:v.id,venue:v.name,city:v.city,country:v.country,lat:v.lat,lng:v.lng});
   }
   return [...m.entries()].map(([name,gigs])=>{gigs.sort((a,b)=>a.date.localeCompare(b.date));
-    return {name,gigs,first:gigs[0].date,last:gigs[gigs.length-1].date,venues:new Set(gigs.map(g=>g.vid)).size,countries:new Set(gigs.map(g=>g.country)).size}})
+    // wie bei der Touren-Zahl: Tour, wenn ein Eintrag „Tour“ ist – oder (alte Einträge ohne Art) mehrere Shows, die nicht alle Einzeljobs sind
+    const isTour=gigs.some(g=>g.kind==="tour")||(gigs.length>=2&&!gigs.every(g=>g.kind==="single"));
+    return {name,gigs,isTour,first:gigs[0].date,last:gigs[gigs.length-1].date,venues:new Set(gigs.map(g=>g.vid)).size,countries:new Set(gigs.map(g=>g.country)).size}})
     .sort((a,b)=>b.last.localeCompare(a.last));
 }
 /* ---------- Tour-Kilometer ---------- */
@@ -1511,14 +1521,18 @@ function fillKm(el,gigs,running){if(!el)return;const pts=tourPts(gigs,running?to
 function tourGigs(name){const p=allProductions().find(x=>x.name===name);return p?p.gigs:[]}
 function fmtRange(a,b){if(!a)return"";if(a===b)return fmtDate(a);const A=a.split("-"),B=b.split("-");
   return A[0]===B[0]?`${A[2]}.${A[1]}.–${fmtDate(b)}`:`${fmtDate(a)}–${fmtDate(b)}`}
+let prodFilter=lsGet("vt-pfilter","all");
+document.addEventListener("click",e=>{const b=e.target.closest("[data-pf]");if(!b)return;prodFilter=b.dataset.pf;lsSet("vt-pfilter",prodFilter);renderProdPanel()});
 function renderProdPanel(){
   const el=$("#prodPanel");el.classList.toggle("open",prodOpen);
   if(!prodOpen){el.innerHTML="";return}
-  const ps=allProductions();
-  el.innerHTML=ps.map(p=>`<button class="prodrow" data-act="openTour" data-p="${esc(p.name)}">
-    <div class="ico" style="background:#7b3fd11f">${ic("ticket")}</div>
+  const all=allProductions();const nt=all.filter(p=>p.isTour).length,ns=all.length-nt;
+  const ps=prodFilter==="tour"?all.filter(p=>p.isTour):prodFilter==="single"?all.filter(p=>!p.isTour):all;
+  const seg=`<div class="seg prodseg">${[["all","Alle",all.length],["tour","Touren",nt],["single","Einzeljobs",ns]].map(([k,l,n])=>`<button type="button" data-pf="${k}" class="${prodFilter===k?"on":""}">${k==="tour"?ic("ticket")+" ":k==="single"?ic("mic")+" ":""}${l} <small>${n}</small></button>`).join("")}</div>`;
+  el.innerHTML=seg+ps.map(p=>`<button class="prodrow" data-act="openTour" data-p="${esc(p.name)}">
+    <div class="ico" style="background:#7b3fd11f">${ic(p.isTour?"ticket":"mic")}</div>
     <span class="t"><b>${esc(p.name)}</b><small>${fmtRange(p.first,p.last)} · ${p.countries>1?p.countries+" Länder":esc(p.gigs[0].country)}${p.gigs.length>1&&tourPts(p.gigs).length>1?` · <span class="kmtxt" data-kmp="${esc(p.name)}">${kmLabel(p.gigs,p.name===getCurrentTour())}</span>`:""}</small></span>
-    <span class="badge v">${p.gigs.length} Show${p.gigs.length>1?"s":""}</span></button>`).join("")||`<div class="empty">Noch keine Produktionen.</div>`;
+    <span class="badge v">${p.isTour?`${p.gigs.length} Show${p.gigs.length>1?"s":""}`:`${p.gigs.length} Tag${p.gigs.length>1?"e":""}`}</span></button>`).join("")||`<div class="empty">${all.length?"Keine Produktionen in diesem Filter.":"Noch keine Produktionen."}</div>`;
   el.querySelectorAll("[data-kmp]").forEach(s=>{const p=ps.find(x=>x.name===s.dataset.kmp);if(p)fillKm(s,p.gigs,p.name===getCurrentTour())});
 }
 function openTour(name){
@@ -1744,8 +1758,9 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if
 document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle("on",b.dataset.lang===LANG));
 
 /* ---------- Version & Neuigkeiten ---------- */
-const APP_VERSION="0.9.27";
+const APP_VERSION="0.9.28";
 const CHANGELOG=[
+ {v:"0.9.28",d:"06.12.2026",items:["Produktionen filtern: Alle, Touren oder Einzeljobs","Mehrtägige Einsätze: mit „bis“-Datum z. B. ein Festival über mehrere Tage auf einmal eintragen"]},
  {v:"0.9.27",d:"06.12.2026",items:["Errungenschaften erscheinen bei Freunden in „Freunde unterwegs“ – mit Daumen hoch, der als Benachrichtigung ankommt"]},
  {v:"0.9.26",d:"06.12.2026",items:["Neue Stufen bei Errungenschaften erscheinen auch als Benachrichtigung"]},
  {v:"0.9.25",d:"06.12.2026",items:["Errungenschaften im Profil: Abzeichen in bis zu 6 Stufen für Venues, Einsätze, Touren, Länder, Städte, Freunde, Kilometer und mehr – mit Meldung, sobald du eine neue erreichst"]},

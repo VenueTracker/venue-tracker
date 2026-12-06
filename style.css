@@ -742,3 +742,7 @@ details.achsec[open]>.achgrid{margin-top:10px}
 @keyframes likePop{50%{transform:scale(1.35) rotate(-12deg)}}
 .likecnt{display:flex;align-items:center;gap:4px;color:#cdb3ff;font-weight:700;font-size:13px}.likecnt svg{width:16px;height:16px}
 .fm.likers{color:#cdb3ff}.fm.likers svg{width:13px;height:13px;vertical-align:-2px}
+
+.prodseg{margin:0 0 8px;display:flex}.prodseg button{flex:1;display:flex;align-items:center;justify-content:center;gap:5px}
+.prodseg small{opacity:.7;font-weight:600}.prodseg .ic{width:15px;height:15px}
+.addgig .row{gap:6px}
