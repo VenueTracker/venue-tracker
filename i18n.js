@@ -237,6 +237,7 @@ const ONBOARD_EN=[
  {i:"camera",t:"Almost done!",d:"Quickly fill in your <b>profile</b> – picture, trade and qualifications. The full guide is always available in the settings."}
 ];
 const CHANGELOG_EN={
+ "0.9.31":["Faster map with many colleague venues","Less data usage on updates: map data and libraries stay cached","Profile badges “App developer” and “Pioneer”"],
  "0.9.30":["Add many separate dates at one venue at once – each with its own date and production, also as a pasted list"],
  "0.9.29":["“What's new”: a short overview of new features after an update"],
  "0.9.28":["Filter productions: all, tours or one-off jobs","Multi-day jobs: add e.g. a festival over several days at once with a “to” date"],

@@ -1832,8 +1832,9 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if
 document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle("on",b.dataset.lang===LANG));
 
 /* ---------- Version & Neuigkeiten ---------- */
-const APP_VERSION="0.9.30";
+const APP_VERSION="0.9.31";
 const CHANGELOG=[
+ {v:"0.9.31",d:"07.12.2026",items:["Schnellere Karte bei vielen Kollegen-Venues","Weniger Datenverbrauch bei Updates: Kartendaten und Bibliotheken bleiben gespeichert","Profil-Abzeichen „App-Entwickler“ und „Pionier“"]},
  {v:"0.9.30",d:"06.12.2026",items:["Mehrere Termine in einer Venue auf einmal nachtragen – jeder mit eigenem Datum und eigener Produktion, auch als Liste zum Einfügen"]},
  {v:"0.9.29",d:"06.12.2026",items:["„Neu im Venue Tracker“: kurzer Überblick über neue Funktionen nach einem Update"]},
  {v:"0.9.28",d:"06.12.2026",items:["Produktionen filtern: Alle, Touren oder Einzeljobs","Mehrtägige Einsätze: mit „bis“-Datum z. B. ein Festival über mehrere Tage auf einmal eintragen"]},
