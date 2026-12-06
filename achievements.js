@@ -38,7 +38,7 @@ const ACH_DEFS=[
   {k:"countries",stat:"countries",steps:[2,5,10,20,30],ic:"globe",de:["Grenzgänger","Länder"],en:["Border crosser","countries"]},
   {k:"cities",stat:"cities",steps:[10,25,50,100,200],ic:"map",de:["Städtetrip","Städte"],en:["City hopper","cities"]},
   {k:"friends",stat:"friends",steps:[1,10,25,50,100],ic:"users",de:["Crew-Netzwerk","Freunde in der App"],en:["Crew network","friends in the app"]},
-  {k:"km",stat:"km",steps:[1000,10000,40075,100000,250000],ic:"route",de:["Kilometerfresser","km Luftlinie von Show zu Show"],en:["Mile muncher","km between shows (as the crow flies)"],fmt:true},
+  {k:"km",stat:"km",steps:[1000,30000,60000,150000,400000],ic:"route",de:["Kilometerfresser","km Luftlinie von Show zu Show"],en:["Mile muncher","km between shows (as the crow flies)"],fmt:true},
   {k:"streak",stat:"streak",steps:[3,7,14,30],ic:"clock",de:["Durchzieher","Show-Tage am Stück"],en:["Non-stop","show days in a row"]},
   {k:"same",stat:"maxSame",steps:[5,10,20,50],ic:"star",de:["Stammgast","Einsätze in derselben Halle"],en:["Regular","shows at the same venue"]},
   {k:"crew",stat:"crewShows",steps:[10,50,100,250],ic:"users",de:["Teamplayer","Einsätze mit Kollegen eingetragen"],en:["Team player","shows logged with crew"]},
