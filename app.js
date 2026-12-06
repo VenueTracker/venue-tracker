@@ -1250,13 +1250,20 @@ function importPool(){
   const oth=otherVenues().map(c=>({kind:"other",c,name:c.name,city:c.city,country:c.country,al:venueAliases(c.name,c.city)}));
   return [...own,...oth];
 }
-function matchLine(rest,pool){
+// Allerweltsnamen wie „Arena“, „Stadthalle“ oder „Theater“ sagen ohne passende Stadt nichts aus
+const GENERIC_VENUE_WORDS=new Set("arena halle hall stadthalle festhalle sporthalle mehrzweckhalle kongresshalle stadion stadium theater theatre club konzerthaus kulturhaus kulturzentrum philharmonie music musik live center centre zentrum forum saal grosser kleiner the der die das am an im in und and of".split(" "));
+function isGenericName(name){const w=norm(name).replace(/[^a-z0-9]+/g," ").trim().split(" ").filter(Boolean);return !w.length||w.every(x=>GENERIC_VENUE_WORDS.has(x)||x.length<=2)}
+function matchLine(rest,pool,lineCity){
   const t=" "+norm(rest).replace(/[^a-z0-9]+/g," ")+" ";
   const has=s=>{const n=norm(s).replace(/[^a-z0-9]+/g," ").trim();return n.length>=3&&t.includes(" "+n+" ")};
-  const lineHasCity=pool.some(p=>has(p.city));
-  const scored=pool.map(p=>{const cityHit=has(p.city);
+  const lineHasCity=!!lineCity||pool.some(p=>has(p.city));
+  const scored=pool.map(p=>{const cityHit=has(p.city)||(!!lineCity&&norm(p.city)===norm(lineCity));
     // alter Name zählt nur, wenn die Stadt passt (oder gar keine Stadt in der Zeile steht) – „O2 World“ gab es z. B. in Berlin und Hamburg
-    const nameHit=has(p.name)||((p.al||[]).some(has)&&(cityHit||!lineHasCity));
+    let nameHit=has(p.name)||((p.al||[]).some(has)&&(cityHit||!lineHasCity));
+    // „Arena · Krasnodar“ darf nicht auf „Nordhessen Arena, Kassel“ passen: Allerweltsname nur mit gleicher Stadt
+    if(nameHit&&!cityHit&&isGenericName(p.name))nameHit=false;
+    // steht eine andere Stadt in der Zeile, zählt der Name nur, wenn er eindeutig ist
+    if(nameHit&&!cityHit&&lineHasCity&&norm(p.name).length<8)nameHit=false;
     return {p,score:(nameHit?(norm(p.name).length>=6?4:3):0)+(cityHit?2:0)+(p.kind==="own"?0.5:0),nameHit,cityHit}}).filter(x=>x.score>=2).sort((a,b)=>b.score-a.score);
   return scored;
 }
@@ -1266,7 +1273,9 @@ function guessNew(rest){
   let city="",country="",name="";
   for(const p of parts){const m=findCity(p);if(m&&!city){city=m.city;country=m.country}else name=name?name+" "+p:p}
   if(!city&&parts.length){ // Stadt vielleicht im Text: erstes Wort prüfen
-    const w=parts[0].split(" ");for(let i=w.length;i>0&&!city;i--){const m=findCity(w.slice(0,i).join(" "));if(m){city=m.city;country=m.country;name=[w.slice(i).join(" "),...parts.slice(1)].join(" ").trim()}}}
+    const w=parts[0].split(" ");for(let i=w.length;i>0&&!city;i--){const m=findCity(w.slice(0,i).join(" "));if(m){city=m.city;country=m.country;name=[w.slice(i).join(" "),...parts.slice(1)].join(" ").trim()}}
+    // … oder am Ende („Stadthalle Kassel“)
+    if(!city){const l=parts[parts.length-1].split(" ");for(let i=1;i<l.length&&!city;i++){const m=findCity(l.slice(i).join(" "));if(m){city=m.city;country=m.country;name=[...parts.slice(0,-1),l.slice(0,i).join(" ")].join(" ").trim()}}}}
   return {name:name||"",city,country};
 }
 let importRows=[];
@@ -1288,9 +1297,9 @@ function parseImport(){
   importRows=lines.map(line=>{const d=parseDateIn(line,y,fmt);if(!d)return {line,skip:true};
     let rest=(d.src||line).replace(d.raw," ").replace(WEEKDAYS," ").replace(/\b(\d{1,2}[:.]\d{2})\s*(uhr|h)?\b/gi," ").replace(/\s+/g," ").trim();
     rest=rest.replace(/^[\s–—\-|,:;]+|[\s–—\-|,:;]+$/g,"");
-    const cands=matchLine(rest,pool);const best=cands[0];
+    const g0=guessNew(rest);const cands=matchLine(rest,pool,g0.city);const best=cands[0];
     const sure=best&&best.nameHit;
-    return {line,date:d.date,rest,cands:cands.slice(0,6),sel:sure?0:(best?0:-1),guess:guessNew(rest),on:true,unsure:!sure}});
+    return {line,date:d.date,rest,cands:cands.slice(0,6),sel:sure?0:(best&&best.cityHit?0:-1),guess:g0,on:true,unsure:!sure}});
   renderImport();
 }
 function impVenueLabel(c){return `${c.p.name} · ${c.p.city}${c.p.kind==="own"?" (deine)":""}`}
@@ -1719,8 +1728,9 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if
 document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle("on",b.dataset.lang===LANG));
 
 /* ---------- Version & Neuigkeiten ---------- */
-const APP_VERSION="0.9.21";
+const APP_VERSION="0.9.22";
 const CHANGELOG=[
+ {v:"0.9.22",d:"06.12.2026",items:["Tour-Import: Hallen mit Allerweltsnamen (z. B. „Arena“) werden nicht mehr in der falschen Stadt vorgeschlagen"]},
  {v:"0.9.21",d:"06.12.2026",items:["QR-Code zum Freunde-Einladen: Kollege scannt mit der Handykamera und landet direkt bei deiner Einladung (auch als Bild zum Teilen)"]},
  {v:"0.9.20",d:"06.12.2026",items:["Feedback: Du bekommst eine Nachricht in der App, sobald dein Feedback erledigt ist"]},
  {v:"0.9.19",d:"06.12.2026",items:["„Leaflet“-Hinweis auf der Karte entfernt, Kartenquelle nur noch als kleines ⓘ"]},
