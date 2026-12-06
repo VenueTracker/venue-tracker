@@ -1685,10 +1685,7 @@ $("#settingsBtn").onclick=()=>{
     <div class="secttl">Konto</div>
     <div class="formbtns" style="margin:0 0 6px"><button class="btn" data-act="changeName">Benutzernamen ändern</button><button class="btn" data-act="openFriends">${ic("users")} Freunde</button></div>
     ${state.user&&state.user.id===ADMIN_ID?`<div class="formbtns" style="margin:0 0 6px"><button class="btn" data-act="fbInbox">${ic("inbox")} Feedback-Postfach</button></div>`:""}
-    <details class="more"><summary>Mehr: Tourdaten, Backup, App installieren</summary>
-    <div class="secttl">Tourdaten eintragen</div>
-    <p class="hint">Termine aus Webseite, Mail oder Tourplan einfach als Text einfügen – die App erkennt Datum, Stadt und Halle.</p>
-    <div class="formbtns"><button class="btn v" data-act="openImport">${ic("inbox")} Vergangene Tour hinzufügen</button></div>
+    <details class="more"><summary>Mehr: Backup, App installieren</summary>
     <div class="secttl">Backup-Datei einspielen</div>
     <p class="hint">Füge hier die Daten aus deinem alten Tour-Atlas ein (Text kopieren & einfügen) oder wähle eine Backup-Datei.</p>
     <textarea class="in" id="impText" placeholder='{"venues":[…],"places":[…]}' style="min-height:90px;font-family:monospace;font-size:12px"></textarea>
