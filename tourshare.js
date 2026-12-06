@@ -95,6 +95,7 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-ts]");if(!
 async function tsShare(prodName,story){
   const p=allProductions().find(x=>x.name===prodName);if(!p)return;const en=typeof LANG!=="undefined"&&LANG==="en";
   if(!window._tsGeo&&typeof atlasLayer!=="undefined"&&atlasLayer)window._tsGeo=atlasLayer.toGeoJSON();
+  if(!window._tsGeo&&typeof topojson!=="undefined"){try{const t=await (await fetch("https://cdn.jsdelivr.net/npm/world-atlas@2/countries-50m.json")).json();window._tsGeo=topojson.feature(t,t.objects.countries)}catch(_){}}
   const d=tsData(p);if(d.pts.length>1&&roadKmCached(d.pts)==null){try{d.km=await roadKm(d.pts)}catch(_){}}
   const c=tsCanvas(d,story);const blob=await new Promise(r=>c.toBlob(r,"image/png"));
   const name=`tour-${p.name.replace(/[^\w\-]+/g,"-").toLowerCase()}.png`;const file=new File([blob],name,{type:"image/png"});
