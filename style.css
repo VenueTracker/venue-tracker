@@ -687,7 +687,7 @@ header .verbadge{margin-right:auto}
 /* Errungenschaften */
 .achsec{margin:4px 0 14px}
 .achhead{display:flex;align-items:center;justify-content:space-between;margin:0 2px 8px;font-weight:700}
-.achhead span{display:flex;align-items:center;gap:6px}.achhead svg{width:16px;height:16px;color:#f1c04d}.achhead small{color:var(--muted);font-weight:600}
+.achhead>span:first-child{display:flex;align-items:center;gap:6px}.achhead>span:first-child>svg{width:16px;height:16px;color:#f1c04d}.achhead small{color:var(--muted);font-weight:600}
 .achgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}
 .ach{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 6px 9px;border-radius:14px;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.04);color:inherit;font:inherit;cursor:pointer;text-align:center;min-width:0}
 .ach b{font-size:12px;line-height:1.2;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -720,3 +720,6 @@ details.achsec[open] .achprev{visibility:hidden}
 details.achsec .caret{font-size:10px;color:var(--muted);transition:transform .2s}
 details.achsec[open] .caret{transform:rotate(90deg)}
 details.achsec[open]>.achgrid{margin-top:10px}
+
+.achprev .ach{display:inline-flex}.achprev .achic{display:grid;place-items:center;gap:0}.achprev .achic svg{margin:0;vertical-align:0}
+.achic svg{vertical-align:0}
