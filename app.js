@@ -1125,12 +1125,12 @@ function mgRender(){
 document.addEventListener("input",e=>{const r=e.target.closest(".mgrow");if(!r)return;const i=+r.dataset.i;mgRows[i][e.target.dataset.mf]=e.target.value;
   const n=mgRows.filter(x=>x.date&&x.production.trim()).length;const s=document.querySelector('[data-mg="save"]');if(s)s.textContent=n?`${n} Termin${n>1?"e":""} speichern`:"Speichern"});
 document.addEventListener("click",async e=>{const b=e.target.closest("[data-mg]");if(!b)return;const a=b.dataset.mg;
-  if(a==="add"){const l=mgRows[mgRows.length-1]||{date:"",production:""};mgRows.push({date:l.date?addDays(l.date,1):"",production:l.production});mgRender();
-    const ins=$("#mgRows").querySelectorAll('[data-mf="date"]');ins[ins.length-1].focus()}
+  if(a==="add"){const l=mgRows[mgRows.length-1]||{date:"",production:""};mgRows.push({date:l.date?addDays(l.date,1):"",production:""});mgRender();
+    const ins=$("#mgRows").querySelectorAll('[data-mf="production"]');ins[ins.length-1].focus()}
   else if(a==="del"){const i=+b.closest(".mgrow").dataset.i;mgRows.splice(i,1);if(!mgRows.length)mgRows.push({date:"",production:""});mgRender()}
   else if(a==="paste"){const p=$("#mgPaste");p.hidden=!p.hidden;if(!p.hidden)$("#mgText").focus()}
   else if(a==="parse"){const lines=$("#mgText").value.split(/\n/).map(x=>x.trim()).filter(Boolean);const y=new Date().getFullYear();const fmt=detectDateFmt(lines);let ok=0;
-    const fallback=(mgRows.find(r=>r.production.trim())||{}).production||"";
+    const fallback="";
     mgRows=mgRows.filter(r=>r.date);
     for(const l of lines){const d=parseDateIn(l,y,fmt);if(!d)continue;const prod=(d.src||l).replace(d.raw," ").replace(/^[\s–—\-|,:;]+|[\s–—\-|,:;]+$/g,"").trim();mgRows.push({date:d.date,production:prod||fallback});ok++}
     if(!mgRows.length)mgRows.push({date:"",production:fallback});
