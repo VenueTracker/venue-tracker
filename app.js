@@ -2005,14 +2005,14 @@ function ownStats(){const gigs=state.venues.reduce((a,v)=>a+(v.gigs||[]).length,
 function chipsHtml(list){return (list||[]).length?`<div class="pchips">${list.map(x=>`<span class="pchip">${esc(x)}</span>`).join("")}</div>`:""}
 /* Besondere Profil-Abzeichen (von Hand vergeben) */
 const SPECIAL_BADGES={
-  "5186785d-03ec-49e9-abd7-cce104db65a8":[{k:"dev",de:"App-Entwickler",en:"App developer",ic:"edit"}],
+  "5186785d-03ec-49e9-abd7-cce104db65a8":[{k:"dev",de:"App-Entwickler",en:"App developer"}],
   // Pioniere: die ersten drei Nutzer der App
-  "18883406-1db7-449e-a565-2129ee9b5e14":[{k:"pioneer",de:"Pionier #1",en:"Pioneer #1",ic:"star"}], // Fabian
-  "892f3d8a-eff1-4a2c-a237-1778a568cbd6":[{k:"pioneer",de:"Pionier #2",en:"Pioneer #2",ic:"star"}], // henne
-  "ff19f9c1-6239-4356-9ba4-7bf78a7981d7":[{k:"pioneer",de:"Pionier #3",en:"Pioneer #3",ic:"star"}]  // Pagi
+  "18883406-1db7-449e-a565-2129ee9b5e14":[{k:"pioneer",de:"Pionier",en:"Pioneer",ic:"star"}], // Fabian
+  "892f3d8a-eff1-4a2c-a237-1778a568cbd6":[{k:"pioneer",de:"Pionier",en:"Pioneer",ic:"star"}], // henne
+  "ff19f9c1-6239-4356-9ba4-7bf78a7981d7":[{k:"pioneer",de:"Pionier",en:"Pioneer",ic:"star"}]  // Pagi
 };
 function specialBadgesHtml(uid){const l=SPECIAL_BADGES[uid];if(!l||!l.length)return "";const en=typeof LANG!=="undefined"&&LANG==="en";
-  return `<div class="sbadges" data-noi18n>${l.map(b=>`<span class="sbadge ${b.k}" title="${b.k==="pioneer"?(en?"One of the first three users – thank you!":"Einer der ersten drei Nutzer – danke!"):""}">${ic(b.ic)} ${esc(en?b.en:b.de)}${b.k==="pioneer"?`<small>${en?"Thank you!":"Danke!"}</small>`:""}</span>`).join("")}</div>`}
+  return `<div class="sbadges" data-noi18n>${l.map(b=>`<span class="sbadge ${b.k}" title="${b.k==="pioneer"?(en?"One of the first three users – thank you!":"Einer der ersten drei Nutzer – danke!"):""}">${b.ic?ic(b.ic)+" ":""}${esc(en?b.en:b.de)}${b.k==="pioneer"?`<small>${en?"Thank you!":"Danke!"}</small>`:""}</span>`).join("")}</div>`}
 async function openProfile(uid){
   if(!uid)return;const mine=uid===state.user.id;
   openSheet(mine?"Mein Profil":"Profil",`<div class="fempty">Lade …</div>`,"profile");
