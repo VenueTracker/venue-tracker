@@ -134,9 +134,12 @@ function otherVenues(){
     if(names.has(norm(c.name)+"|"+norm(c.city))||near(c))continue;out.push(c);addIdx(c)}
   _ovMemo={key,out};return out;
 }
+// graue Punkte auf einer gemeinsamen Canvas statt je ein DOM-Element – bei hunderten Kollegen-Venues deutlich schneller
+let othersRenderer=null;
 function otherMarker(c){
   const z=map.getZoom(),size=z>=DETAIL_ZOOM?14:9;
-  const m=L.marker([c.lat,c.lng],{keyboard:false,icon:L.divIcon({className:"vt-ico",html:`<div class="vt-other" style="width:${size}px;height:${size}px"></div>`,iconSize:[size,size],iconAnchor:[size/2,size/2]})});
+  if(!othersRenderer)othersRenderer=L.canvas({padding:.3,tolerance:8});
+  const m=L.circleMarker([c.lat,c.lng],{renderer:othersRenderer,radius:size/2,weight:1.5,color:"#c4ccd4",opacity:.45,fillColor:"#6f7c89",fillOpacity:.85,bubblingMouseEvents:false});
   m.bindTooltip(esc(c.name),{permanent:z>=14,direction:"right",offset:[size/2,0],className:"vt-label small other"});
   m.on("click",()=>{if(pickCb)return;if(c.src==="own0")openVenueDetail(c.id);else openOtherVenue(c)});
   return m;
