@@ -24,6 +24,7 @@ const ICONS={
   inbox:'<path d="M3 13h5l1.5 3h5l1.5-3h5"/><path d="M5.5 5h13L21 13v6H3v-6z"/>',
   clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   folder:'<path d="M3 6.5h6l2 2h10V19H3z"/>',
+  share:'<path d="M12 15V4M8 8l4-4 4 4M6 12H5v8h14v-8h-1"/>',
   download:'<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
   camera:'<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
   instagram:'<rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.3" cy="6.7" r=".6" fill="currentColor"/>',

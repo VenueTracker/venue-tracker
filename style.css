@@ -816,3 +816,7 @@ details.more>summary{cursor:pointer;color:var(--muted);font-size:13.5px;font-wei
 .pirow{display:flex;align-items:center;gap:12px;padding:8px 10px;border-radius:12px;background:rgba(255,255,255,.04);margin-bottom:6px;font-size:14px}
 .sthl{animation:sthl 1.2s ease-in-out 3;box-shadow:0 0 0 3px rgba(180,140,255,.8)}
 @keyframes sthl{50%{box-shadow:0 0 0 7px rgba(180,140,255,.25)}}
+.tscongrats p{margin:0 0 12px;line-height:1.45}
+.tscongrats .tshint{color:var(--mut,#9fb0c0);font-size:14px}
+.tsbtns{margin:0 0 12px}
+.tsbtns .btn{flex:1}

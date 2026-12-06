@@ -817,7 +817,9 @@ function renderTourNow(){const el=$("#tourNow");if(!el)return;const t=getCurrent
   el.innerHTML=t?`<div class="tournow"><span>${ic("ticket")} Laufende Tour: <b>${esc(t)}</b></span><button class="btn sm" data-act="endTour">Tour vorbei</button></div>`:"";}
 async function endTourDlg(){const t=getCurrentTour();if(!t)return;
   if(!await confirmDlg(`Tour „${t}“ beenden? Neue Einsätze fragen dann wieder nach der Produktion.`,"Tour beenden"))return;
-  await setCurrentTour("");setTourCrew([]);toast("Tour beendet");}
+  await setCurrentTour("");setTourCrew([]);
+  if(typeof tsCongrats==="function"&&tsCongrats(t))return "share";
+  toast("Tour beendet");}
 
 let venueSort=lsGet("vt-vsort","count");
 document.addEventListener("click",e=>{const b=e.target.closest("#vSort [data-sort]");if(!b)return;venueSort=b.dataset.sort;lsSet("vt-vsort",venueSort);renderVenues()});
@@ -870,7 +872,7 @@ document.addEventListener("click",async e=>{
   else if(act==="fbCancel"){closeSheet()}
   else if(act==="fbInbox"){openFeedbackInbox()}
   else if(act==="openOnboard"){closeSheet();showOnboarding()}
-  else if(act==="endTour"){await endTourDlg();if(sheetMode==="profile")openProfile(state.user.id)}
+  else if(act==="endTour"){const wasProfile=sheetMode==="profile";const r=await endTourDlg();if(wasProfile&&r!=="share"&&sheetMode==="profile")openProfile(state.user.id)}
   else if(act==="startTourDlg"){openSheet("Laufende Tour",`<form id="stf"><label class="f">Name der Tour</label><input class="in" name="t" list="prodList" placeholder="z. B. Let's Dance Tour 2026" required autocomplete="off">
       <p class="pfhint">Die Tour steht dann bei jedem neuen Eintrag schon drin und deine Freunde sehen in deinem Profil, dass du unterwegs bist.</p>
       <div class="formbtns"><button type="button" class="btn" data-act="backProfile">Abbrechen</button><button class="btn v" type="submit">Tour starten</button></div></form>`,"form");
@@ -1630,6 +1632,7 @@ function openTour(name){
   openSheet(p.name,`<div class="cityhead">${fmtRange(p.first,p.last)} · ${p.gigs.length} Shows · ${p.venues} Venues · ${p.countries} Land${p.countries>1?"/Länder":""}</div>
     ${kl?`<div class="tourkm">${ic("route")}<b id="tourKm">${kl}</b>${running?`<small>Tour läuft noch</small>`:""}</div>`:""}
     <div class="formbtns" style="margin:4px 0 6px"><button class="btn" data-act="tourAddShow" data-p="${esc(p.name)}">${ic("plus")} Show</button><button class="btn" data-act="prodEdit" data-p="${esc(p.name)}">${ic("edit")} Bearbeiten</button><button class="btn" data-act="tourCrew" data-p="${esc(p.name)}">${ic("users")} Kollegen</button></div><div class="formbtns" style="margin:0 0 14px"><button class="btn v" data-act="tourMap" data-p="${esc(p.name)}">${ic("map")} Tour auf der Karte zeigen</button></div>
+    ${!running&&typeof tsCanShare==="function"&&tsCanShare(p)?tsButtonsHtml(p.name):""}
     <ul class="tourlist">${rows}</ul>`,"tour");
   currentTour=p.name;fillKm($("#tourKm"),p.gigs,running);
 }
@@ -1844,8 +1847,9 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if
 document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle("on",b.dataset.lang===LANG));
 
 /* ---------- Version & Neuigkeiten ---------- */
-const APP_VERSION="0.9.33";
+const APP_VERSION="0.9.34";
 const CHANGELOG=[
+ {v:"0.9.34",d:"07.12.2026",items:["Tour geschafft: beendete Touren mit Route, Shows, Städten, Ländern und Kilometern als Bild teilen – als Post oder Story","Anleitung auf den neuesten Stand gebracht","Erste Schritte: Anleitung ansehen statt Tour und Freund"]},
  {v:"0.9.33",d:"07.12.2026",items:["Alle Wege zum Eintragen gesammelt unter dem lila + (die Knöpfe im Venues-Reiter sind umgezogen)"]},
  {v:"0.9.32",d:"07.12.2026",items:["Plus-Knopf mit Auswahl: Ich bin gerade hier, Einsatz nachtragen, ganze Tour einfügen, viele Termine in einer Halle","„Erste Schritte“-Checkliste für neue Nutzer","Kurze Tipps beim ersten Besuch eines Bereichs","Profil-Fortschritt im eigenen Profil","Beispiel beim Tour-Import, Einstellungen übersichtlicher"]},
  {v:"0.9.31",d:"07.12.2026",items:["Schnellere Karte bei vielen Kollegen-Venues","Weniger Datenverbrauch bei Updates: Kartendaten und Bibliotheken bleiben gespeichert","Profil-Abzeichen „App-Entwickler“ und „Pionier“"]},
@@ -1966,7 +1970,7 @@ const HELP=[
  {i:"users",t:"Freunde & Mit dabei",d:"Tippe oben auf deinen Namen → <b>Freunde einladen</b> schickt deinen persönlichen Link (oder zeig den <b>QR-Code</b>), z. B. per WhatsApp. Beim Eintragen wählst du unter <b>Mit dabei</b>, wer dabei war – dein Kollege bekommt einen Hinweis und kann den Einsatz mit einem Tipp übernehmen. Jeder trägt in seiner eigenen Liste ein."},
  {i:"users",t:"Freunde unterwegs",d:"Der dritte Tab zeigt, wo deine Freunde in den letzten 10 Tagen gearbeitet haben. Antippen springt auf der Karte zur Halle."},
  {i:"edit",t:"Einsätze bearbeiten",d:"Jede Show hat einen <b>Stift</b>: Datum, Halle, Produktion oder Notiz ändern oder löschen. In einer Tour fügt <b>+ Show</b> weitere Termine hinzu – auch wenn die Tour schon vorbei ist. Mehrtägige Einsätze wie Festivals trägst du mit dem <b>bis</b>-Datum auf einmal ein."},
- {i:"route",t:"Tourroute & Kilometer",d:"Die laufende Tour erscheint als Linie auf der Karte (gespielt durchgezogen, kommend gestrichelt) – über das Auge ein- und ausblendbar. Bei jeder Produktion stehen die gefahrenen Straßenkilometer. Produktionen lassen sich nach <b>Touren</b> und <b>Einzeljobs</b> filtern."},
+ {i:"route",t:"Tourroute & Kilometer",d:"Die laufende Tour erscheint als Linie auf der Karte (gespielt durchgezogen, kommend gestrichelt) – über das Auge ein- und ausblendbar. Bei jeder Produktion stehen die gefahrenen Straßenkilometer. Produktionen lassen sich nach <b>Touren</b> und <b>Einzeljobs</b> filtern. Ist eine Tour vorbei, kannst du sie mit Route und Zahlen <b>als Bild teilen</b> (Post oder Story) – direkt nach „Tour vorbei“ oder später in der Tour unter Produktionen."},
  {i:"star",t:"Errungenschaften",d:"Im Profil unter <b>Errungenschaften</b>: Abzeichen für Venues, Shows, Touren, Länder, Städte, Freunde, Kilometer und mehr – in bis zu 6 Stufen. Neue Stufen erscheinen bei deinen Freunden in <b>Freunde unterwegs</b>, dort kann man <b>Daumen hoch</b> geben."},
  {i:"clock",t:"Jahresrückblick",d:"Ab dem 25. Dezember gibt es im Profil <b>Dein Jahr</b>: Shows, Kilometer, Halle des Jahres, Crew und stärkster Monat – auch als Bild zum Teilen. Frühere Jahre jederzeit."},
  {i:"bell",t:"Benachrichtigungen",d:"Die Glocke oben zeigt Freundschaftsanfragen, wenn dich jemand als „mit dabei“ einträgt, neue Errungenschaften und Antworten auf dein Feedback. Einzelne Hinweise löschst du mit ✕."},

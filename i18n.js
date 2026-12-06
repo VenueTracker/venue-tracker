@@ -218,7 +218,7 @@ const HELP_EN=[
  {i:"users",t:"Friends & crew",d:"Tap your name at the top → <b>Invite friends</b> sends your personal link (or show the <b>QR code</b>), e.g. via WhatsApp. When adding a gig, pick under <b>Crew</b> who was there – your colleague gets a notification and can copy the gig with one tap. Everyone keeps their own list."},
  {i:"users",t:"Friends on the road",d:"The third tab shows where your friends worked in the last 10 days. Tap to jump to the venue on the map."},
  {i:"edit",t:"Editing shows",d:"Every show has a <b>pencil</b>: change or delete date, venue, production or note. In a tour, <b>+ Show</b> adds more dates – even after the tour has ended. Add multi-day jobs like festivals at once with the <b>to</b> date."},
- {i:"route",t:"Tour route & kilometres",d:"Your current tour appears as a line on the map (played solid, upcoming dashed) – toggle it with the eye. Every production shows the road kilometres driven. Filter productions by <b>tours</b> and <b>one-off jobs</b>."},
+ {i:"route",t:"Tour route & kilometres",d:"Your current tour appears as a line on the map (played solid, upcoming dashed) – toggle it with the eye. Every production shows the road kilometres driven. Filter productions by <b>tours</b> and <b>one-off jobs</b>. When a tour is over you can <b>share it as an image</b> with route and numbers (post or story) – right after “Tour over” or later in the tour under productions."},
  {i:"star",t:"Achievements",d:"In your profile under <b>Achievements</b>: badges for venues, shows, tours, countries, cities, friends, kilometres and more – up to 6 levels. New levels appear for your friends in <b>Friends on the road</b>, where they can give a <b>thumbs up</b>."},
  {i:"clock",t:"Year in review",d:"From 25 December your profile has <b>Your year</b>: shows, kilometres, venue of the year, crew and busiest month – also as an image to share. Past years any time."},
  {i:"bell",t:"Notifications",d:"The bell at the top shows friend requests, when someone adds you as crew, new achievements and replies to your feedback. Delete single notifications with ✕."},
@@ -239,6 +239,7 @@ const ONBOARD_EN=[
  {i:"camera",t:"Almost done!",d:"Quickly fill in your <b>profile</b> – picture, trade and qualifications. The full guide is always available in the settings."}
 ];
 const CHANGELOG_EN={
+ "0.9.34":["Tour completed: share finished tours with route, shows, cities, countries and kilometres as an image – as post or story","Guide brought up to date","First steps: read the guide instead of tour and friend"],
  "0.9.33":["All ways to add something are now under the purple + (the buttons in the Venues tab have moved)"],
  "0.9.32":["Plus button with choices: I'm here, add a past show, paste a whole tour, many dates at one venue","“First steps” checklist for new users","Short tips on your first visit of a section","Profile progress in your own profile","Example in the tour import, tidier settings"],
  "0.9.31":["Faster map with many colleague venues","Less data usage on updates: map data and libraries stay cached","Profile badges “App developer” and “Pioneer”"],
