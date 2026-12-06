@@ -746,3 +746,8 @@ details.achsec[open]>.achgrid{margin-top:10px}
 .prodseg{margin:0 0 8px;display:flex}.prodseg button{flex:1;display:flex;align-items:center;justify-content:center;gap:5px}
 .prodseg small{opacity:.7;font-weight:600}.prodseg .ic{width:15px;height:15px}
 .addgig .row{gap:6px}
+
+.dinfo{font-size:12.5px;color:#cdb3ff;display:inline-flex;align-items:center;gap:6px}
+.addgig .dinfo{display:flex;margin-top:4px}
+.dclr{border:0;background:rgba(255,255,255,.1);color:#fff;width:20px;height:20px;border-radius:50%;font-size:11px;line-height:20px;padding:0;cursor:pointer}
+input[type=date].set{border-color:rgba(180,140,255,.6)}

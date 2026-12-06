@@ -593,7 +593,7 @@ function venueBodyInner(v){
       ${gigs.length?`<ul class="gigs">${gigs.map(g=>`<li><span class="d">${g.date?fmtDate(g.date):"–"}</span><span class="p">${esc(g.production||"–")}${g.note?`<small>${esc(g.note)}</small>`:""}${crewText(g)?`<small class="crew">${ic("users")} ${esc(crewText(g))}</small>`:""}</span><button data-act="gigEdit" data-id="${v.id}" data-gid="${g.id}" aria-label="Einsatz bearbeiten" title="Datum, Halle oder Produktion ändern">${ic("edit")}</button><button data-act="editCrew" data-id="${v.id}" data-gid="${g.id}" aria-label="Kollegen bearbeiten" title="Kollegen hinzufügen">${ic("users")}</button><button data-act="delGig" data-id="${v.id}" data-gid="${g.id}" aria-label="Einsatz löschen">✕</button></li>`).join("")}</ul>`:`<div class="meta" style="color:var(--muted);font-size:13px">Noch keine Einsätze eingetragen.</div>`}
       ${v.notes?`<div class="notes" style="font-size:13.5px;margin-top:8px;white-space:pre-wrap">${esc(v.notes)}</div>`:""}
       <div class="addgig" data-vid="${v.id}">
-        <div class="row"><input class="in" type="date" data-f="date" value="${today()}" title="Datum"><input class="in" type="date" data-f="date2" title="bis (mehrere Tage, optional)"></div>${prodFieldHtml('data-f="production"')}${acceptedFriends().length?`<div class="crewlbl">${ic("users")} Mit dabei</div>${crewFieldHtml()}`:""}
+        <div class="row"><input class="in" type="date" data-f="date" value="${today()}" title="Datum"><input class="in" type="date" data-f="date2" title="bis (mehrere Tage, optional)"></div><div class="dinfo" data-f="dinfo"></div>${prodFieldHtml('data-f="production"')}${acceptedFriends().length?`<div class="crewlbl">${ic("users")} Mit dabei</div>${crewFieldHtml()}`:""}
         <input class="in" data-f="note" placeholder="Notiz (optional)" style="margin-top:6px">
         <div class="actions"><button class="btn v" data-act="addGig" data-id="${v.id}">+ Einsatz eintragen</button>
         <a class="btn" href="${esc(mapsLink(v.name,v.address,v.city,v.country))}" target="_blank" rel="noopener">↗ Maps</a>
@@ -602,7 +602,8 @@ function venueBodyInner(v){
 }
 // beim Aufklappen füllen (Venue-Liste, Stadt- und Länderansicht)
 document.addEventListener("toggle",e=>{const d=e.target;if(!d.matches||!d.matches("details.venue")||!d.open)return;
-  const b=d.querySelector(":scope > .vbody");if(b&&!b.childElementCount){const v=state.venues.find(x=>x.id===d.dataset.vid);if(v){b.innerHTML=venueBodyInner(v);if(typeof fillIcons==="function")fillIcons(b)}}},true);
+  const b=d.querySelector(":scope > .vbody");if(b&&!b.childElementCount){const v=state.venues.find(x=>x.id===d.dataset.vid);if(v){b.innerHTML=venueBodyInner(v);if(typeof fillIcons==="function")fillIcons(b)}}
+  const box=d.querySelector(".addgig");if(box&&!box.dataset.wired){box.dataset.wired="1";wireDateRange(box,'[data-f="date"]','[data-f="date2"]','[data-f="dinfo"]')}},true);
 /* ---------- Venue tracken (Standort) ---------- */
 const TRACK_RADIUS_KM=0.5;
 function getPos(timeout){return new Promise((res,rej)=>{if(!navigator.geolocation)return rej(new Error("kein GPS"));
@@ -1056,12 +1057,12 @@ function openVenueForm(v,cityPreset,carry,pre){
       <div><label class="f">Land *</label><input class="in" name="country" value="${esc(f.country)}" placeholder="Land" required></div></div>
       <div class="coord"><span class="st"></span><button type="button" class="btn" data-geo>${ic("search")} Genau finden</button><button type="button" class="btn" data-pick>${ic("pin")} Auf Karte</button></div><div class="georesults"></div>
       <label class="f">Adresse</label><input class="in" name="address" value="${esc(f.address||"")}" placeholder="optional">
-      ${isNew?`<div class="row"><div><label class="f">Datum</label><input class="in" type="date" name="_gdate" value="${esc(f._gdate||today())}"></div><div><label class="f">bis <small>(mehrere Tage)</small></label><input class="in" type="date" name="_gdate2" value=""></div></div><label class="f">Produktion / Tour</label>${prodFieldHtml('name="_gprod"',f._fixed?"fixed":f._kind,f._gprod)}<label class="f">${ic("users")} Mit dabei</label>${crewFieldHtml(f._crew)}`:""}
+      ${isNew?`<div class="row"><div><label class="f">Datum</label><input class="in" type="date" name="_gdate" value="${esc(f._gdate||today())}"></div><div><label class="f">bis <small>(mehrere Tage)</small> <span class="dinfo" id="vfDays"></span></label><input class="in" type="date" name="_gdate2" value=""></div></div><label class="f">Produktion / Tour</label>${prodFieldHtml('name="_gprod"',f._fixed?"fixed":f._kind,f._gprod)}<label class="f">${ic("users")} Mit dabei</label>${crewFieldHtml(f._crew)}`:""}
       <label class="f">Notizen zur Venue</label><textarea class="in" name="notes" placeholder="Ladezone, Catering, Backstage, Parken, Ansprechpartner …">${esc(f.notes||"")}</textarea>
       <div class="formbtns">${isNew?`<button type="submit" class="btn" data-next>Speichern &amp; nächster</button>`:`<button type="button" class="btn danger" data-del>Löschen</button>`}<button type="submit" class="btn v">Speichern</button></div>
     ${isNew&&f._existing?`<div class="pfhint" style="text-align:center">Wird bei deiner Venue „${esc(f.name)}“ eingetragen.</div>`:""}
     </form>`);
-    const form=$("#vf");form._reopen=nf=>{Object.assign(f,nf);render()};
+    const form=$("#vf");wireDateRange(form,'[name="_gdate"]','[name="_gdate2"]',"#vfDays");form._reopen=nf=>{Object.assign(f,nf);render()};
     const bk=form.querySelector("[data-back]");if(bk)bk.onclick=()=>{const v=readForm(form);openPlaceForm(null,v.city.trim()?{city:v.city.trim(),country:v.country.trim()}:null,{name:v.name,address:v.address,notes:v.notes,lat:f.lat,lng:f.lng})};
     wireCityFields(form,f);
     if(isNew)wireNameSuggest(form,f);
@@ -1478,6 +1479,21 @@ async function saveImportInner(production){
 
 /* ---------- Produktionen / Touren ---------- */
 let prodOpen=false, tourFilter=null;
+/* „bis“-Feld: beim Antippen ist der Folgetag schon eingetragen (Kalender öffnet im richtigen Monat),
+   früher als das Startdatum geht nicht, und daneben steht, wie viele Tage es werden */
+function wireDateRange(root,startSel,endSel,infoSel){
+  const s=root.querySelector(startSel),e=root.querySelector(endSel),info=infoSel?root.querySelector(infoSel):null;if(!s||!e)return;
+  const upd=()=>{if(s.value)e.min=s.value;if(e.value&&s.value&&e.value<s.value)e.value="";
+    const n=e.value&&s.value?Math.round((new Date(e.value)-new Date(s.value))/864e5)+1:1;
+    if(info)info.innerHTML=n>1?`<b>${n} Tage</b> <button type="button" class="dclr" aria-label="Zurück auf einen Tag">✕</button>`:"";
+    e.classList.toggle("set",n>1)};
+  const pre=()=>{if(!e.value&&s.value){e.value=addDays(s.value,1);upd()}};
+  e.addEventListener("pointerdown",pre);e.addEventListener("focus",pre);
+  s.addEventListener("change",()=>{if(e.value&&e.value<=s.value)e.value="";upd()});s.addEventListener("input",upd);
+  e.addEventListener("change",upd);e.addEventListener("input",upd);
+  if(info)info.addEventListener("click",ev=>{if(ev.target.closest(".dclr")){e.value="";upd()}});
+  upd();
+}
 // Tage von … bis (inkl.); ohne „bis“ nur der eine Tag; null bei ungültigem Zeitraum
 function gigDays(from,to){if(!from)return [today()];if(!to||to===from)return [from];if(to<from)return null;
   const out=[];let d=from;while(d<=to&&out.length<=31){out.push(d);d=addDays(d,1)}return out.length>31?null:out}
