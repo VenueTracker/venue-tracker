@@ -35,9 +35,7 @@ function starterSteps(){
   const p=typeof myProfile!=="undefined"&&myProfile||{};
   return [
     {k:"gig",done:state.venues.some(v=>(v.gigs||[]).length),t:stT("Ersten Einsatz eintragen","Add your first show")},
-    {k:"tour",done:allProductions().some(x=>x.isTour&&x.gigs.length>=2),t:stT("Vergangene Tour hinzufügen","Add a past tour")},
-    {k:"profile",done:!!(p.avatar_url&&(p.trades||[]).length),t:stT("Profilbild & Gewerk","Profile picture & trade")},
-    {k:"friend",done:acceptedFriends().length>0,t:stT("Einen Kollegen einladen","Invite a colleague")}
+    {k:"profile",done:!!(p.avatar_url&&(p.trades||[]).length),t:stT("Profilbild & Gewerk","Profile picture & trade")}
   ];
 }
 let _stOpen=null;
