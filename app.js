@@ -496,8 +496,10 @@ function renderLegend(){
 /* ---------- Sheet ---------- */
 let sheetMode=null;
 function openSheet(title,html,mode){sheetMode=mode||"form";$("#sheetTitle").textContent=title;$("#sheetBody").innerHTML=html;$("#sheet").classList.add("on");$("#scrim").classList.add("on");$("#sheetBody").scrollTop=0}
-function closeSheet(){$("#sheet").classList.remove("on");$("#scrim").classList.remove("on");currentCity=null;sheetMode=null}
-$("#sheetClose").onclick=()=>closeSheet();
+function closeSheet(){$("#sheet").classList.remove("on");$("#scrim").classList.remove("on");currentCity=null;sheetMode=null;sheetBack=[]}
+/* Zurück-Stapel: Freundesliste → Profil eines Freundes → ✕ führt zurück zur Liste */
+let sheetBack=[];
+$("#sheetClose").onclick=()=>{if(sheetBack.length&&sheetMode==="profile"){const fn=sheetBack.pop();const keep=sheetBack;fn();sheetBack=keep}else closeSheet()};
 /* Tab / Shift+Tab: von Eingabefeld zu Eingabefeld springen (Hilfsknöpfe, Vorschläge, Chips werden übersprungen),
    am Ende zu den Speichern-Knöpfen, dann wieder nach oben – Fokus bleibt im offenen Fenster */
 document.addEventListener("keydown",e=>{
@@ -2055,8 +2057,9 @@ const SPECIAL_BADGES={
 };
 function specialBadgesHtml(uid){const l=SPECIAL_BADGES[uid];if(!l||!l.length)return "";const en=typeof LANG!=="undefined"&&LANG==="en";
   return `<div class="sbadges" data-noi18n>${l.map(b=>`<span class="sbadge ${b.k}" title="${b.k==="pioneer"?(en?"One of the first three users – thank you!":"Einer der ersten drei Nutzer – danke!"):""}">${b.ic?ic(b.ic)+" ":""}${esc(en?b.en:b.de)}</span>`).join("")}</div>`}
+let _profUid=null;
 async function openProfile(uid){
-  if(!uid)return;const mine=uid===state.user.id;
+  if(!uid)return;_profUid=uid;const mine=uid===state.user.id;
   openSheet(mine?"Mein Profil":"Profil",`<div class="fempty">Lade …</div>`,"profile");
   const p=await fetchProfile(uid);
   if(!p){$("#sheetBody").innerHTML=`<div class="empty">Profile sind in der Datenbank noch nicht eingerichtet.</div>`;return}
@@ -2212,7 +2215,11 @@ document.addEventListener("click",async e=>{const b=e.target.closest("[data-fr]"
   if(inFof&&b.isConnected)b.outerHTML=a==="add"?`<span class="ftag">Angefragt</span>`:`<span class="ftag">✓ Freund</span>`;
 });
 $("#uname").onclick=()=>openProfile(state.user&&state.user.id);
-document.addEventListener("click",e=>{const el=e.target.closest("[data-friend]");if(el)openProfile(el.dataset.friend)});
+document.addEventListener("click",e=>{const el=e.target.closest("[data-friend]");if(!el)return;
+  const from=sheetMode,stack=sheetBack.slice();
+  if(from==="friends"){const sc=$("#sheetBody").scrollTop;stack.push(async()=>{await openFriends();$("#sheetBody").scrollTop=sc})}
+  else if(from==="profile"&&_profUid){const u=_profUid,sc=$("#sheetBody").scrollTop;stack.push(async()=>{await openProfile(u);$("#sheetBody").scrollTop=sc})}
+  openProfile(el.dataset.friend);sheetBack=stack});
 // neue Anfragen auch ohne Neuladen bemerken
 let _lfAt=0;document.addEventListener("visibilitychange",()=>{if(!document.hidden&&state.user&&Date.now()-_lfAt>30000)loadFriends()});
 setInterval(()=>{if(state.user&&!document.hidden)loadFriends()},60000);
