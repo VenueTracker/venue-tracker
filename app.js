@@ -147,7 +147,7 @@ function otherMarker(c){
 function openOtherVenue(c){
   openSheet(c.name,`<div class="cityhead">${esc([c.address,c.city,c.country].filter(Boolean).join(", "))}</div>
     <div class="othernote">${ic("dot","muted")} ${c.src==="dir"?"Hier warst du noch nicht.":"Hier war schon ein Kollege – du noch nicht."}</div>
-    <div class="formbtns"><a class="btn" href="${esc(mapsLink(c.name,c.address,c.city,c.country))}" target="_blank" rel="noopener">↗ Maps</a><button class="btn v" data-act="trackOther" data-id="${esc(c.id)}">+ Einsatz hier eintragen</button></div>`,"other");
+    <div class="formbtns"><a class="btn" href="${esc(mapsLink(c.name,c.address,c.city,c.country))}" target="_blank" rel="noopener">↗ Maps</a>${state.user&&state.user.id===ADMIN_ID&&c.src!=="dir"?`<button class="btn" data-act="venueAdmin" data-q="${esc(c.name)}">Admin: bearbeiten</button>`:""}<button class="btn v" data-act="trackOther" data-id="${esc(c.id)}">+ Einsatz hier eintragen</button></div>`,"other");
 }
 
 async function loadAll(){
@@ -1717,7 +1717,7 @@ $("#settingsBtn").onclick=()=>{
     ${recapEntryHtml()}
     <div class="secttl">Konto</div>
     <div class="formbtns" style="margin:0 0 6px"><button class="btn" data-act="changeName">Benutzernamen ändern</button><button class="btn" data-act="openFriends">${ic("users")} Freunde</button></div>
-    ${state.user&&state.user.id===ADMIN_ID?`<div class="formbtns" style="margin:0 0 6px"><button class="btn" data-act="fbInbox">${ic("inbox")} Feedback-Postfach</button></div>`:""}
+    ${state.user&&state.user.id===ADMIN_ID?`<div class="formbtns" style="margin:0 0 6px"><button class="btn" data-act="fbInbox">${ic("inbox")} Feedback-Postfach</button><button class="btn" data-act="venueAdmin">${ic("arena")} Admin: Venues</button></div>`:""}
     <details class="more"><summary>Mehr: Backup, App installieren</summary>
     <div class="secttl">Backup-Datei einspielen</div>
     <p class="hint">Füge hier die Daten aus deinem alten Tour-Atlas ein (Text kopieren & einfügen) oder wähle eine Backup-Datei.</p>

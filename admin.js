@@ -1,0 +1,112 @@
+/* Venue Tracker – Admin: Venues aller Nutzer bearbeiten und zusammenführen (nur ADMIN_ID; der Server prüft das ebenfalls) */
+const isAdmin=()=>!!(state.user&&state.user.id===ADMIN_ID);
+let _va={rows:[],q:"",sel:new Set(),loading:false};
+
+async function vaLoad(q){
+  const {data,error}=await sb.rpc("admin_venue_list",{q:q||""});
+  if(error){throw error}
+  return (data||[]).map(r=>({...r,username:r.username||"?"}));
+}
+function vaGroups(rows){
+  // nur innerhalb derselben Stadt bzw. derselben ~5-km-Zelle vergleichen
+  const buckets=new Map();const put=(k,r)=>{if(!buckets.has(k))buckets.set(k,[]);buckets.get(k).push(r)};
+  rows.forEach(r=>{if(r.city)put("c:"+norm(r.city),r);if(r.lat!=null)put("g:"+Math.floor(r.lat*20)+":"+Math.floor(r.lng*20),r)});
+  const parent=new Map(rows.map(r=>[r.id,r.id]));const find=x=>{while(parent.get(x)!==x){parent.set(x,parent.get(parent.get(x)));x=parent.get(x)}return x};
+  for(const list of buckets.values()){if(list.length<2||list.length>400)continue;
+    for(let i=0;i<list.length;i++)for(let j=i+1;j<list.length;j++){const a=list[i],b=list[j];
+      if(find(a.id)===find(b.id))continue;
+      if(norm(a.name)===norm(b.name)&&norm(a.city)===norm(b.city)&&a.lat!=null&&b.lat!=null&&distKm(a,b)<0.15)continue; // schon einheitlich
+      if(isDupVenue(a,b))parent.set(find(a.id),find(b.id))}}
+  const g=new Map();rows.forEach(r=>{const k=find(r.id);if(!g.has(k))g.set(k,[]);g.get(k).push(r)});
+  const ok=new Set(lsGet("vt-vaok",[]));
+  return [...g.values()].filter(l=>!ok.has(l.map(r=>r.id).sort().join("|"))).filter(l=>l.length>1&&new Set(l.map(r=>norm(r.name)+"|"+norm(r.city))).size>1)
+    .sort((a,b)=>b.length-a.length||a[0].name.localeCompare(b[0].name,"de"));
+}
+const vaRow=(r,checked)=>`<label class="varow"><input type="checkbox" data-va-sel="${esc(r.id)}" ${checked?"checked":""}>
+  <span class="vat"><b>${esc(r.name||"–")}</b><small>${esc([r.city,r.country].filter(Boolean).join(", "))} · ${r.gigs}× · ${r.user_id===state.user.id?"du":esc(r.username)}${r.lat==null?" · ohne Punkt":""}</small></span>
+  <button type="button" class="btn sm" data-va-edit="${esc(r.id)}">Bearbeiten</button></label>`;
+
+async function openVenueAdmin(q){
+  if(!isAdmin())return;
+  _va.q=q||"";_va.sel=new Set();
+  openSheet("Admin: Venues",`<div class="vahead"><input class="in" id="vaQ" placeholder="Venue oder Stadt suchen …" value="${esc(_va.q)}"><button class="btn v" id="vaGo">Suchen</button></div>
+    <p class="hint" id="vaInfo">Lade alle Venues …</p><div id="vaBody"></div>`,"vadmin");
+  $("#vaGo").onclick=()=>openVenueAdmin($("#vaQ").value.trim());
+  $("#vaQ").onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();openVenueAdmin($("#vaQ").value.trim())}};
+  try{_va.rows=await vaLoad(_va.q)}catch(e){$("#vaInfo").textContent="Fehler: "+(e.message||e)+" – ist supabase/admin_venues.sql schon ausgeführt?";return}
+  if(sheetMode!=="vadmin")return;
+  vaRender();
+}
+function vaRender(){
+  const rows=_va.rows;const body=$("#vaBody");if(!body)return;
+  if(!_va.q){
+    const groups=vaGroups(rows);
+    $("#vaInfo").textContent=`${rows.length} Venues von allen Nutzern · ${groups.length} mögliche Doppelte`;
+    body.innerHTML=groups.length?groups.slice(0,60).map((g,i)=>`<div class="vagroup" data-g="${i}">${g.sort((a,b)=>b.gigs-a.gigs).map(r=>vaRow(r,true)).join("")}
+      <div class="formbtns"><button class="btn sm" data-va-skip="${i}">Sind verschiedene</button><button class="btn sm v" data-va-merge="${i}">Zusammenführen</button></div></div>`).join("")
+      :`<div class="empty">Keine Doppelten gefunden. Über die Suche kannst du jede Venue bearbeiten.</div>`;
+    _va.groups=groups;
+  }else{
+    $("#vaInfo").textContent=`${rows.length} Treffer · Häkchen setzen und zusammenführen`;
+    body.innerHTML=rows.length?rows.sort((a,b)=>a.name.localeCompare(b.name,"de")||a.city.localeCompare(b.city,"de")).map(r=>vaRow(r,_va.sel.has(r.id))).join("")
+      +`<div class="formbtns" style="margin-top:10px"><button class="btn v" data-va-merge="sel">Ausgewählte zusammenführen</button></div>`:`<div class="empty">Nichts gefunden.</div>`;
+  }
+}
+async function vaMerge(list){
+  if(list.length<2){toast("Mindestens zwei Venues auswählen");return}
+  const master=await dupChoice("Welche Schreibweise soll bleiben?",
+    "Alle ausgewählten Venues bekommen Name, Ort und Kartenpunkt dieser Venue. Die Einsätze bleiben bei den jeweiligen Nutzern; hat jemand die Venue doppelt, werden seine Einsätze in eine übernommen.",
+    list,r=>`${r.gigs}× · ${r.user_id===state.user.id?"du":r.username}${r.lat==null?" · ohne Punkt":""}`,"Abbrechen","Behalten");
+  if(!master)return;
+  const others=list.filter(r=>r.id!==master.id).map(r=>r.id);
+  const {data,error}=await sb.rpc("admin_venue_merge",{p_master:master.id,p_others:others});
+  if(error){toast("Fehler: "+error.message);return}
+  toast(`Zusammengeführt: ${data&&data.renamed||0} angeglichen${data&&data.removed?`, ${data.removed} doppelte entfernt`:""}`);
+  await vaAfterChange();
+}
+async function vaAfterChange(){
+  try{await loadAll()}catch(_){}
+  try{state.catalog=[];if(typeof loadCatalog==="function")await loadCatalog()}catch(_){}
+  if(sheetMode==="vadmin"||sheetMode==="vaedit")openVenueAdmin(_va.q);
+}
+function vaEdit(id){
+  const r=_va.rows.find(x=>x.id===id);if(!r)return;
+  const f={name:r.name||"",city:r.city||"",country:r.country||"",address:r.address||"",lat:r.lat,lng:r.lng};
+  openSheet("Venue bearbeiten (Admin)",`<p class="hint">Angelegt von <b>${r.user_id===state.user.id?"dir":esc(r.username)}</b> · ${r.gigs} Einsätze. Geändert werden nur Name, Ort und Kartenpunkt.</p>
+    <form id="vaForm" class="form">
+      <label class="f">Name</label><input class="in" name="name" value="${esc(f.name)}">
+      <div class="row"><div><label class="f">Stadt</label><input class="in" name="city" value="${esc(f.city)}"></div><div><label class="f">Land</label><input class="in" name="country" value="${esc(f.country)}"></div></div>
+      <label class="f">Adresse</label><input class="in" name="address" value="${esc(f.address)}">
+      <div class="row"><div><label class="f">Breite</label><input class="in" name="lat" inputmode="decimal" value="${f.lat??""}"></div><div><label class="f">Länge</label><input class="in" name="lng" inputmode="decimal" value="${f.lng??""}"></div></div>
+      <div class="formbtns"><button type="button" class="btn" id="vaGeo">${ic("search")} Punkt aus Name & Stadt suchen</button></div>
+      <p class="hint" id="vaGeoInfo"></p>
+      <div class="formbtns"><button type="button" class="btn" id="vaBack">Zurück</button><button class="btn v" type="submit">Speichern</button></div>
+    </form>`,"vaedit");
+  const form=$("#vaForm");
+  $("#vaBack").onclick=()=>openVenueAdmin(_va.q);
+  $("#vaGeo").onclick=async()=>{const v=readForm(form);$("#vaGeoInfo").textContent="Suche …";
+    try{const res=await geocode([v.name,v.address,v.city,v.country].filter(Boolean).join(", "));const x=res[0]||(await geocode([v.name,v.city].filter(Boolean).join(", ")))[0];
+      if(!x){$("#vaGeoInfo").textContent="Nichts gefunden – Koordinaten von Hand eintragen.";return}
+      form.lat.value=x.lat.toFixed(6);form.lng.value=x.lng.toFixed(6);if(!form.address.value&&x.address)form.address.value=x.address;
+      $("#vaGeoInfo").textContent="Gefunden: "+x.label}catch(_){$("#vaGeoInfo").textContent="Suche nicht erreichbar."}};
+  form.onsubmit=async ev=>{ev.preventDefault();const v=readForm(form);
+    const lat=v.lat===""?null:parseFloat(String(v.lat).replace(",",".")),lng=v.lng===""?null:parseFloat(String(v.lng).replace(",","."));
+    if(!v.name.trim()||!v.city.trim()){toast("Name und Stadt sind Pflicht");return}
+    if((lat==null)!==(lng==null)||(lat!=null&&(!isFinite(lat)||!isFinite(lng)||Math.abs(lat)>90||Math.abs(lng)>180))){toast("Koordinaten prüfen");return}
+    const p={name:v.name.trim(),city:v.city.trim(),country:v.country.trim(),address:v.address.trim(),lat,lng};
+    if(lat!=null&&(lat!==f.lat||lng!==f.lng))p.coordSrc="pick";
+    const {error}=await sb.rpc("admin_venue_update",{p_id:id,p});
+    if(error){toast("Fehler: "+error.message);return}
+    toast("Gespeichert");await vaAfterChange()};
+}
+document.addEventListener("click",e=>{
+  if(!isAdmin())return;
+  const t=e.target;
+  const ed=t.closest("[data-va-edit]");if(ed){e.preventDefault();vaEdit(ed.dataset.vaEdit);return}
+  const mg=t.closest("[data-va-merge]");if(mg){const k=mg.dataset.vaMerge;
+    const ids=k==="sel"?[..._va.sel]:[...document.querySelectorAll(`.vagroup[data-g="${k}"] [data-va-sel]:checked`)].map(x=>x.dataset.vaSel);
+    vaMerge(_va.rows.filter(r=>ids.includes(r.id)));return}
+  const sk=t.closest("[data-va-skip]");if(sk){const g=_va.groups&&_va.groups[+sk.dataset.vaSkip];if(g){const ok=lsGet("vt-vaok",[]);ok.push(g.map(r=>r.id).sort().join("|"));lsSet("vt-vaok",ok)}sk.closest(".vagroup").remove();return}
+  const ad=t.closest("[data-act='venueAdmin']");if(ad){openVenueAdmin(ad.dataset.q||"")}
+});
+document.addEventListener("change",e=>{const c=e.target.closest&&e.target.closest("[data-va-sel]");if(!c)return;c.checked?_va.sel.add(c.dataset.vaSel):_va.sel.delete(c.dataset.vaSel)});

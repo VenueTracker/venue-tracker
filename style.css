@@ -835,3 +835,9 @@ details.more>summary{cursor:pointer;color:var(--muted);font-size:13.5px;font-wei
 .duphint .dh-r{line-height:1.6;margin-bottom:8px}
 .duphint .dh-r small{color:var(--muted,#9fb0c0)}
 .duphint .formbtns{margin:0}
+.vahead{display:flex;gap:8px;margin-bottom:8px}.vahead .in{flex:1}
+.vagroup{border:1px solid rgba(143,91,255,.35);background:rgba(143,91,255,.07);border-radius:14px;padding:8px 10px;margin:0 0 10px}
+.varow{display:flex;align-items:center;gap:10px;padding:7px 2px;border-bottom:1px solid rgba(255,255,255,.05)}
+.varow:last-of-type{border-bottom:0}
+.varow input{width:18px;height:18px;flex:none;accent-color:#8f5bff}
+.vat{flex:1;min-width:0}.vat b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.vat small{color:var(--muted,#9fb0c0);font-size:12px}
