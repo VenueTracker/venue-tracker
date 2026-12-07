@@ -604,7 +604,7 @@ function venueBodyInner(v){
         <input class="in" data-f="note" placeholder="Notiz (optional)" style="margin-top:6px">
         <div class="actions"><button class="btn v" data-act="addGig" data-id="${v.id}">+ Einsatz eintragen</button><button class="btn" data-act="multiGig" data-id="${v.id}">${ic("inbox")} Mehrere Termine</button>
         <a class="btn" href="${esc(mapsLink(v.name,v.address,v.city,v.country))}" target="_blank" rel="noopener">↗ Maps</a>
-        <button class="btn" data-act="editVenue" data-id="${v.id}">Bearbeiten</button></div>
+        <button class="btn" data-act="editVenue" data-id="${v.id}">Bearbeiten</button><button class="btn danger" data-act="delVenue" data-id="${v.id}">Löschen</button></div>
       </div>`;
 }
 // beim Aufklappen füllen (Venue-Liste, Stadt- und Länderansicht)
@@ -879,6 +879,10 @@ document.addEventListener("click",async e=>{
   if(act==="tourCity"){openCity({city:b.dataset.city,country:b.dataset.country});return}
   if(act==="editPlace"){openPlaceForm(state.places.find(p=>p.id===id))}
   else if(act==="editVenue"){openVenueForm(state.venues.find(v=>v.id===id))}
+  else if(act==="delVenue"){const v=state.venues.find(x=>x.id===id);if(!v)return; // nur eigene Venues stehen in der Liste
+    const n=(v.gigs||[]).length;const dups=typeof dupOwnCandidates==="function"?dupOwnCandidates(v):[];
+    if(!await confirmDlg(`Venue „${v.name}“ löschen?${n?` Damit verschwinden auch ${n===1?"der Einsatz":"alle "+n+" Einsätze"} dort.`:""}${n&&dups.length?` Tipp: Ist es eine doppelte Venue, nimm lieber „Zusammenführen“ oben im Venues-Tab – dann bleiben die Einsätze erhalten.`:""}`))return;
+    try{await remove("venues",v.id);openVenues.delete(v.id);toast("Venue gelöscht")}catch(_){}}
   else if(act==="visit"){const p=state.places.find(x=>x.id===id);if(!p)return;const n={...p,visits:(+p.visits||1)+1,lastVisit:today()};try{await save("places",n);toast(`${p.name}: ${n.visits}× dort`)}catch(_){}}
   else if(act==="newPlaceIn"&&currentCity){const g=currentCity;openPlaceForm(null,g)}
   else if(act==="newVenueIn"&&currentCity){const g=currentCity;openVenueForm(null,g)}

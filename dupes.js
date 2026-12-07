@@ -37,11 +37,11 @@ function dupOwnCandidates(v){return state.venues.filter(x=>x.id!==v.id&&isDupVen
 function dupOtherCandidates(v){return (typeof otherVenues==="function"?otherVenues():[]).filter(x=>!x.mine&&isDupVenue(v,x)&&norm(x.name)!==norm(v.name)).slice(0,3)}
 
 /* Auswahl-Dialog: „Meinst du diese Venue?“ */
-function dupChoice(title,text,cands,label,newLabel){return new Promise(res=>{
+function dupChoice(title,text,cands,label,newLabel,pickLabel){return new Promise(res=>{
   const en=typeof LANG!=="undefined"&&LANG==="en";
   let el=document.getElementById("dupDlg");if(!el){el=document.createElement("div");el.id="dupDlg";document.body.appendChild(el)}
   el.innerHTML=`<div class="dupcard" data-noi18n><h3>${esc(title)}</h3><p>${text}</p>
-    ${cands.map((c,i)=>`<button type="button" class="dupopt" data-d="${i}"><b>${esc(c.name)}</b><small>${esc([c.city,c.country].filter(Boolean).join(", "))}${label?" · "+esc(label(c)):""}</small><span>${en?"Use this":"Die ist es"} ›</span></button>`).join("")}
+    ${cands.map((c,i)=>`<button type="button" class="dupopt" data-d="${i}"><b>${esc(c.name)}</b><small>${esc([c.city,c.country].filter(Boolean).join(", "))}${label?" · "+esc(label(c)):""}</small><span>${esc(pickLabel||(en?"Use this":"Die ist es"))} ›</span></button>`).join("")}
     <button type="button" class="btn dupnew" data-d="new">${esc(newLabel)}</button></div>`;
   el.classList.add("on");
   el.onclick=e=>{const b=e.target.closest("[data-d]");if(!b&&e.target!==el)return;el.classList.remove("on");el.onclick=null;
@@ -80,14 +80,14 @@ function dupHintHtml(){
   const row=v=>`<b>${esc(v.name)}</b> <small>${esc(v.city)} · ${(v.gigs||[]).length}×</small>`;
   return `<div class="duphint" data-noi18n><div class="dh-t">${en?"Same venue twice?":"Doppelt angelegt?"}${p.length>1?` <small>(${p.length})</small>`:""}</div>
     <div class="dh-r">${row(a)}<br>${row(b)}</div>
-    <div class="formbtns"><button class="btn sm" data-dup="ok" data-a="${a.id}" data-b="${b.id}">${en?"Different venues":"Sind verschiedene"}</button><button class="btn sm v" data-dup="merge" data-a="${a.id}" data-b="${b.id}">${en?"Merge":"Zusammenführen"}</button></div></div>`;
+    <div class="formbtns"><button class="btn sm" data-dup="ok" data-a="${a.id}" data-b="${b.id}">${en?"Different venues":"Sind verschiedene"}</button><button class="btn sm v" data-dup="merge" data-a="${a.id}" data-b="${b.id}">${en?"Merge":"Zusammenführen"}</button><button class="btn sm danger" data-dup="del" data-a="${a.id}" data-b="${b.id}">${en?"Delete one":"Eine löschen"}</button></div></div>`;
 }
 async function dupMerge(aId,bId){
   const en=typeof LANG!=="undefined"&&LANG==="en";
   const a=state.venues.find(v=>v.id===aId),b=state.venues.find(v=>v.id===bId);if(!a||!b)return;
   const keep=await dupChoice(en?"Which name should stay?":"Welcher Name soll bleiben?",
     en?"All shows are moved to this venue, the other one is removed.":"Alle Einsätze landen bei dieser Venue, die andere wird entfernt.",
-    [a,b],c=>`${(c.gigs||[]).length}×`,en?"Cancel":"Abbrechen");
+    [a,b],c=>`${(c.gigs||[]).length}×`,en?"Cancel":"Abbrechen",en?"Keep":"Behalten");
   if(!keep)return;const gone=keep===a?b:a;
   const gigs=[...(keep.gigs||[])];
   (gone.gigs||[]).forEach(g=>{if(!gigs.some(x=>x.date===g.date&&norm(x.production)===norm(g.production)))gigs.push(g)});
@@ -95,7 +95,17 @@ async function dupMerge(aId,bId){
   const n={...keep,gigs,notes,address:keep.address||gone.address||"",lat:keep.lat!=null?keep.lat:gone.lat,lng:keep.lng!=null?keep.lng:gone.lng};
   try{await save("venues",n);await remove("venues",gone.id);toast(en?`Merged – ${gigs.length} shows at ${keep.name}`:`Zusammengeführt – ${gigs.length} Einsätze bei ${keep.name}`)}catch(_){}
 }
+async function dupDelete(aId,bId){
+  const en=typeof LANG!=="undefined"&&LANG==="en";
+  const a=state.venues.find(v=>v.id===aId),b=state.venues.find(v=>v.id===bId);if(!a||!b)return; // nur eigene Venues
+  const gone=await dupChoice(en?"Which one should be deleted?":"Welche soll gelöscht werden?",
+    en?"The venue is removed together with its shows. To keep the shows, use „Merge“ instead.":"Die Venue wird mit ihren Einsätzen gelöscht. Willst du die Einsätze behalten, nimm lieber „Zusammenführen“.",
+    [a,b],c=>`${(c.gigs||[]).length}×`,en?"Cancel":"Abbrechen",en?"Delete":"Löschen");
+  if(!gone)return;
+  try{await remove("venues",gone.id);toast(en?"Venue deleted":"Venue gelöscht")}catch(_){}
+}
 document.addEventListener("click",e=>{const b=e.target.closest("[data-dup]");if(!b)return;
   if(b.dataset.dup==="ok"){const k="vt-dupok-"+state.user.id;const l=lsGet(k,[]);l.push([b.dataset.a,b.dataset.b].sort().join("|"));lsSet(k,l);_dupMemo.sig=null;renderVenues()}
+  else if(b.dataset.dup==="del")dupDelete(b.dataset.a,b.dataset.b);
   else dupMerge(b.dataset.a,b.dataset.b);
 });
