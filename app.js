@@ -2264,7 +2264,7 @@ function noteHtml(n,i){
   if(n.type==="tagged"){txt=`${who} hat dich bei <b>${esc(d.venue_name||"?")}</b>${d.city?` in ${esc(d.city)}`:""} als „mit dabei“ eingetragen.`;
     const mine=(state.venues||[]).find(v=>v.lat!=null&&d.lat!=null&&(distKm(v,d)<0.15||(norm(v.name)===norm(d.venue_name)&&norm(v.city)===norm(d.city))));
     const have=mine&&(mine.gigs||[]).some(g=>g.date===d.date);
-    btn=have?`<span class="ftag">✓ Bei dir eingetragen</span>`:`<button class="btn sm v" data-note-copy="${i}">Bei mir eintragen</button>`;
+    btn=have?`<span class="ftag">✓ Bei dir eingetragen</span>`:"";
     txt+=`<small class="nsub">${d.date?fmtDate(d.date):""}${d.production?` · ${esc(d.production)}`:""}</small>`}
   else if(n.type==="friend_request"){txt=`${who} möchte mit dir befreundet sein.`;btn=`<button class="btn sm v" data-act="openFriends">Ansehen</button>`}
   else if(n.type==="friend_accepted"){txt=`${who} hat deine Freundschaftsanfrage angenommen.`}
