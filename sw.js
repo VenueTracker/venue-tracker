@@ -1,5 +1,5 @@
 // Venue Tracker – Offline-Unterstützung
-const V="vt-v95";
+const V="vt-v96";
 const CORE=["./","./index.html","./style.css","./app.js","./gazetteer.js","./namefilter.js","./icons.js","./aliases.js","./i18n.js","./recap.js","./qr.js","./achievements.js","./whatsnew.js","./starter.js","./tourshare.js","./config.js","./manifest.webmanifest","./icons/icon-192.png","./icons/icon-512.png"];
 // Fremd-Bibliotheken und Weltkarte ändern sich nicht: eigener Cache, der bei App-Updates erhalten bleibt (spart ~1 MB pro Update)
 const LIB="vt-lib-1";

@@ -2036,7 +2036,7 @@ function maybeOnboard(){if(!state.user)return;const m=state.user.user_metadata||
   setTimeout(()=>{if(state.venues.length>20){finishOnboarding();return}if(!lsGet("vt-invite",null))showOnboarding()},1500)}
 
 /* ---------- Profile ---------- */
-const TRADES=["Licht","Audio","Video","LED","Rigging","Fly Tech","Kinetik (Automation)","Bühnenbau","Backline","FOH","Monitor","Stage Management","Produktionsleitung","Tourmanagement","Strom / Elektrik","Pyro / SFX","Laser","Kamera","Transport / Trucking","Nightliner-Fahrer/in","Catering","Feelgood Management","Physio","Security","Merch","Sonstiges"];
+const TRADES=["Licht","Audio","Video","LED","Rigging","Fly Tech","Kinetik (Automation)","Bühnenbau","Props","Backline","FOH","Monitor","Stage Management","Produktionsleitung","Tourmanagement","Strom / Elektrik","Pyro / SFX","Laser","Kamera","Transport / Trucking","Nightliner-Fahrer/in","Catering","Feelgood Management","Physio","Security","Merch","Sonstiges"];
 const QUALS=["Fachkraft für Veranstaltungstechnik","Meister für Veranstaltungstechnik","Elektrofachkraft","EFKffT","Sachkundiger Traversen","SQQ2 Level 1","SQQ2 Level 2","SQQ2 Level 3","Fachkundige für Veranstaltungsrigging","Höhenrettung","Hubarbeitsbühne / IPAF","PASMA","Staplerschein","Erste Hilfe","Brandschutzhelfer","Führerschein C/CE","Pyrotechnik (Befähigungsschein)","Laserschutzbeauftragter"];
 let myProfile=null;
 function avatarHtml(url,name,cls){return url?`<img class="fav${cls?" "+cls:""}" src="${esc(url)}" alt="">`:`<span class="fav${cls?" "+cls:""}">${esc((name||"?").slice(0,1).toUpperCase())}</span>`}
