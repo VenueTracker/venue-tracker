@@ -618,10 +618,20 @@ const VENUE_LEISURE="stadium|sports_centre|sports_hall";
 function isVenueKind(cls,type){return (cls==="amenity"&&VENUE_AMENITY.split("|").includes(type))||(cls==="leisure"&&VENUE_LEISURE.split("|").includes(type))||(cls==="building"&&["stadium","theatre","civic"].includes(type))}
 function withTimeout(p,ms){return Promise.race([p,new Promise((_,rej)=>setTimeout(()=>rej(new Error("timeout")),ms))])}
 // 1) Nominatim: was steht genau an meinem Standort? (schnell, klappt wenn man an/in der Halle steht)
-async function venueAtPoint(me){
+async function venueAtPoint(me,st){
   const r=await fetch(`${NOMI}/reverse?format=jsonv2&zoom=18&addressdetails=1&accept-language=de&lat=${me.lat}&lon=${me.lng}`);const x=await r.json();
+  if(st&&x&&x.address)st.myCity=nomiCity(x.address)||"";
   if(!x||!x.name||!isVenueKind(x.category||x.class,x.type))return [];
   const lat=+x.lat,lng=+x.lon;return [{name:x.name,lat,lng,address:nomiAddr(x.address||{}),city:nomiCity(x.address||{}),country:(x.address||{}).country||"",d:distKm(me,{lat,lng})}];
+}
+// Plausibilität: Venue mit Kartenpunkt bei mir, aber Stadt ganz woanders (z. B. falsch gesetzter Punkt) → nicht vorschlagen
+const _cityPt={};
+async function cityPlausible(me,myCity,c){
+  if(!c.city||!myCity)return true;
+  const a=norm(c.city),b=norm(myCity);if(!a||!b||a===b||a.includes(b)||b.includes(a))return true;
+  let pt=GAZ.find(x=>norm(x.city)===a)||null;
+  if(!pt){if(a in _cityPt)pt=_cityPt[a];else{try{const r=await withTimeout(fetch(`${NOMI}/search?format=jsonv2&limit=1&accept-language=de&q=${encodeURIComponent(c.city+(c.country?", "+c.country:""))}`).then(r=>r.json()),4000);pt=r&&r[0]?{lat:+r[0].lat,lng:+r[0].lon}:null}catch(_){pt=null}_cityPt[a]=pt}}
+  return !pt||distKm(me,pt)<40;
 }
 // 1b) Nominatim-Suche nach Theatern/Stadien im Umkreis (findet z. B. Konzerthäuser, die als "theatre" eingetragen sind)
 async function venuesByPhrase(me,radiusKm){
@@ -657,14 +667,17 @@ async function trackHere(){
     let me;try{me=await getPos(10000)}catch(_){openVenueForm();return}
     const known=state.venues.filter(v=>v.lat!=null&&isFinite(v.lat)).map(v=>({v,d:distKm(me,v)})).filter(x=>x.d<=TRACK_RADIUS_KM).sort((a,b)=>a.d-b.d);
     const coll=otherVenues().map(c=>({name:c.name,lat:c.lat,lng:c.lng,address:c.address||"",city:c.city||"",country:c.country||"",d:distKm(me,c)})).filter(c=>c.d<=TRACK_RADIUS_KM);
-    const st=trackState={me,known,osm:[],shown:false};
+    const st=trackState={me,known,osm:[],shown:false,myCity:""};
     const add=list=>{if(trackState!==st)return;st.osm=[...st.osm,...list];const opts=mergeTrackOpts(st.known,st.osm);
       if(opts.length){if(!st.shown){st.shown=true;showTrackPop(opts,me)}else if($("#trackPop").classList.contains("on"))updateTrackAlts(opts)}};
-    if(coll.length)st.osm=coll;
-    if((known.length&&known[0].d<0.25)||(coll.length&&coll[0].d<0.25))add([]); // bekannte Venue direkt anzeigen
-    const p1=withTimeout(venueAtPoint(me),5000).then(add).catch(()=>{});
-    const p2=withTimeout(osmVenuesNear(me,Math.round(TRACK_RADIUS_KM*1000)),9000).then(add).catch(()=>{});
-    await p1; if(!st.shown&&(known.length||coll.length))add([]);
+    const p1=withTimeout(venueAtPoint(me,st),5000).catch(()=>[]);
+    const p2=withTimeout(osmVenuesNear(me,Math.round(TRACK_RADIUS_KM*1000)),9000).catch(()=>[]);
+    const at=await p1;
+    // eigene + Kollegen-Venues nur, wenn die eingetragene Stadt zum Standort passt
+    const okK=await Promise.all(known.map(k=>cityPlausible(me,st.myCity,k.v)));st.known=known.filter((_,i)=>okK[i]);
+    const okC=await Promise.all(coll.map(c=>cityPlausible(me,st.myCity,c)));st.osm=coll.filter((_,i)=>okC[i]);
+    add(at);
+    p2.then(add);
     const p3=withTimeout(venuesByPhrase(me,TRACK_RADIUS_KM),8000).then(add).catch(()=>{});
     if(!st.shown){await Promise.all([p2,p3]);if(!st.shown){toast("Keine Venue in der Nähe gefunden");openVenueHere(me)}}
   }finally{trackBusy=false}
@@ -690,7 +703,7 @@ function showTrackPop(opts,me){
   $("#scrim").addEventListener("click",()=>{close();trackState=null},{once:true});
 }
 async function openVenueHere(me){let cp=null;try{const rg=await reverseGeocode(me.lat,me.lng);if(rg.city)cp={city:rg.city,country:rg.country}}catch(_){}
-  openVenueForm(null,cp,{lat:me.lat,lng:me.lng,coordSrc:"pick"})}
+  openVenueForm(null,cp,{lat:me.lat,lng:me.lng,coordSrc:"here",hereCity:cp?cp.city:""})}
 async function openTrackForm(opt,me,pre){
   pre=pre||{};
   let v;
@@ -936,6 +949,8 @@ function wireCityFields(form,f){
   const cityIn=form.querySelector('[name="city"]'),countryIn=form.querySelector('[name="country"]'),co=form.querySelector(".coord .st");
   const upd=()=>{co.innerHTML=coordHtml(f)};
   cityIn.addEventListener("input",()=>{const m=findCity(cityIn.value);
+    // Standort-Punkt („Ich bin gerade hier“) gilt nur für die Stadt, in der man steht
+    if(f.coordSrc==="here"){const a=norm(cityIn.value),b=norm(f._hereCity||"");if(!(a&&b&&(a===b||a.includes(b)||b.includes(a)))){f.coordSrc=undefined;f.lat=null;f.lng=null}}
     if(m&&f.coordSrc!=="geo"&&f.coordSrc!=="pick"){f.lat=m.lat;f.lng=m.lng;f.coordSrc="list";}if(m){if(!countryIn.value||countryIn.dataset.auto==="1"){countryIn.value=m.country;countryIn.dataset.auto="1"}}
     else if(f.coordSrc!=="pick"&&f.coordSrc!=="geo"){f.lat=null;f.lng=null}
     upd()});
@@ -1012,7 +1027,7 @@ function openPlaceForm(p,cityPreset,carry){
   const isNew=!p;
   const f=p?{...p}:{id:uid(),cat:"hotel",name:"",city:cityPreset?cityPreset.city:"",country:cityPreset?cityPreset.country:"",address:"",rating:0,again:"",notes:"",lastVisit:today(),visits:1,lat:null,lng:null,createdAt:Date.now()};
   if(isNew&&cityPreset){const m=findCity(cityPreset.city);if(m){f.lat=m.lat;f.lng=m.lng}}
-  if(isNew&&carry){f.name=carry.name||"";f.address=carry.address||"";f.notes=carry.notes||"";if(carry.lat!=null){f.lat=carry.lat;f.lng=carry.lng;f.coordSrc=carry.coordSrc||"pick"}}
+  if(isNew&&carry){f.name=carry.name||"";f.address=carry.address||"";f.notes=carry.notes||"";if(carry.lat!=null){f.lat=carry.lat;f.lng=carry.lng;f.coordSrc=carry.coordSrc||"pick";if(carry.hereCity!=null)f._hereCity=carry.hereCity}}
   fillCityLists();
   const render=()=>{
     openSheet(isNew?"Neuer Ort":"Ort bearbeiten",`<form id="pf" autocomplete="off">
@@ -1056,7 +1071,7 @@ function openVenueForm(v,cityPreset,carry,pre){
   const f=v?{...v}:{id:uid(),name:"",city:cityPreset?cityPreset.city:"",country:cityPreset?cityPreset.country:"",address:"",notes:"",gigs:[],lat:null,lng:null,createdAt:Date.now()};
   if(isNew&&pre)Object.assign(f,pre); // Schnell-Eintrag: Datum, Produktion, Mit dabei vom letzten Eintrag
   if(isNew&&cityPreset){const m=findCity(cityPreset.city);if(m){f.lat=m.lat;f.lng=m.lng}}
-  if(isNew&&carry){f.name=carry.name||"";f.address=carry.address||"";f.notes=carry.notes||"";if(carry.lat!=null){f.lat=carry.lat;f.lng=carry.lng;f.coordSrc=carry.coordSrc||"pick"}}
+  if(isNew&&carry){f.name=carry.name||"";f.address=carry.address||"";f.notes=carry.notes||"";if(carry.lat!=null){f.lat=carry.lat;f.lng=carry.lng;f.coordSrc=carry.coordSrc||"pick";if(carry.hereCity!=null)f._hereCity=carry.hereCity}}
   fillCityLists();
   const render=()=>{
     openSheet(isNew?(f._fixed?"Show hinzufügen":pre?"Nächster Einsatz":"Neue Venue"):"Venue bearbeiten",`<form id="vf" autocomplete="off">
@@ -1092,7 +1107,9 @@ function openVenueForm(v,cityPreset,carry,pre){
           try{await save("venues",n);if(gig.date>=addDays(today(),-10))notifyCrew(n,gig);after(kind,prod,crew,add[add.length-1].date);toast(`${ex.name}: ${add.length>1?add.length+" Tage eingetragen · ":""}jetzt ${n.gigs.length}×`);
             if(next)openVenueForm(null,null,null,nextPre());else finish()}catch(_){}
           return}}
-      const out={...f,name:val.name.trim(),city:val.city.trim(),country:val.country.trim(),address:val.address.trim(),notes:val.notes};delete out._gprod;delete out._gdate;delete out._kind;delete out._crew;delete out._existing;delete out._fixed;delete out._gdate2;
+      const out={...f,name:val.name.trim(),city:val.city.trim(),country:val.country.trim(),address:val.address.trim(),notes:val.notes};delete out._hereCity;
+      if(out.coordSrc==="here"){const a=norm(out.city),b=norm(f._hereCity||"");if(a&&b&&(a===b||a.includes(b)||b.includes(a)))out.coordSrc="pick";else{out.lat=null;out.lng=null;delete out.coordSrc}}
+      delete out._gprod;delete out._gdate;delete out._kind;delete out._crew;delete out._existing;delete out._fixed;delete out._gdate2;
       if(!out.name||!out.city||!out.country){toast("Name, Stadt und Land sind Pflicht");return}
       if(isNew&&val._gprod&&val._gprod.trim()){const kind=prodKind(form),crew=readCrew(form);out.gigs=days.map(d=>({id:uid(),date:d,production:val._gprod.trim(),note:"",kind,with:crew}));after(kind,val._gprod.trim(),crew,days[days.length-1])}
       if(out.lat==null){const m=findCity(out.city);if(m){out.lat=m.lat;out.lng=m.lng}}
