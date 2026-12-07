@@ -856,7 +856,7 @@ function renderVenues(){
   const byC=new Map();vs.forEach(v=>{if(!byC.has(v.country))byC.set(v.country,[]);byC.get(v.country).push(v)});
   const az=venueSort==="az",cnt=l=>l.reduce((n,v)=>n+(v.gigs||[]).length,0);
   document.querySelectorAll("#vSort [data-sort]").forEach(b=>b.classList.toggle("on",b.dataset.sort===venueSort));
-  $("#venuesList").innerHTML=[...byC.entries()].sort((a,b)=>az?a[0].localeCompare(b[0],"de"):(cnt(b[1])-cnt(a[1])||a[0].localeCompare(b[0],"de"))).map(([c,list])=>{
+  $("#venuesList").innerHTML=(q||typeof dupHintHtml!=="function"?"":dupHintHtml())+[...byC.entries()].sort((a,b)=>az?a[0].localeCompare(b[0],"de"):(cnt(b[1])-cnt(a[1])||a[0].localeCompare(b[0],"de"))).map(([c,list])=>{
     list.sort((a,b)=>az?(a.name.localeCompare(b.name,"de")||a.city.localeCompare(b.city,"de")):((b.gigs||[]).length-(a.gigs||[]).length||a.name.localeCompare(b.name,"de")));
     const gigs=list.reduce((a,v)=>a+(v.gigs||[]).length,0);
     return `<details class="group" data-country="${esc(c)}" ${openCountries.has(c)||q?"open":""}><summary><span class="caret">▶</span><span class="t">${esc(c)}<small>${list.length} Venue${list.length>1?"s":""}</small></span><span class="badge v">${gigs}×</span></summary>
@@ -1099,6 +1099,13 @@ function openVenueForm(v,cityPreset,carry,pre){
       const nextPre=()=>({_gdate:addDays(days[days.length-1]||val._gdate||today(),1),_gprod:(val._gprod||"").trim(),_kind:prodKind(form),_crew:readCrew(form).map(c=>c.id),_fixed:f._fixed});
       const after=(kind,prod,crew,date)=>{if(!f._fixed)afterGigSaved(kind,prod,crew,date)};
       const finish=()=>{if(f._fixed&&allProductions().some(p=>p.name===f._gprod))openTour(f._gprod);else closeSheet()};
+      // ähnliche Venue schon vorhanden (andere Schreibweise)? → nachfragen
+      if(isNew&&!f._existing&&typeof dupCheckNew==="function"&&val.name.trim()){
+        const r=await dupCheckNew({id:f.id,name:val.name.trim(),city:val.city.trim(),country:val.country.trim(),lat:f.lat,lng:f.lng});
+        if(r===undefined)return;
+        if(r&&r.own)f._existing=r.own.id;
+        else if(r&&r.other){const c=r.other;val.name=c.name;val.city=c.city||val.city;val.country=c.country||val.country;if(!val.address&&c.address)val.address=c.address;if(c.lat!=null){f.lat=c.lat;f.lng=c.lng;f.coordSrc="geo"}}
+      }
       // eigene, schon vorhandene Venue gewählt → nur Einsatz anhängen
       if(isNew&&f._existing){const ex=state.venues.find(x=>x.id===f._existing);const prod=(val._gprod||"").trim();
         if(ex){if(!prod){toast("Bitte die Produktion eintragen");return}
@@ -1866,8 +1873,9 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if
 document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle("on",b.dataset.lang===LANG));
 
 /* ---------- Version & Neuigkeiten ---------- */
-const APP_VERSION="0.9.34";
+const APP_VERSION="0.9.35";
 const CHANGELOG=[
+ {v:"0.9.35",d:"07.12.2026",items:["Doppelte Venues: beim Anlegen fragt die App, ob du eine schon vorhandene Venue (andere Schreibweise) meinst","Doppelt angelegte Venues im Venues-Tab zusammenführen","Gewerk: Props und Kinetik (Automation), Qualifikationen: SQQ2 Level 1–3, Fachkundige für Veranstaltungsrigging","Freund-Profil schließen führt zurück zur Freundesliste"]},
  {v:"0.9.34",d:"07.12.2026",items:["Tour geschafft: beendete Touren mit Route, Shows, Städten, Ländern und Kilometern als Bild teilen – als Post oder Story","Anleitung auf den neuesten Stand gebracht","Erste Schritte: Anleitung ansehen statt Tour und Freund"]},
  {v:"0.9.33",d:"07.12.2026",items:["Alle Wege zum Eintragen gesammelt unter dem lila + (die Knöpfe im Venues-Reiter sind umgezogen)"]},
  {v:"0.9.32",d:"07.12.2026",items:["Plus-Knopf mit Auswahl: Ich bin gerade hier, Einsatz nachtragen, ganze Tour einfügen, viele Termine in einer Halle","„Erste Schritte“-Checkliste für neue Nutzer","Kurze Tipps beim ersten Besuch eines Bereichs","Profil-Fortschritt im eigenen Profil","Beispiel beim Tour-Import, Einstellungen übersichtlicher"]},
@@ -1983,7 +1991,7 @@ const HELP=[
  {i:"plus",t:"Das lila +",d:"Unten rechts ist das lila <b>+</b> – dort findest du <b>alle Wege zum Eintragen</b>: <b>Ich bin gerade hier</b>, <b>Einzelnen Einsatz nachtragen</b> (auch mehrtägig), <b>Ganze Tour einfügen</b> und <b>Viele Termine in einer Halle</b>."},
  {i:"arena",t:"Ich bin gerade hier",d:"Lila <b>+</b> → <b>Ich bin gerade hier</b>: Die App sucht über deinen Standort die Halle, in der du gerade bist, und fragt: „Venue tracken: Olympiahalle“. Mit <b>Track</b> landest du auf der Eintragsseite – Datum ist schon heute, du bestätigst nur noch die Produktion. Erlaube dafür einmal den Standortzugriff."},
  {i:"ticket",t:"Tour oder Einzeljob",d:"Beim Eintragen wählst du <b>Einzeljob</b> (gilt nur für diesen Termin) oder <b>Tour starten</b>. Eine laufende Tour steht bei jedem weiteren Eintrag automatisch drin – bis du <b>Tour vorbei</b> drückst. Deine laufende Tour siehst du auch im Profil."},
- {i:"inbox",t:"Alte Termine nachtragen",d:"Lila <b>+</b> → <b>Ganze Tour einfügen</b> – Tourdaten von Webseite, Mail oder Tourplan als Text hineinkopieren, die App erkennt Datum, Stadt und Halle (auch unter alten Hallennamen). Für einzelne Jobs: <b>Einsatz nachtragen</b> und <b>Speichern &amp; nächster</b>. Viele einzelne Termine in derselben Halle (z. B. Theater oder Hausjob): <b>Viele Termine in einer Halle</b> (oder Venue aufklappen → <b>Mehrere Termine</b>) – jede Zeile mit eigenem Datum und eigener Produktion, oder eine Liste einfügen. Datumsformate wie 15.03.2026, 03/15/26 oder „Mar 15“ werden erkannt; fehlt eine Halle, legst du sie beim Prüfen direkt an."},
+ {i:"inbox",t:"Alte Termine nachtragen",d:"Lila <b>+</b> → <b>Ganze Tour einfügen</b> – Tourdaten von Webseite, Mail oder Tourplan als Text hineinkopieren, die App erkennt Datum, Stadt und Halle (auch unter alten Hallennamen). Für einzelne Jobs: <b>Einsatz nachtragen</b> und <b>Speichern &amp; nächster</b>. Viele einzelne Termine in derselben Halle (z. B. Theater oder Hausjob): <b>Viele Termine in einer Halle</b> (oder Venue aufklappen → <b>Mehrere Termine</b>) – jede Zeile mit eigenem Datum und eigener Produktion, oder eine Liste einfügen. Legst du eine Venue an, die es (in anderer Schreibweise) schon gibt, fragt die App nach; doppelte Venues in deiner Liste kannst du im Venues-Tab zusammenführen. Datumsformate wie 15.03.2026, 03/15/26 oder „Mar 15“ werden erkannt; fehlt eine Halle, legst du sie beim Prüfen direkt an."},
  {i:"map",t:"Karte",d:"Lila Punkte sind deine Venues, die Zahl zeigt wie viele es in der Stadt sind. <b>Graue Punkte</b> sind Hallen, in denen du noch nicht warst – von Kollegen oder aus dem Verzeichnis großer Hallen. Beim Reinzoomen siehst du Straßen und die genaue Lage. Oben: Suche (Stadt, Venue oder ein ganzes Land – zeigt alle Venues des Landes A–Z), Kartenstil und „In der Nähe“."},
  {i:"arena",t:"Venues-Liste",d:"Alle deine Venues nach Land, sortierbar nach <b>meiste Einsätze</b> oder <b>A–Z</b>. Aufklappen zeigt jeden Einsatz; über das Personen-Symbol trägst du Kollegen auch nachträglich ein – für eine Show oder die ganze Tour. Unter <b>Produktionen</b> siehst du jede Tour und kannst sie auf der Karte anzeigen."},
  {i:"users",t:"Freunde & Mit dabei",d:"Tippe oben auf deinen Namen → <b>Freunde einladen</b> schickt deinen persönlichen Link (oder zeig den <b>QR-Code</b>), z. B. per WhatsApp. Beim Eintragen wählst du unter <b>Mit dabei</b>, wer dabei war – dein Kollege bekommt einen Hinweis und kann den Einsatz mit einem Tipp übernehmen. Jeder trägt in seiner eigenen Liste ein."},

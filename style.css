@@ -820,3 +820,18 @@ details.more>summary{cursor:pointer;color:var(--muted);font-size:13.5px;font-wei
 .tscongrats .tshint{color:var(--mut,#9fb0c0);font-size:14px}
 .tsbtns{margin:0 0 12px}
 .tsbtns .btn{flex:1}
+#dupDlg{position:fixed;inset:0;z-index:3000;background:rgba(5,8,14,.6);display:none;align-items:center;justify-content:center;padding:20px}
+#dupDlg.on{display:flex}
+.dupcard{background:var(--card,#1a2232);border:1px solid rgba(255,255,255,.08);border-radius:20px;padding:20px;max-width:420px;width:100%;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+.dupcard h3{margin:0 0 6px;font-size:19px}
+.dupcard p{margin:0 0 14px;color:var(--muted,#9fb0c0);font-size:14px;line-height:1.45}
+.dupopt{display:flex;flex-wrap:wrap;align-items:center;width:100%;text-align:left;background:rgba(143,91,255,.12);border:1px solid rgba(143,91,255,.35);border-radius:14px;padding:12px 14px;margin:0 0 8px;color:inherit;font:inherit;cursor:pointer}
+.dupopt b{flex:1 1 60%}
+.dupopt small{flex:1 1 100%;order:3;color:var(--muted,#9fb0c0);margin-top:2px}
+.dupopt span{color:#c9a6ff;font-weight:700;font-size:13px}
+.dupnew{width:100%;margin-top:4px}
+.duphint{background:rgba(143,91,255,.1);border:1px solid rgba(143,91,255,.35);border-radius:16px;padding:12px 14px;margin:0 0 12px}
+.duphint .dh-t{font-weight:700;margin-bottom:6px}
+.duphint .dh-r{line-height:1.6;margin-bottom:8px}
+.duphint .dh-r small{color:var(--muted,#9fb0c0)}
+.duphint .formbtns{margin:0}
