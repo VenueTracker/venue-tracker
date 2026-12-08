@@ -29,7 +29,7 @@ function dupSamePlace(a,b){
 }
 function isDupVenue(a,b){
   if(!a.name||!b.name)return false;
-  if(!dupSamePlace(a,b)||dupHallLetter(a.name,b.name))return false;
+  if(!dupSamePlace(a,b)||dupHallLetter(a.name,b.name)||dupDigits(a.name)!==dupDigits(b.name))return false; // „Westfalenhalle 2“ ≠ „Westfalenhalle“
   if(dupNameSimilar(a.name,b.name))return true;
   {const sa=dupStripCity(a.name,a.city),sb2=dupStripCity(b.name,b.city||a.city);
    if(sa&&sb2&&(sa===sb2||dupNameSimilar(sa,sb2)||(Math.min(sa.length,sb2.length)>=6&&(sa.includes(sb2)||sb2.includes(sa)))))return true}
@@ -55,19 +55,26 @@ function dupChoice(title,text,cands,label,newLabel,pickLabel){return new Promise
   el.onclick=e=>{const b=e.target.closest("[data-d]");if(!b&&e.target!==el)return;el.classList.remove("on");el.onclick=null;
     if(!b){res(undefined);return}res(b.dataset.d==="new"?null:cands[+b.dataset.d])};
 })}
+/* „Ist eine andere Halle“ merken (im Konto, gilt auf allen Geräten) */
+const dupNameKey=x=>norm(x.name)+"@"+norm(x.city);
+function dupNoSet(){const m=(state.user&&state.user.user_metadata&&state.user.user_metadata.dup_no)||[];return new Set([...lsGet("vt-dupno-"+state.user.id,[]),...m])}
+function dupRemember(keys){const s=dupNoSet();keys.forEach(k=>s.add(k));const arr=[...s].slice(-800);lsSet("vt-dupno-"+state.user.id,arr);
+  sb.auth.updateUser({data:{dup_no:arr}}).then(({data})=>{if(data&&data.user)state.user={...state.user,user_metadata:data.user.user_metadata}}).catch(()=>{})}
+const dupPairKey=(a,b)=>[dupNameKey(a),dupNameKey(b)].sort().join("|");
 /* Beim Anlegen: gibt's die schon? Rückgabe: {own:venue} | {other:catalogVenue} | null (neu anlegen) | undefined (abgebrochen) */
 async function dupCheckNew(v){
   const en=typeof LANG!=="undefined"&&LANG==="en";
-  const own=dupOwnCandidates(v);
+  const no=dupNoSet();
+  const own=dupOwnCandidates(v).filter(c=>!no.has(dupPairKey(v,c)));
   if(own.length){const c=await dupChoice(en?"Already in your list?":"Hast du die schon?",
       en?`You already have a venue that looks very similar to „${esc(v.name)}“. Is it the same one?`:`Du hast schon eine Venue, die sehr ähnlich wie „${esc(v.name)}“ aussieht. Ist es dieselbe?`,
       own,c=>`${(c.gigs||[]).length}×`,en?"No, it's a different venue":"Nein, andere Venue anlegen");
-    if(c===undefined)return undefined;if(c)return {own:c}}
-  const oth=dupOtherCandidates(v);
+    if(c===undefined)return undefined;if(c)return {own:c};dupRemember(own.map(o=>dupPairKey(v,o)))}
+  const oth=dupOtherCandidates(v).filter(c=>!no.has(dupPairKey(v,c)));
   if(oth.length){const c=await dupChoice(en?"Spelled differently?":"Andere Schreibweise?",
       en?`Colleagues already added this venue under a slightly different name. Use their spelling so you all share one venue on the map?`:`Kollegen haben die Venue schon mit etwas anderem Namen angelegt. Willst du deren Schreibweise nehmen, damit ihr alle dieselbe Venue auf der Karte habt?`,
       oth,null,en?`No, keep „${v.name}“`:`Nein, „${v.name}“ behalten`);
-    if(c===undefined)return undefined;if(c)return {other:c}}
+    if(c===undefined)return undefined;if(c)return {other:c};dupRemember(oth.map(o=>dupPairKey(v,o)))}
   return null;
 }
 
@@ -76,9 +83,9 @@ let _dupMemo={sig:null,pairs:[]};
 function dupPairs(){
   const vs=state.venues;let sig=vs.length+"|";for(const v of vs)sig+=v.id.slice(-4)+(v.name||"").length+(v.city||"").length+(v.gigs||[]).length;
   if(_dupMemo.sig===sig)return _dupMemo.pairs;
-  const ok=new Set(lsGet("vt-dupok-"+state.user.id,[]));const out=[];
+  const ok=new Set(lsGet("vt-dupok-"+state.user.id,[]));const no=dupNoSet();const out=[];
   for(let i=0;i<vs.length;i++)for(let j=i+1;j<vs.length;j++){const a=vs[i],b=vs[j];
-    const k=[a.id,b.id].sort().join("|");if(ok.has(k))continue;
+    const k=[a.id,b.id].sort().join("|");if(ok.has(k)||no.has(dupPairKey(a,b)))continue;
     if(isDupVenue(a,b))out.push([a,b])}
   _dupMemo={sig,pairs:out};return out;
 }
@@ -113,7 +120,9 @@ async function dupDelete(aId,bId){
   try{await remove("venues",gone.id);toast(en?"Venue deleted":"Venue gelöscht")}catch(_){}
 }
 document.addEventListener("click",e=>{const b=e.target.closest("[data-dup]");if(!b)return;
-  if(b.dataset.dup==="ok"){const k="vt-dupok-"+state.user.id;const l=lsGet(k,[]);l.push([b.dataset.a,b.dataset.b].sort().join("|"));lsSet(k,l);_dupMemo.sig=null;renderVenues()}
+  if(b.dataset.dup==="ok"){const k="vt-dupok-"+state.user.id;const l=lsGet(k,[]);l.push([b.dataset.a,b.dataset.b].sort().join("|"));lsSet(k,l);
+    const va=state.venues.find(v=>v.id===b.dataset.a),vb=state.venues.find(v=>v.id===b.dataset.b);if(va&&vb)dupRemember([dupPairKey(va,vb)]);
+    _dupMemo.sig=null;renderVenues()}
   else if(b.dataset.dup==="del")dupDelete(b.dataset.a,b.dataset.b);
   else dupMerge(b.dataset.a,b.dataset.b);
 });
