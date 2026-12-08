@@ -407,7 +407,7 @@ $("#qMap").addEventListener("input",()=>{
   msugTimer=setTimeout(async()=>{
     let r=[];try{
       let vb="-11,71,32,35";if(map&&map.getZoom()>=5){const b=map.getBounds();vb=[b.getWest(),b.getNorth(),b.getEast(),b.getSouth()].map(x=>x.toFixed(3)).join(",")}
-      const d=await fetch(`${NOMI}/search?format=jsonv2&limit=8&addressdetails=1&accept-language=de&viewbox=${vb}&q=${encodeURIComponent(q)}`).then(x=>x.json());
+      const d=await nomiFetch(`${NOMI}/search?format=jsonv2&limit=8&addressdetails=1&accept-language=de&viewbox=${vb}&q=${encodeURIComponent(q)}`).then(x=>x.json());
       r=d.map(x=>({lat:+x.lat,lng:+x.lon,label:x.display_name,name:x.name||"",city:nomiCity(x.address||{}),country:(x.address||{}).country||"",address:nomiAddr(x.address||{})}));
     }catch(_){}
     if(tok!==msugTok)return;
@@ -434,15 +434,38 @@ $("#qMap").addEventListener("focus",()=>{fillCityLists();if($("#qMap").value.tri
 
 /* ---------- Geocoding (OpenStreetMap Nominatim) ---------- */
 const NOMI="https://nominatim.openstreetmap.org";
+/* Fällt Nominatim aus (Störung, Sperre, zu viele Anfragen), suchen wir über Photon (ebenfalls OpenStreetMap) und liefern dasselbe Format */
+let _nomiDownUntil=0;
+const PHOTON="https://photon.komoot.io";
+function photonToNomi(f){const p=f.properties||{},[lon,lat]=(f.geometry&&f.geometry.coordinates)||[];
+  const a={road:p.street||"",house_number:p.housenumber||"",postcode:p.postcode||"",city:p.city||"",town:"",village:p.locality||"",county:p.county||"",state:p.state||"",country:p.country||"",country_code:(p.countrycode||"").toLowerCase()};
+  if(!a.city&&p.osm_value&&/^(city|town|village)$/.test(p.osm_value))a.city=p.name||"";
+  const disp=[p.name,a.road&&(a.road+(a.house_number?" "+a.house_number:"")),a.postcode,a.city,a.country].filter(Boolean).join(", ");
+  return {lat:String(lat),lon:String(lon),name:p.name||"",display_name:disp,category:p.osm_key||"",class:p.osm_key||"",type:p.osm_value||"",address:a}}
+async function photonFor(url){
+  const u=new URL(url),q=u.searchParams,lim=Math.min(+(q.get("limit")||6),15);
+  if(u.pathname.endsWith("/reverse")){
+    const r=await fetch(`${PHOTON}/reverse?lat=${q.get("lat")}&lon=${q.get("lon")}&lang=de&limit=1`);const d=await r.json();
+    const f=(d.features||[])[0];return f?photonToNomi(f):{error:"Unable to geocode"}}
+  let extra="";const vb=q.get("viewbox");
+  if(vb){const [x1,y1,x2,y2]=vb.split(",").map(Number);const b=[Math.min(x1,x2),Math.min(y1,y2),Math.max(x1,x2),Math.max(y1,y2)];
+    extra=q.get("bounded")==="1"?`&bbox=${b.join(",")}`:`&lat=${(b[1]+b[3])/2}&lon=${(b[0]+b[2])/2}`}
+  const r=await fetch(`${PHOTON}/api/?q=${encodeURIComponent(q.get("q")||"")}&limit=${lim}&lang=de${extra}`);const d=await r.json();
+  return (d.features||[]).map(photonToNomi)}
+async function nomiFetch(url){
+  if(Date.now()>_nomiDownUntil){
+    try{const r=await fetch(url);if(r.ok)return r;if(r.status!==429&&r.status<500&&r.status!==403)return r}catch(_){}
+    _nomiDownUntil=Date.now()+10*60*1000}
+  const data=await photonFor(url);return {ok:true,status:200,json:async()=>data}}
 function nomiCity(a){return a.city||a.town||a.village||a.municipality||a.county||""}
 function nomiAddr(a){return [a.road?(a.road+(a.house_number?" "+a.house_number:"")):"",a.postcode].filter(Boolean).join(", ")}
 async function geocode(q){
-  const r=await fetch(`${NOMI}/search?format=jsonv2&limit=6&addressdetails=1&accept-language=de&q=${encodeURIComponent(q)}`);
+  const r=await nomiFetch(`${NOMI}/search?format=jsonv2&limit=6&addressdetails=1&accept-language=de&q=${encodeURIComponent(q)}`);
   const d=await r.json();
   return d.map(x=>({lat:+x.lat,lng:+x.lon,label:x.display_name,name:x.name||"",city:nomiCity(x.address||{}),country:(x.address||{}).country||"",address:nomiAddr(x.address||{})}));
 }
 async function reverseGeocode(lat,lng){
-  const r=await fetch(`${NOMI}/reverse?format=jsonv2&zoom=18&addressdetails=1&accept-language=de&lat=${lat}&lon=${lng}`);
+  const r=await nomiFetch(`${NOMI}/reverse?format=jsonv2&zoom=18&addressdetails=1&accept-language=de&lat=${lat}&lon=${lng}`);
   const x=await r.json();const a=x.address||{};
   return {city:nomiCity(a),country:a.country||"",address:nomiAddr(a)};
 }
@@ -621,7 +644,7 @@ function isVenueKind(cls,type){return (cls==="amenity"&&VENUE_AMENITY.split("|")
 function withTimeout(p,ms){return Promise.race([p,new Promise((_,rej)=>setTimeout(()=>rej(new Error("timeout")),ms))])}
 // 1) Nominatim: was steht genau an meinem Standort? (schnell, klappt wenn man an/in der Halle steht)
 async function venueAtPoint(me,st){
-  const r=await fetch(`${NOMI}/reverse?format=jsonv2&zoom=18&addressdetails=1&accept-language=de&lat=${me.lat}&lon=${me.lng}`);const x=await r.json();
+  const r=await nomiFetch(`${NOMI}/reverse?format=jsonv2&zoom=18&addressdetails=1&accept-language=de&lat=${me.lat}&lon=${me.lng}`);const x=await r.json();
   if(st&&x&&x.address)st.myCity=nomiCity(x.address)||"";
   if(!x||!x.name||!isVenueKind(x.category||x.class,x.type))return [];
   const lat=+x.lat,lng=+x.lon;return [{name:x.name,lat,lng,address:nomiAddr(x.address||{}),city:nomiCity(x.address||{}),country:(x.address||{}).country||"",d:distKm(me,{lat,lng})}];
@@ -632,7 +655,7 @@ async function cityPlausible(me,myCity,c){
   if(!c.city||!myCity)return true;
   const a=norm(c.city),b=norm(myCity);if(!a||!b||a===b||a.includes(b)||b.includes(a))return true;
   let pt=GAZ.find(x=>norm(x.city)===a)||null;
-  if(!pt){if(a in _cityPt)pt=_cityPt[a];else{try{const r=await withTimeout(fetch(`${NOMI}/search?format=jsonv2&limit=1&accept-language=de&q=${encodeURIComponent(c.city+(c.country?", "+c.country:""))}`).then(r=>r.json()),4000);pt=r&&r[0]?{lat:+r[0].lat,lng:+r[0].lon}:null}catch(_){pt=null}_cityPt[a]=pt}}
+  if(!pt){if(a in _cityPt)pt=_cityPt[a];else{try{const r=await withTimeout(nomiFetch(`${NOMI}/search?format=jsonv2&limit=1&accept-language=de&q=${encodeURIComponent(c.city+(c.country?", "+c.country:""))}`).then(r=>r.json()),4000);pt=r&&r[0]?{lat:+r[0].lat,lng:+r[0].lon}:null}catch(_){pt=null}_cityPt[a]=pt}}
   return !pt||distKm(me,pt)<40;
 }
 // 1b) Nominatim-Suche nach Theatern/Stadien im Umkreis (findet z. B. Konzerthäuser, die als "theatre" eingetragen sind)
@@ -641,7 +664,7 @@ async function venuesByPhrase(me,radiusKm){
   const out=[];
   for(const q of ["theatre","stadium"]){
     await new Promise(r=>setTimeout(r,1100)); // Nominatim: max. 1 Anfrage pro Sekunde
-    const d=await fetch(`${NOMI}/search?format=jsonv2&limit=8&bounded=1&addressdetails=1&accept-language=de&viewbox=${vb}&q=${q}`).then(r=>r.json()).catch(()=>[]);
+    const d=await nomiFetch(`${NOMI}/search?format=jsonv2&limit=8&bounded=1&addressdetails=1&accept-language=de&viewbox=${vb}&q=${q}`).then(r=>r.json()).catch(()=>[]);
     d.forEach(x=>{if(!x.name)return;const lat=+x.lat,lng=+x.lon;out.push({name:x.name,lat,lng,address:nomiAddr(x.address||{}),city:nomiCity(x.address||{}),country:(x.address||{}).country||"",d:distKm(me,{lat,lng})})});
   }
   return out.filter(x=>x.d<=radiusKm);
