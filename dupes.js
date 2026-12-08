@@ -4,11 +4,12 @@ const dupTokens=s=>norm(s).replace(/ß/g,"ss").replace(/[^a-z0-9]+/g," ").trim()
 function dupLev(a,b){if(a===b)return 0;const m=a.length,n=b.length;if(!m||!n)return m||n;let p=Array.from({length:n+1},(_,i)=>i);
   for(let i=1;i<=m;i++){const c=[i];for(let j=1;j<=n;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c}return p[n]}
 const dupDigits=s=>(norm(s).match(/\d+/g)||[]).join(",");
+const dupTail=x=>{const m=norm(x).match(/(?:^|[\s\-])([a-z])$/);return m?m[1]:""};
+const dupHallLetter=(a,b)=>{const x=dupTail(a),y=dupTail(b);return !!(x&&y&&x!==y)};
 function dupNameSimilar(a,b){
   const ka=dupKey(a),kb=dupKey(b);if(!ka||!kb)return false;
   if(dupDigits(a)!==dupDigits(b))return false;           // „Halle 1“ ≠ „Halle 2“
-  const tail=x=>{const m=norm(x).match(/(?:^|[\s\-])([a-z])$/);return m?m[1]:""};
-  if(tail(a)&&tail(b)&&tail(a)!==tail(b))return false;   // „Stadthalle D“ ≠ „Stadthalle F“
+  if(dupHallLetter(a,b))return false;                    // „Stadthalle D“ ≠ „Stadthalle F“
   if(ka===kb)return true;                               // „Olympia-Halle“ = „Olympiahalle“
   const L=Math.max(ka.length,kb.length);
   if(L>=5&&1-dupLev(ka,kb)/L>=0.82)return true;         // Tippfehler
@@ -25,7 +26,7 @@ function dupSamePlace(a,b){
 }
 function isDupVenue(a,b){
   if(!a.name||!b.name)return false;
-  if(!dupSamePlace(a,b))return false;
+  if(!dupSamePlace(a,b)||dupHallLetter(a.name,b.name))return false;
   if(dupNameSimilar(a.name,b.name))return true;
   // umbenannte Hallen (z. B. „Mercedes-Benz Arena“ → „Uber Arena“)
   if(typeof venueAliases==="function"){const ka=dupKey(a.name),kb=dupKey(b.name);
