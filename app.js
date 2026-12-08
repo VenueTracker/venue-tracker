@@ -1086,7 +1086,7 @@ function openVenueForm(v,cityPreset,carry,pre){
       <div class="row"><div><label class="f">Stadt *</label><input class="in" name="city" list="cityList" value="${esc(f.city)}" placeholder="Stadt" required></div>
       <div><label class="f">Land *</label><input class="in" name="country" value="${esc(f.country)}" placeholder="Land" required></div></div>
       <div class="coord"><span class="st"></span><button type="button" class="btn" data-geo>${ic("search")} Genau finden</button><button type="button" class="btn" data-pick>${ic("pin")} Auf Karte</button></div><div class="georesults"></div>
-      <label class="f">Adresse</label><input class="in" name="address" value="${esc(f.address||"")}" placeholder="optional">
+      <label class="f">Adresse${isNew?" *":""}</label><input class="in" name="address" value="${esc(f.address||"")}" placeholder="${isNew?"Straße und Hausnummer – oder oben „Genau finden“ tippen":"Straße und Hausnummer"}">
       ${isNew?`<div class="row"><div><label class="f">Datum</label><input class="in" type="date" name="_gdate" value="${esc(f._gdate||today())}"></div><div><label class="f">bis <small>(mehrere Tage)</small> <span class="dinfo" id="vfDays"></span></label><input class="in" type="date" name="_gdate2" value=""></div></div><label class="f">Produktion / Tour</label>${prodFieldHtml('name="_gprod"',f._fixed?"fixed":f._kind,f._gprod)}<label class="f">${ic("users")} Mit dabei</label>${crewFieldHtml(f._crew)}`:""}
       <label class="f">Notizen zur Venue</label><textarea class="in" name="notes" placeholder="Ladezone, Catering, Backstage, Parken, Ansprechpartner …">${esc(f.notes||"")}</textarea>
       <div class="formbtns">${isNew?`<button type="submit" class="btn" data-next>Speichern &amp; nächster</button>`:`<button type="button" class="btn danger" data-del>Löschen</button>`}<button type="submit" class="btn v">Speichern</button></div>
@@ -1103,6 +1103,7 @@ function openVenueForm(v,cityPreset,carry,pre){
       const nextPre=()=>({_gdate:addDays(days[days.length-1]||val._gdate||today(),1),_gprod:(val._gprod||"").trim(),_kind:prodKind(form),_crew:readCrew(form).map(c=>c.id),_fixed:f._fixed});
       const after=(kind,prod,crew,date)=>{if(!f._fixed)afterGigSaved(kind,prod,crew,date)};
       const finish=()=>{if(f._fixed&&allProductions().some(p=>p.name===f._gprod))openTour(f._gprod);else closeSheet()};
+      if(isNew&&!f._existing&&!(val.address||"").trim()){toast("Bitte die Adresse eintragen – „Genau finden“ füllt sie meist automatisch");const a=form.querySelector('[name="address"]');if(a){a.classList.add("err");a.focus();a.addEventListener("input",()=>a.classList.remove("err"),{once:true})}return}
       // ähnliche Venue schon vorhanden (andere Schreibweise)? → nachfragen
       if(isNew&&!f._existing&&typeof dupCheckNew==="function"&&val.name.trim()){
         const r=await dupCheckNew({id:f.id,name:val.name.trim(),city:val.city.trim(),country:val.country.trim(),lat:f.lat,lng:f.lng});
@@ -1444,7 +1445,7 @@ function renderImport(){
       <div class="impbody"><div class="row"><input class="in" type="date" data-irf="date" value="${r.date}"><select class="in" data-irf="sel">${opts}</select></div>
       ${r.sel===-1?`<div class="impnew"><div class="impnewttl">${ic("plus")} Neue Venue</div>
         <div class="row"><input class="in" data-irf="nname" placeholder="Name der Halle *" value="${esc(r.guess.name)}"><input class="in" data-irf="ncity" placeholder="Stadt *" value="${esc(r.guess.city)}"></div>
-        <input class="in" data-irf="naddr" placeholder="Adresse (optional)" value="${esc(r.guess.address||"")}" style="margin-top:6px">
+        <input class="in" data-irf="naddr" placeholder="Adresse * (Straße und Hausnummer)" value="${esc(r.guess.address||"")}" style="margin-top:6px">
         <div class="impgeo">${r.guess.lat!=null?`<span class="ok">✓ Kartenpunkt: ${esc(r.guess.address||[r.guess.name,r.guess.city].filter(Boolean).join(", "))}</span>`:`<span class="no">Noch kein genauer Kartenpunkt – wird beim Speichern gesucht</span>`}<button type="button" class="btn sm" data-irgeo="${i}">${ic("search")} Genau finden</button></div>
         ${r.geoRes?`<div class="impfind">${r.geoRes}</div>`:""}
         ${sameCity.length?`<button type="button" class="btn sm v" data-irall="${i}" style="margin-top:8px">${ic("check")} Auch für ${sameCity.length} weitere${sameCity.length>1?"":"n"} Termin${sameCity.length>1?"e":""} in ${esc(r.guess.city)} übernehmen</button>`:""}
@@ -1545,7 +1546,7 @@ async function saveImportInner(production){
   for(const r of rows)if(r.sel===-3){const s=importRows[r.link];if(s)r.guess={...r.guess,...impGuessCopy(s.guess)};r.sel=-1}
   const changed=new Map(); // venueId -> venue
   const getOwn=id=>changed.get(id)||state.venues.find(v=>v.id===id);
-  let added=0,dup=0;const bad=[];
+  let added=0,dup=0;const bad=[],noAddr=[];
   for(const r of rows){
     let v=null;
     if(r.sel>=0){const c=r.cands[r.sel].p;
@@ -1565,6 +1566,7 @@ async function saveImportInner(production){
         const words=s=>norm(s).split(/[^a-z0-9]+/).filter(w=>w.length>=4&&!["arena","halle","hall","stadion","theater","club","the"].includes(w));
         const similar=(x)=>{const A=words(x.name),B=words(name);return norm(x.name).includes(norm(name))||norm(name).includes(norm(x.name))||A.some(w=>B.includes(w))};
         if(g.lat!=null)v=known().find(x=>x.lat!=null&&isFinite(x.lat)&&x.coordSrc!=="list"&&distKm(x,{lat:g.lat,lng:g.lng})<0.3&&similar(x));
+        if(!v&&!(g.address||"").trim()){noAddr.push(name);continue}
         if(!v)v={id:uid(),name,city:m?m.city:city,country:g.country||(m?m.country:"Deutschland"),address:(g.address||"").trim(),notes:"",gigs:[],
            lat:g.lat!=null?g.lat:(m?m.lat:null),lng:g.lng!=null?g.lng:(m?m.lng:null),coordSrc:g.lat!=null?"geo":(m?"list":undefined),createdAt:Date.now()}}}
     v={...v,gigs:[...(v.gigs||[])]};
@@ -1572,6 +1574,7 @@ async function saveImportInner(production){
     v.gigs.push({id:uid(),date:r.date,production,note:"",kind,with:crew});added++;changed.set(v.id,v);
   }
   if(bad.length){toast(`Bei ${bad.length} Zeile(n) fehlt Hallenname oder Stadt`);return}
+  if(noAddr.length){const u=[...new Set(noAddr)];renderImport();toast(`Adresse fehlt bei: ${u.slice(0,3).join(", ")}${u.length>3?" …":""} – bitte bei der neuen Halle eintragen`);return}
   const btn=document.querySelector('[data-act="impSave"]');if(btn)btn.textContent="Speichere …";
   for(const v of changed.values()){try{await save("venues",v)}catch(_){}}
   closeSheet();setTab("venues");toast(`${added} Einsätze eingetragen${dup?` · ${dup} gab es schon`:""}`);

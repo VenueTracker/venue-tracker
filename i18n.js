@@ -27,7 +27,7 @@ const I18N_EN={
 "Dieser Benutzername ist nicht erlaubt. Bitte wähle einen anderen.":"This username is not allowed. Please choose another one.",
 /* Venues & Einsätze */
 "Neue Venue":"New venue","Venue bearbeiten":"Edit venue","Nächster Einsatz":"Next gig","Name der Venue *":"Venue name *","z. B. Olympiahalle":"e.g. Olympiahalle",
-"Stadt *":"City *","Land *":"Country *","Stadt":"City","Land":"Country","Adresse":"Address","optional":"optional","Genau finden":"Find exactly","Auf Karte":"On map",
+"Stadt *":"City *","Land *":"Country *","Stadt":"City","Land":"Country","Adresse":"Address","Adresse *":"Address *","Adresse * (Straße und Hausnummer)":"Address * (street and number)","Straße und Hausnummer – oder oben „Genau finden“ tippen":"Street and number – or tap “Find exactly” above","Straße und Hausnummer":"Street and number","Bitte die Adresse eintragen – „Genau finden“ füllt sie meist automatisch":"Please enter the address – “Find exactly” usually fills it in","optional":"optional","Genau finden":"Find exactly","Auf Karte":"On map",
 "Erster Einsatz – Datum":"First gig – date","Produktion / Tour":"Production / tour","Mit dabei":"Crew","Notizen zur Venue":"Venue notes",
 "Ladezone, Catering, Backstage, Parken, Ansprechpartner …":"Loading dock, catering, backstage, parking, contacts …","Löschen":"Delete","Speichern":"Save",
 "Speichern & nächster":"Save & next","Noch kein Kartenpunkt":"No map point yet","✓ Genauer Kartenpunkt":"✓ Exact map point","Ungefähr (Stadtmitte)":"Approximate (city centre)",
