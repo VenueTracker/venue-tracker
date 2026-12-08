@@ -345,9 +345,19 @@ function renderMap(reason){
   }
 }
 function flyTo(c,zoom){ if(!map||!c)return; map.flyTo([c.lat,c.lng],zoom||Math.max(map.getZoom(),11),{duration:.8}); }
-function startPick(cb,city){pickCb=cb;closeSheet();setTab("map");$("#pickbar").classList.add("on");$("#legend").style.display="none";$("#mapSearch").style.visibility="hidden";
+function startPick(cb,city,country){pickCb=cb;closeSheet();setTab("map");$("#pickbar").classList.add("on");$("#legend").style.display="none";$("#mapSearch").style.visibility="hidden";
   if(map)map.getContainer().style.cursor="crosshair";
-  const m=city&&findCity(city);if(m)setTimeout(()=>flyTo(m,14),60)}
+  pickZoomTo(city,country)}
+/* Karte auf die eingetragene Stadt zoomen – erst aus bekannten Venues, sonst über die Ortssuche */
+async function pickZoomTo(city,country){
+  if(!city||!String(city).trim())return;
+  const n=norm(city);
+  const m=findCity(city)||(state.catalog||[]).find(c=>norm(c.city)===n&&c.lat!=null);
+  if(m){setTimeout(()=>flyTo({lat:m.lat,lng:m.lng},14),60);return}
+  try{const r=await withTimeout(nomiFetch(`${NOMI}/search?format=jsonv2&limit=1&accept-language=de&q=${encodeURIComponent([city,country].filter(Boolean).join(", "))}`),8000);
+    const d=await r.json();const x=Array.isArray(d)&&d[0];
+    if(x&&pickCb)flyTo({lat:+x.lat,lng:+x.lon},/^(city|town|village|municipality|suburb)$/.test(x.type||x.addresstype||"")?14:13)}catch(_){}
+}
 function endPick(){pickCb=null;$("#pickbar").classList.remove("on");$("#legend").style.display="";$("#mapSearch").style.visibility="";if(map)map.getContainer().style.cursor=""}
 $("#pickCancel").onclick=()=>{const cb=pickCb;endPick();if(cb)cb(null)};
 
@@ -1018,7 +1028,7 @@ function wireCityFields(form,f){
         if(pt.address&&snapshot.address!==undefined&&!hasStreet(snapshot.address))snapshot.address=pt.address;
         toast("Punkt gesetzt"+(pt.city?" – "+pt.city:""));
       }
-      Object.assign(f,snapshot,{lat:f.lat,lng:f.lng}); form._reopen(f) },snapshot.city);
+      Object.assign(f,snapshot,{lat:f.lat,lng:f.lng}); form._reopen(f) },snapshot.city,snapshot.country);
   };
   const geoBtn=form.querySelector('[data-geo]'),geoBox=form.querySelector('.georesults');
   geoBtn.onclick=async()=>{
@@ -1562,7 +1572,7 @@ document.addEventListener("click",async e=>{
   else if(e.target.closest("[data-irmap]")){const i=+e.target.closest("[data-irmap]").dataset.irmap;const r=importRows[i];captureImpOpts();
     startPick(pt=>{openSheet("Vergangene Tour hinzufügen","","import");
       if(pt){Object.assign(r.guess,{lat:pt.lat,lng:pt.lng,address:hasStreet(r.guess.address)?r.guess.address:(pt.address||r.guess.address),city:r.guess.city||pt.city||"",country:r.guess.country||pt.country||""});r._need=false;r.geoRes=null;toast("Punkt gesetzt")}
-      renderImport();setTimeout(()=>{const el=document.querySelector(`[data-ir="${i}"]`);if(el)el.scrollIntoView({block:"center"})},60)},r.guess.city)}
+      renderImport();setTimeout(()=>{const el=document.querySelector(`[data-ir="${i}"]`);if(el)el.scrollIntoView({block:"center"})},60)},r.guess.city,r.guess.country)}
   else if(e.target.closest("[data-irskip]")){const r=importRows[+e.target.closest("[data-irskip]").dataset.irskip];r.on=false;r._need=false;r.geoRes=null;renderImport();toast("Termin wird ausgelassen")}
   else if(e.target.closest("[data-irgp]")){const b=e.target.closest("[data-irgp]");const r=importRows[+b.dataset.irgp];const x=(r._geo||[])[+b.dataset.k];if(!x)return;
     Object.assign(r.guess,{lat:x.lat,lng:x.lng,address:hasStreet(r.guess.address)?r.guess.address:(x.address||r.guess.address),country:x.country||r.guess.country,city:x.city||r.guess.city});r.geoRes=null;r._need=false;renderImport();toast("Kartenpunkt übernommen")}
