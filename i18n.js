@@ -91,7 +91,7 @@ const I18N_EN={
 "Andere Qualifikation …":"Other qualification …","Hinzufügen":"Add","Wo kommst du her?":"Where are you from?","z. B. Leipzig":"e.g. Leipzig","Instagram":"Instagram",
 "dein.name":"your.name","z. B. seit 2015 on the road, Schwerpunkt Arenatouren …":"e.g. on the road since 2015, mostly arena tours …","Profil gespeichert":"Profile saved",
 "Bitte keine beleidigenden oder diskriminierenden Begriffe":"Please no offensive or discriminatory terms","Instagram-Name: nur Buchstaben, Zahlen, Punkt und Unterstrich":"Instagram name: only letters, numbers, dot and underscore",
-"Profile sind in der Datenbank noch nicht eingerichtet.":"Profiles aren't set up in the database yet.","Wähle deinen Benutzernamen":"Choose your username","Benutzernamen ändern":"Change username",
+"Profile sind in der Datenbank noch nicht eingerichtet.":"Profiles aren't set up in the database yet.","Wähle deinen Benutzernamen":"Choose your username","Benutzernamen ändern":"Change username","Bitte neuen Benutzernamen wählen":"Please choose a new username",
 "Neu: Jeder hat jetzt einen Benutzernamen. Er erscheint oben neben den Einstellungen.":"New: everyone now has a username. It appears at the top next to the settings.",
 "3–20 Zeichen: Buchstaben, Zahlen, Punkt, Binde- und Unterstrich.":"3–20 characters: letters, numbers, dot, hyphen and underscore.","z. B. max.licht":"e.g. max.lights",
 "Benutzernamen sind in der Datenbank noch nicht eingerichtet.":"Usernames aren't set up in the database yet.",

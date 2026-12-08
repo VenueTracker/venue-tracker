@@ -1905,7 +1905,16 @@ function renderUname(){const el=$("#uname");if(!el)return;const n=getUsername();
   el.innerHTML=n?(myProfile&&myProfile.avatar_url?`<img class="hav" src="${esc(myProfile.avatar_url)}" alt="">`:`<span class="hav hletter">${esc(n.slice(0,1).toUpperCase())}</span>`)+`<span class="unametext">${esc(n)}</span>`:""}
 async function loadMyProfile(){if(!state.user)return;const p=await fetchProfile(state.user.id);if(p){myProfile=p;setTimeout(()=>typeof renderStarter==="function"&&renderStarter(),0);renderUname();
   // ältere Konten: laufende Tour einmalig ins Profil übernehmen
-  const t=getCurrentTour();if("current_tour" in p&&(p.current_tour||"")!==t)sb.from("profiles").update({current_tour:t}).eq("id",state.user.id).then(()=>{})}}
+  const t=getCurrentTour();if("current_tour" in p&&(p.current_tour||"")!==t)sb.from("profiles").update({current_tour:t}).eq("id",state.user.id).then(()=>{})}
+  checkRenameNeeded()}
+/* Doppelte Benutzernamen: vorübergehend umbenannt → beim nächsten Login um einen eigenen Namen bitten */
+let _renameAsked=false;
+async function checkRenameNeeded(){
+  if(!state.user||_renameAsked)return;
+  try{const {data,error}=await sb.from("profiles").select("username,must_rename").eq("id",state.user.id).maybeSingle();if(error||!data)return;
+    if(data.username&&data.username!==getUsername())await setUsernameMeta(data.username); // Name im Konto angleichen
+    if(data.must_rename){_renameAsked=true;openNameSheet(false,true)}}catch(_){}
+}
 async function usernameFree(name){const {data,error}=await sb.rpc("username_available",{name});if(error){console.warn(error);return true}return data!==false}
 async function ensureUsername(){
   if(getUsername())return;
@@ -1918,9 +1927,10 @@ async function setUsernameMeta(name){
   state.user={...state.user,user_metadata:{...(state.user.user_metadata||{}),username:name}};renderUname();
   await sb.auth.updateUser({data:{username:name}}).catch(()=>{});
 }
-function openNameSheet(first){
-  openSheet(first?"Wähle deinen Benutzernamen":"Benutzernamen ändern",`<form id="nf" autocomplete="off">
+function openNameSheet(first,forced){
+  openSheet(first?"Wähle deinen Benutzernamen":forced?"Bitte neuen Benutzernamen wählen":"Benutzernamen ändern",`<form id="nf" autocomplete="off">
     ${first?`<p class="hint">Neu: Jeder hat jetzt einen Benutzernamen. Er erscheint oben neben den Einstellungen.</p>`:""}
+    ${forced?`<p class="hint" data-noi18n>${LANG==="en"?`Every username now exists only once, so your colleagues can find you for sure. Someone else already had your name, so you are temporarily called <b>${esc(getUsername())}</b>. Please pick a name of your own.`:`Jeden Benutzernamen gibt es jetzt nur noch einmal, damit dich deine Kollegen eindeutig finden. Deinen Namen hatte schon jemand anderes, deshalb heißt du vorübergehend <b>${esc(getUsername())}</b>. Bitte such dir einen eigenen Namen aus.`}</p>`:""}
     <label class="f">Benutzername</label><input class="in" name="u" value="${esc(getUsername())}" placeholder="z. B. max.licht" maxlength="20" autocapitalize="off" required>
     <small class="pfhint">3–20 Zeichen: Buchstaben, Zahlen, Punkt, Binde- und Unterstrich.</small>
     <div class="authmsg" id="nfErr"></div>
@@ -1929,6 +1939,7 @@ function openNameSheet(first){
     const bad=checkUsername(u);if(bad){err.textContent=bad;return}
     if(u.toLowerCase()!==getUsername().toLowerCase()&&!await usernameFree(u)){err.textContent="Der Benutzername ist leider schon vergeben.";return}
     const {error}=await sb.from("profiles").upsert({id:state.user.id,username:u});
+    if(!error)sb.from("profiles").update({must_rename:false}).eq("id",state.user.id).then(()=>{},()=>{});
     if(error){err.textContent=/duplicate|unique/i.test(error.message)?"Der Benutzername ist leider schon vergeben.":/relation|does not exist|schema cache/i.test(error.message)?"Benutzernamen sind in der Datenbank noch nicht eingerichtet.":error.message;return}
     await setUsernameMeta(u);closeSheet();toast("Hallo "+u+"!");};
 }
