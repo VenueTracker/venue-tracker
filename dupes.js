@@ -7,6 +7,8 @@ const dupDigits=s=>(norm(s).match(/\d+/g)||[]).join(",");
 function dupNameSimilar(a,b){
   const ka=dupKey(a),kb=dupKey(b);if(!ka||!kb)return false;
   if(dupDigits(a)!==dupDigits(b))return false;           // „Halle 1“ ≠ „Halle 2“
+  const tail=x=>{const m=norm(x).match(/(?:^|[\s\-])([a-z])$/);return m?m[1]:""};
+  if(tail(a)&&tail(b)&&tail(a)!==tail(b))return false;   // „Stadthalle D“ ≠ „Stadthalle F“
   if(ka===kb)return true;                               // „Olympia-Halle“ = „Olympiahalle“
   const L=Math.max(ka.length,kb.length);
   if(L>=5&&1-dupLev(ka,kb)/L>=0.82)return true;         // Tippfehler
