@@ -2423,7 +2423,7 @@ async function onSession(session){
   if(session&&session.user){
     const first=!state.user||state.user.id!==session.user.id;
     state.user=session.user;$("#auth").classList.remove("on");renderUname();
-    if(first){state.places=[];state.venues=[];loadAll();ensureUsername();loadFriends().then(handleInvite);loadNotes();loadMyProfile();maybeOnboard();if(typeof maybeWhatsNew==="function")maybeWhatsNew();if(typeof maybePlusInfo==="function")maybePlusInfo();if(typeof maybeRecapPopup==="function")maybeRecapPopup()}
+    if(first){state.places=[];state.venues=[];loadAll();ensureUsername();loadFriends().then(handleInvite);loadNotes();loadMyProfile();maybeOnboard();if(typeof maybeWhatsNew==="function")maybeWhatsNew();if(typeof maybePlusInfo==="function")maybePlusInfo();if(typeof maybeAdminMsg==="function")maybeAdminMsg();if(typeof maybeRecapPopup==="function")maybeRecapPopup()}
   }else{state.user=null;renderUname();renderAuth();
     if(lsGet("vt-invite",null)&&!inviter)resolvePendingInvite().then(i=>{if(i&&!state.user){authMode="signup";renderAuth()}});}
 }

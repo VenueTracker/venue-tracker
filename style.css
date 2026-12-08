@@ -847,3 +847,4 @@ details.more>summary{cursor:pointer;color:var(--muted);font-size:13.5px;font-wei
 .impask{margin:4px 0 8px}.impask b{display:block}.impask small{color:var(--muted,#9fb0c0)}
 .vasort{display:flex;align-items:center;gap:8px;margin:0 0 8px}.vasort .in{flex:1}
 .vabasket{background:rgba(143,91,255,.12)}
+.adminmsg p{margin:0 0 10px;line-height:1.5}.adminmsg ul{margin:0 0 12px;padding-left:20px}.adminmsg li{margin:0 0 8px;line-height:1.45}

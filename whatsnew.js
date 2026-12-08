@@ -81,5 +81,38 @@ function showPlusInfo(){
 }
 document.addEventListener("click",e=>{const b=e.target.closest("[data-pi]");if(!b)return;if(b.dataset.pi==="show")openAddMenu();else closeSheet()});
 
+/* Nachricht vom Admin an alle (einmalig pro Nutzer, auch für neue) */
+const MSG_ID="venue-bitte-1";
+function msgDone(){const uid=state.user&&state.user.id;if(!uid)return;lsSet("vt-msg-"+MSG_ID+"-"+uid,1);sb.auth.updateUser({data:{msg_seen:MSG_ID}}).catch(()=>{})}
+function maybeAdminMsg(){
+  if(!state.user)return;const m=state.user.user_metadata||{},uid=state.user.id;
+  if(m.msg_seen===MSG_ID||lsGet("vt-msg-"+MSG_ID+"-"+uid,null))return;
+  let n=0;const t=setInterval(()=>{
+    if(++n>900){clearInterval(t);return} // höchstens ~10 Minuten warten
+    if(!window._dataLoaded&&!state.venues.length)return;
+    // nicht über andere Fenster (Einführung, Neuigkeiten, Benutzername …) legen
+    if(document.querySelector(".sheet.on")||document.getElementById("onboard")?.classList.contains("on")||document.getElementById("recap")?.classList.contains("on")||document.getElementById("dupDlg")?.classList.contains("on"))return;
+    clearInterval(t);showAdminMsg();
+  },700);
+}
+function showAdminMsg(){
+  msgDone();const en=typeof LANG!=="undefined"&&LANG==="en";
+  const li=t=>`<li>${t}</li>`;
+  openSheet(en?"📍 A request from Maximilian":"📍 Eine Bitte von Maximilian",`<div class="adminmsg" data-noi18n>
+    <p>${en?"Hey! Venue Tracker works best when we all use the same venues. So a small request:":"Hey! Venue Tracker lebt davon, dass wir alle dieselben Hallen benutzen. Deshalb eine kleine Bitte:"}</p>
+    <p><b>${en?"When you add a new venue:":"Wenn du eine neue Venue anlegst:"}</b></p>
+    <ul>${li(en?"<b>Check first whether it already exists.</b> While you type, the app suggests venues that you or colleagues have already added – pick that one instead of creating a new one."
+                :"<b>Schau erst, ob es sie schon gibt.</b> Beim Tippen schlägt dir die App Hallen vor, die du oder Kollegen schon angelegt haben. Nimm die, statt eine neue anzulegen.")}
+        ${li(en?"<b>Use the correct, official name</b> – e.g. “Barclays Arena”, not “Arena HH”. No extras like hall, stage or production in the name."
+                :"<b>Nimm den richtigen, offiziellen Namen</b>, z. B. „Barclays Arena“ statt „Arena HH“. Keine Zusätze wie Halle, Bühne oder Produktion im Namen.")}
+        ${li(en?"<b>Enter the correct address and place the pin exactly on the venue</b> – easiest with “Find exactly” or “On map”."
+                :"<b>Trag die richtige Adresse ein und setz den Punkt genau auf die Halle</b>, am einfachsten mit „Genau finden“ oder „Auf Karte“.")}</ul>
+    <p>${en?"That way your colleagues find you, the map is right and your shows end up at the same venue. It helps everyone. Thanks! 🙌"
+           :"Damit finden dich deine Kollegen, die Karte stimmt und eure Einsätze landen bei derselben Halle. Das hilft allen. Danke! 🙌"}</p>
+    <div class="formbtns" style="margin-top:14px"><button class="btn v" data-am="ok">${en?"Got it":"Alles klar"}</button></div>
+  </div>`,"form");
+}
+document.addEventListener("click",e=>{if(e.target.closest("[data-am]"))closeSheet()});
+
 // falls die Anmeldung schon vor dem Laden dieser Datei fertig war
-if(typeof state!=="undefined"&&state.user){maybeWhatsNew();maybePlusInfo()}
+if(typeof state!=="undefined"&&state.user){maybeWhatsNew();maybePlusInfo();maybeAdminMsg()}
