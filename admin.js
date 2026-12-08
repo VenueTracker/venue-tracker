@@ -141,7 +141,7 @@ function vaEdit(id,over){
       <div class="row"><div><label class="f">Stadt</label><input class="in" name="city" value="${esc(f.city)}"></div><div><label class="f">Land</label><input class="in" name="country" value="${esc(f.country)}"></div></div>
       <label class="f">Adresse</label><input class="in" name="address" value="${esc(f.address)}">
       <div class="row"><div><label class="f">Breite</label><input class="in" name="lat" inputmode="decimal" value="${f.lat??""}"></div><div><label class="f">Länge</label><input class="in" name="lng" inputmode="decimal" value="${f.lng??""}"></div></div>
-      <div class="formbtns"><button type="button" class="btn" id="vaGeo">${ic("search")} Punkt aus Name & Stadt suchen</button><button type="button" class="btn v" id="vaPin">${ic("pin")} Auf Karte setzen</button></div>
+      <div class="formbtns"><button type="button" class="btn" id="vaGeo">${ic("search")} Punkt aus Adresse & Stadt suchen</button><button type="button" class="btn v" id="vaPin">${ic("pin")} Auf Karte setzen</button></div>
       <p class="hint" id="vaGeoInfo"></p>
       <div class="formbtns"><button type="button" class="btn" id="vaBack">Zurück</button><button class="btn v" type="submit">Speichern</button></div>
     </form>`,"vaedit");
@@ -156,10 +156,12 @@ function vaEdit(id,over){
     if(isFinite(cur.lat)&&isFinite(cur.lng))setTimeout(()=>{try{map.setView([cur.lat,cur.lng],17)}catch(_){}},250)};
   if(!over&&vaNoAddr(r))setTimeout(()=>{const b=$("#vaGeo");if(b&&sheetMode==="vaedit")b.click()},50);
   $("#vaGeo").onclick=async()=>{const v=readForm(form);$("#vaGeoInfo").textContent="Suche …";
-    try{const res=await geocode([v.name,v.address,v.city,v.country].filter(Boolean).join(", "));const x=res[0]||(await geocode([v.name,v.city].filter(Boolean).join(", ")))[0];
-      if(!x){$("#vaGeoInfo").textContent="Nichts gefunden – Koordinaten von Hand eintragen.";return}
+    try{// zuerst Adresse + Stadt; ohne Straße ersatzweise Name + Stadt
+      const tries=hasStreet(v.address)?[[v.address,v.city,v.country],[v.address,v.city]]:[[v.name,v.city,v.country],[v.name,v.city]];
+      let x=null,how=hasStreet(v.address)?"Adresse":"Name";for(const t of tries){const res=await geocode(t.filter(Boolean).join(", "));if(res[0]){x=res[0];break}}
+      if(!x){$("#vaGeoInfo").textContent=`Nichts gefunden (gesucht nach ${how} & Stadt) – Adresse prüfen oder „Auf Karte setzen“.`;return}
       form.lat.value=x.lat.toFixed(6);form.lng.value=x.lng.toFixed(6);if(x.address&&!/[a-zäöüß]/i.test(form.address.value))form.address.value=x.address;
-      $("#vaGeoInfo").textContent="Gefunden: "+x.label}catch(_){$("#vaGeoInfo").textContent="Suche nicht erreichbar."}};
+      $("#vaGeoInfo").textContent=`Gefunden über ${how}: `+x.label}catch(_){$("#vaGeoInfo").textContent="Suche nicht erreichbar."}};
   form.onsubmit=async ev=>{ev.preventDefault();const v=readForm(form);
     const lat=v.lat===""?null:parseFloat(String(v.lat).replace(",",".")),lng=v.lng===""?null:parseFloat(String(v.lng).replace(",","."));
     if(!v.name.trim()||!v.city.trim()){toast("Name und Stadt sind Pflicht");return}
