@@ -91,7 +91,7 @@ function vaRender(){
       return `<div class="vagroup"><div class="varow" style="border:0"><span class="vat"><b>${esc(u.name)}</b><small>${esc([u.address,u.city,u.country].filter(Boolean).join(", "))} · ${u.gigs}× · ${vaWho(u)}${u.lat==null?" · ohne Punkt":""}</small></span>
         ${u.lat!=null?`<a class="btn sm" target="_blank" rel="noopener" href="https://www.openstreetmap.org/?mlat=${u.lat}&mlon=${u.lng}#map=17/${u.lat}/${u.lng}">Karte</a>`:""}</div>
         ${sim.length?`<p class="hint" style="margin:2px 0 6px">⚠️ Gibt es vermutlich schon:</p>${sim.map(o=>`<div class="varow"><span class="vat"><b>${esc(o.name)}</b><small>${esc(o.city)} · ${o.gigs}× · ${vaWho(o)}</small></span><button type="button" class="btn sm v" data-va-rmerge="${i}" data-o="${esc(o.ids[0])}">Zusammenführen</button></div>`).join("")}`:""}
-        <div class="formbtns"><button type="button" class="btn sm" data-va-reject="${i}">Ablehnen</button><button type="button" class="btn sm" data-va-edit="${esc(u.ids[0])}">Bearbeiten</button><button type="button" class="btn sm v" data-va-approve="${i}">Freigeben</button></div></div>`}).join("");
+        <div class="formbtns"><button type="button" class="btn sm" data-va-ask="${esc(u.ids.join(","))}" data-name="${esc(u.name)}">Nachfragen</button><button type="button" class="btn sm" data-va-reject="${i}">Ablehnen</button><button type="button" class="btn sm" data-va-edit="${esc(u.ids[0])}">Bearbeiten</button><button type="button" class="btn sm v" data-va-approve="${i}">Freigeben</button></div></div>`}).join("");
     return;
   }
   if(_va.mode==="merge"){
@@ -141,6 +141,19 @@ async function vaMerge(list,off){ // list: Zeilen (Units mit ids)
   toast(`Zusammengeführt: ${data&&data.renamed||0} angeglichen${data&&data.removed?`, ${data.removed} doppelte entfernt`:""}`);
   await vaAfterChange();
 }
+/* Nutzer per Benachrichtigung + Pop-up bitten, seine Venue zu prüfen */
+function vaAsk(ids,name){
+  const back=sheetMode==="vaedit"?null:_va.q;
+  openSheet("Nutzer um Prüfung bitten",`<p class="hint">Geht an ${ids.length>1?ids.length+" Nutzer":"den Nutzer"} von <b>${esc(name)}</b> – als Benachrichtigung in der Glocke und einmal als Pop-up beim nächsten Öffnen. Er kann die Venue dort direkt bearbeiten.</p>
+    <form id="vaAskF"><label class="f">Deine Nachricht (optional)</label>
+    <textarea class="in" name="msg" rows="4" maxlength="600">Ich kann die Venue leider nicht richtig zuordnen. Bitte prüf noch einmal Name, Stadt und Adresse – vielleicht ist aus Versehen die Produktion statt der Halle eingetragen?</textarea>
+    <div class="formbtns"><button type="button" class="btn" id="vaAskBack">Abbrechen</button><button class="btn v" type="submit">Senden</button></div></form>`,"vaask");
+  $("#vaAskBack").onclick=()=>openVenueAdmin(back??_va.q);
+  $("#vaAskF").onsubmit=async ev=>{ev.preventDefault();const msg=$("#vaAskF").msg.value.trim();
+    const {data,error}=await sb.rpc("admin_venue_check",{p_ids:ids,p_msg:msg});
+    if(error){toast(/admin_venue_check|function/i.test(error.message)?"Bitte zuerst supabase/venue_check.sql ausführen":"Fehler: "+error.message);return}
+    toast(`Gesendet an ${data||0} Nutzer`);openVenueAdmin(_va.q)};
+}
 async function vaAfterChange(){
   try{await loadAll()}catch(_){}
   try{state.catalog=[];if(typeof loadCatalog==="function")await loadCatalog()}catch(_){}
@@ -158,6 +171,7 @@ function vaEdit(id,over){
       <div class="row"><div><label class="f">Breite</label><input class="in" name="lat" inputmode="decimal" value="${f.lat??""}"></div><div><label class="f">Länge</label><input class="in" name="lng" inputmode="decimal" value="${f.lng??""}"></div></div>
       <div class="formbtns"><button type="button" class="btn" id="vaGeo">${ic("search")} Punkt aus Adresse & Stadt suchen</button><button type="button" class="btn v" id="vaPin">${ic("pin")} Auf Karte setzen</button></div>
       <p class="hint" id="vaGeoInfo"></p>
+      <div class="formbtns"><button type="button" class="btn" data-va-ask="${esc(r.ids.join(","))}" data-name="${esc(r.name)}">Nutzer um Prüfung bitten</button></div>
       <div class="formbtns"><button type="button" class="btn" id="vaBack">Zurück</button><button class="btn v" type="submit">Speichern</button></div>
     </form>`,"vaedit");
   const form=$("#vaForm");
@@ -205,6 +219,7 @@ document.addEventListener("click",e=>{
       toast(ok?`„${u.name}“ freigegeben – jetzt für alle sichtbar`:`„${u.name}“ abgelehnt – bleibt nur beim Nutzer`);
       u.ids.forEach(id=>{const r=_va.rows.find(x=>x.id===id);if(r){r.approved=ok;r.rejected=!ok}});vaRender()});return}
   const rmg=t.closest("[data-va-rmerge]");if(rmg){const u=_va.review[+rmg.dataset.vaRmerge];const o=vaUnits(_va.rows.filter(r=>r.approved!==false)).find(x=>x.ids[0]===rmg.dataset.o);if(u&&o)vaMerge([o,u]);return}
+  const ask=t.closest("[data-va-ask]");if(ask){e.preventDefault();vaAsk(ask.dataset.vaAsk.split(","),ask.dataset.name);return}
   const ad2=t.closest("[data-va-add]");if(ad2){const u=vaUnits(_va.rows).find(x=>x.ids[0]===ad2.dataset.vaAdd);if(u)_va.basket.push(u);vaRender();return}
   const rm=t.closest("[data-va-rem]");if(rm){_va.basket=_va.basket.filter(x=>x.ids[0]!==rm.dataset.vaRem);vaRender();return}
   if(t.closest("[data-va-bclear]")){_va.basket=[];vaRender();return}

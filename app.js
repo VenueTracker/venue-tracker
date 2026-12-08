@@ -2399,8 +2399,31 @@ let notes=[];
 async function loadNotes(){_lnAt=Date.now();
   if(!state.user)return;
   const {data,error}=await sb.rpc("my_notifications");if(error){console.warn(error);return}
-  notes=data||[];renderBell();
+  notes=data||[];renderBell();maybeVenueCheckPopup();
 }
+/* Admin bittet um Überprüfung einer Venue → einmal als Pop-up zeigen */
+function maybeVenueCheckPopup(){
+  const k="vt-vcheck-"+state.user.id,seen=new Set(lsGet(k,[]));
+  const n=notes.find(x=>x.type==="venue_check"&&!x.read_at&&!seen.has(x.id));if(!n)return;
+  const t=setInterval(()=>{
+    if(document.querySelector(".sheet.on")||document.getElementById("onboard")?.classList.contains("on")||document.getElementById("recap")?.classList.contains("on"))return;
+    clearInterval(t);seen.add(n.id);lsSet(k,[...seen]);showVenueCheck(n)},800);setTimeout(()=>clearInterval(t),10*60*1000);
+}
+function showVenueCheck(n){
+  const d=n.data||{},en=LANG==="en",v=state.venues.find(x=>x.id===d.venue_id);
+  openSheet(en?"Please check your venue":"Bitte prüf deine Venue",`<div class="adminmsg" data-noi18n>
+    <p>${en?"Maximilian (Venue Tracker) asks you to double-check this venue:":"Maximilian (Venue Tracker) bittet dich, diese Venue noch einmal zu prüfen:"}</p>
+    <div class="vcbox"><b>${esc(d.venue_name||"?")}</b><small>${esc([d.address,d.city].filter(Boolean).join(", "))}</small></div>
+    ${d.msg?`<p class="fbmsg">${esc(d.msg)}</p>`:""}
+    <p class="hint">${en?"Are name, city, address and the map point right? Maybe the production name ended up in the venue field?":"Stimmen Name, Stadt, Adresse und Kartenpunkt? Vielleicht ist aus Versehen die Produktion im Feld für die Venue gelandet?"}</p>
+    <div class="formbtns"><button class="btn" data-vc="later">${en?"Later":"Später"}</button>${v?`<button class="btn v" data-vc="open" data-id="${esc(v.id)}" data-n="${n.id}">${en?"Check now":"Jetzt prüfen"}</button>`:""}</div></div>`,"form");
+}
+document.addEventListener("click",e=>{const b=e.target.closest("[data-vc]");if(!b)return;
+  if(b.dataset.vc==="later"){closeSheet();return}
+  const v=state.venues.find(x=>x.id===b.dataset.id);if(!v)return;
+  sb.from("notifications").update({read_at:new Date().toISOString()}).eq("id",+b.dataset.n).then(()=>{},()=>{});
+  const nn=notes.find(x=>x.id===+b.dataset.n);if(nn)nn.read_at=new Date().toISOString();renderBell();
+  openVenueForm(v)});
 function renderBell(){const n=notes.filter(x=>!x.read_at).length;const b=$("#bellCnt");if(b){b.textContent=n>9?"9+":n;b.style.display=n?"":"none"}}
 function timeAgo(ts){const m=Math.round((Date.now()-new Date(ts))/60000);if(m<1)return "gerade eben";if(m<60)return `vor ${m} Min.`;const h=Math.round(m/60);if(h<24)return `vor ${h} Std.`;const d=Math.round(h/24);return d===1?"gestern":`vor ${d} Tagen`}
 function noteHtml(n,i){
@@ -2415,8 +2438,11 @@ function noteHtml(n,i){
   else if(n.type==="achievement_like"){const def=typeof ACH_DEFS!=="undefined"&&ACH_DEFS.find(x=>x.k===d.k);
     txt=`${who} gefällt deine Errungenschaft <b>${def?esc(achName(def)):"?"}</b>${def&&(def.steps.length>1||def.label)?` · ${esc(achTier((d.lvl||1)-1,def))}`:""} ${ic("thumbup")}`}
   else if(n.type==="achievement"){txt=typeof achNoteHtml==="function"?achNoteHtml(d):"Neue Errungenschaft"}
+  else if(n.type==="venue_check"){const v=state.venues.find(x=>x.id===d.venue_id);
+    txt=`<b>Venue Tracker</b>: Bitte prüf deine Venue <b>${esc(d.venue_name||"?")}</b>${d.city?` in ${esc(d.city)}`:""} – stimmen Name, Adresse und Kartenpunkt?${d.msg?`<span class="fbmsg">${esc(d.msg)}</span>`:""}`;
+    btn=v?`<button class="btn sm v" data-vc="open" data-id="${esc(v.id)}" data-n="${n.id}">Prüfen</button>`:""}
   else if(n.type==="feedback"){txt=`<b>Venue Tracker</b>: Dein Feedback ist erledigt.${d.reply?`<span class="fbmsg">${esc(d.reply)}</span>`:""}${d.feedback?`<small class="nsub">Dein Feedback: „${esc(d.feedback.length>120?d.feedback.slice(0,120)+"…":d.feedback)}“</small>`:""}`}
-  return `<div class="note ${n.read_at?"":"new"} ${n.type==="achievement"?"achn":""}">${n.type==="achievement"?"":n.type==="feedback"?`<span class="fav vt">${ic("check")}</span>`:`<span class="fav">${esc((n.username||"?").slice(0,1).toUpperCase())}</span>`}<div class="nbody"><div>${txt}</div><small class="nt">${timeAgo(n.created_at)}</small></div>${btn?`<div class="nbtn">${btn}</div>`:""}<button class="ndel" data-note-del="${n.id}" aria-label="Benachrichtigung löschen">✕</button></div>`;
+  return `<div class="note ${n.read_at?"":"new"} ${n.type==="achievement"?"achn":""}">${n.type==="achievement"?"":(n.type==="feedback"||n.type==="venue_check")?`<span class="fav vt">${ic("check")}</span>`:`<span class="fav">${esc((n.username||"?").slice(0,1).toUpperCase())}</span>`}<div class="nbody"><div>${txt}</div><small class="nt">${timeAgo(n.created_at)}</small></div>${btn?`<div class="nbtn">${btn}</div>`:""}<button class="ndel" data-note-del="${n.id}" aria-label="Benachrichtigung löschen">✕</button></div>`;
 }
 function notesHtml(){return notes.length?notes.map(noteHtml).join("")+(notes.length>1?`<div class="formbtns"><button class="btn" data-note-clear>Alle löschen</button></div>`:""):`<div class="empty"><b>Alles ruhig</b>Hier erscheint es, wenn dich ein Freund als „mit dabei“ einträgt oder dir eine Anfrage schickt.</div>`}
 document.addEventListener("click",async e=>{
