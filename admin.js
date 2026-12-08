@@ -4,7 +4,7 @@ let _va={rows:[],q:"",sel:new Set(),loading:false};
 
 async function vaLoad(q){
   const out=[];let from=0;
-  for(;;){const {data,error}=await sb.rpc("admin_venue_list",{q:q||""}).range(from,from+999);
+  for(;;){const {data,error}=await sb.rpc("admin_venue_list",{q:q||""}).order("id").range(from,from+999);
     if(error)throw error;out.push(...(data||[]));if(!data||data.length<1000)break;from+=1000}
   return out.map(r=>({...r,username:r.username||"?"}));
 }
