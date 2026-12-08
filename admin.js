@@ -33,6 +33,11 @@ function vaNotLoad(){try{const m=(state.user&&state.user.user_metadata&&state.us
 function vaMarkDifferent(idsA,idsB){idsA.forEach(a=>idsB.forEach(b=>{if(a!==b)_vaNot.add(vaPair(a,b))}));const arr=[..._vaNot];lsSet("vt-vanot",arr);
   // geräteübergreifend merken (Handy + Rechner)
   sb.auth.updateUser({data:{va_not:arr}}).then(({data})=>{if(data&&data.user)state.user={...state.user,user_metadata:data.user.user_metadata}}).catch(()=>{})}
+/* vom Admin geprüfte Venues („abgenommen“) – verschwinden aus „Ohne genaue Adresse“, geräteübergreifend gemerkt */
+let _vaOk=new Set(lsGet("vt-vaok2",[]));
+function vaOkLoad(){try{((state.user&&state.user.user_metadata&&state.user.user_metadata.va_ok)||[]).forEach(x=>_vaOk.add(x))}catch(_){}}
+function vaApprove(ids){ids.forEach(x=>_vaOk.add(x));const arr=[..._vaOk];lsSet("vt-vaok2",arr);
+  sb.auth.updateUser({data:{va_ok:arr}}).then(({data})=>{if(data&&data.user)state.user={...state.user,user_metadata:data.user.user_metadata}}).catch(()=>{})}
 const vaNotPair=(a,b)=>a.ids.some(x=>b.ids.some(y=>_vaNot.has(vaPair(x,y))));
 function vaGroups(rows0){const rows=vaUnits(rows0);
   // nur innerhalb derselben Stadt bzw. derselben ~5-km-Zelle vergleichen
@@ -54,7 +59,7 @@ const vaRow=(r,checked)=>`<label class="varow"><input type="checkbox" data-va-se
   <button type="button" class="btn sm" data-va-edit="${esc(r.id)}">Bearbeiten</button></label>`;
 
 async function openVenueAdmin(q){
-  if(!isAdmin())return;vaNotLoad();
+  if(!isAdmin())return;vaNotLoad();vaOkLoad();
   _va.q=q||"";_va.sel=new Set();
   openSheet("Admin: Venues",`<div class="vahead"><input class="in" id="vaQ" placeholder="Venue oder Stadt suchen …" value="${esc(_va.q)}"><button class="btn v" id="vaGo">Suchen</button></div>
     <div class="seg" id="vaMode" style="margin:0 0 8px"><button type="button" data-va-mode="dup" class="${_va.mode==="dup"?"on":""}">Doppelte</button><button type="button" data-va-mode="addr" class="${_va.mode==="addr"?"on":""}">Ohne genaue Adresse</button></div>
@@ -74,8 +79,8 @@ async function openVenueAdmin(q){
 function vaRender(){
   const rows=_va.rows;const body=$("#vaBody");if(!body)return;
   if(!_va.q&&_va.mode==="addr"){
-    const list=vaUnits(rows.filter(vaNoAddr)).sort(vaCmp[_va.sort]||vaCmp.rel);
-    $("#vaInfo").textContent=`${list.length} von ${rows.length} Venues ohne genaue Adresse oder ohne Kartenpunkt · „Bearbeiten“ sucht die Adresse gleich mit`;
+    const list=vaUnits(rows.filter(r=>vaNoAddr(r)&&!_vaOk.has(r.id))).sort(vaCmp[_va.sort]||vaCmp.rel);
+    $("#vaInfo").textContent=`${list.length} von ${rows.length} Venues ohne genaue Adresse oder ohne Kartenpunkt · „Bearbeiten“ sucht die Adresse gleich mit, nach „Speichern“ ist die Venue erledigt`;
     body.innerHTML=list.length?list.slice(0,300).map(r=>vaRow(r,false)).join("")+(list.length>300?`<p class="hint">… und ${list.length-300} weitere – über die Suche findest du sie.</p>`:""):`<div class="empty">Alle Venues haben eine Adresse. 🎉</div>`;
     return;
   }
@@ -147,6 +152,7 @@ function vaEdit(id,over){
     const p={name:v.name.trim(),city:v.city.trim(),country:v.country.trim(),address:v.address.trim(),lat,lng};
     if(lat!=null&&(lat!==r.lat||lng!==r.lng))p.coordSrc="pick";
     for(const vid of r.ids){const {error}=await sb.rpc("admin_venue_update",{p_id:vid,p});if(error){toast("Fehler: "+error.message);return}}
+    vaApprove(r.ids); // gespeichert = abgenommen
     toast("Gespeichert");await vaAfterChange()};
 }
 document.addEventListener("click",e=>{
