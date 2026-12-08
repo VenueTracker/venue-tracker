@@ -157,8 +157,12 @@ function vaEdit(id,over){
   if(!over&&vaNoAddr(r))setTimeout(()=>{const b=$("#vaGeo");if(b&&sheetMode==="vaedit")b.click()},50);
   $("#vaGeo").onclick=async()=>{const v=readForm(form);$("#vaGeoInfo").textContent="Suche …";
     try{// zuerst Adresse + Stadt; ohne Straße ersatzweise Name + Stadt
-      const tries=hasStreet(v.address)?[[v.address,v.city,v.country],[v.address,v.city]]:[[v.name,v.city,v.country],[v.name,v.city]];
-      let x=null,how=hasStreet(v.address)?"Adresse":"Name";for(const t of tries){const res=await geocode(t.filter(Boolean).join(", "));if(res[0]){x=res[0];break}}
+      const tries=hasStreet(v.address)?[[v.address,v.city],[v.address,v.city,v.country]]:[[v.name,v.city],[v.name,v.city,v.country]];
+      const street=norm((v.address.match(/[A-Za-zÄÖÜäöüßéèàáóòúç.\- ]{3,}/)||[""])[0]).trim(),cn=norm(v.city);
+      // passenden Treffer bevorzugen: gleiche Stadt und (bei Adresse) gleiche Straße
+      const ok=x=>(!cn||norm(x.city).includes(cn.slice(0,5))||norm(x.label).includes(cn))&&(!hasStreet(v.address)||!street||norm(x.address||x.label).includes(street.split(" ")[0]));
+      let x=null,how=hasStreet(v.address)?"Adresse":"Name";
+      for(const t of tries){const res=await geocode(t.filter(Boolean).join(", "));x=res.find(ok)||null;if(x)break}
       if(!x){$("#vaGeoInfo").textContent=`Nichts gefunden (gesucht nach ${how} & Stadt) – Adresse prüfen oder „Auf Karte setzen“.`;return}
       form.lat.value=x.lat.toFixed(6);form.lng.value=x.lng.toFixed(6);if(x.address&&!/[a-zäöüß]/i.test(form.address.value))form.address.value=x.address;
       $("#vaGeoInfo").textContent=`Gefunden über ${how}: `+x.label}catch(_){$("#vaGeoInfo").textContent="Suche nicht erreichbar."}};
