@@ -454,8 +454,15 @@ async function photonFor(url){
   const r=await fetch(`${PHOTON}/api/?q=${encodeURIComponent(q.get("q")||"")}&limit=${lim}&lang=de${extra}`);const d=await r.json();
   return (d.features||[]).map(photonToNomi)}
 async function nomiFetch(url){
+  const isSearch=/\/search\?/.test(url);
   if(Date.now()>_nomiDownUntil){
-    try{const r=await fetch(url);if(r.ok)return r;if(r.status!==429&&r.status<500&&r.status!==403)return r}catch(_){}
+    try{const c=new AbortController();const tm=setTimeout(()=>c.abort(),7000);
+      const r=await fetch(url,{signal:c.signal});clearTimeout(tm);
+      if(r.ok){const data=await r.json();
+        // Nominatim findet manche Adressen nicht („Mangelgasse 38, Wien“) – dann zusätzlich Photon fragen
+        if(isSearch&&Array.isArray(data)&&!data.length){try{const alt=await photonFor(url);if(alt.length)return {ok:true,status:200,json:async()=>alt}}catch(_){}}
+        return {ok:true,status:200,json:async()=>data}}
+      if(r.status!==429&&r.status<500&&r.status!==403)return r}catch(_){}
     _nomiDownUntil=Date.now()+10*60*1000}
   const data=await photonFor(url);return {ok:true,status:200,json:async()=>data}}
 function nomiCity(a){return a.city||a.town||a.village||a.municipality||a.county||""}
