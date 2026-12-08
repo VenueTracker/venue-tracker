@@ -842,3 +842,4 @@ details.more>summary{cursor:pointer;color:var(--muted);font-size:13.5px;font-wei
 .varow input{width:18px;height:18px;flex:none;accent-color:#8f5bff}
 .vat{flex:1;min-width:0}.vat b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.vat small{color:var(--muted,#9fb0c0);font-size:12px}
 .in.err{border-color:#e5484d!important;box-shadow:0 0 0 2px rgba(229,72,77,.25)}
+.coord.err{outline:2px solid #e5484d;outline-offset:3px;border-radius:12px}

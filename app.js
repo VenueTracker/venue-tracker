@@ -735,7 +735,7 @@ async function openTrackForm(opt,me,pre){
   let v;
   if(opt.kind==="known")v=opt.v;
   else{const o=opt.o;let city=o.city,country=o.country||"",address=o.address;
-    try{const rg=await reverseGeocode(o.lat,o.lng);city=city||rg.city;country=country||rg.country;address=address||rg.address}catch(_){}
+    try{const rg=await reverseGeocode(o.lat,o.lng);city=city||rg.city;country=country||rg.country;address=hasStreet(address)?address:(rg.address||address)}catch(_){}
     v={id:uid(),name:o.name,city:city||"",country:country||"",address:address||"",notes:"",gigs:[],lat:o.lat,lng:o.lng,coordSrc:"geo",createdAt:Date.now(),_new:true}}
   const t=pre.date||today();const dup=(v.gigs||[]).some(g=>g.date===t);
   openSheet("Einsatz tracken",`<form id="tf" autocomplete="off">
@@ -966,7 +966,10 @@ document.addEventListener("click",async e=>{
 });
 
 /* ---------- Formular: Ort ---------- */
-function coordHtml(f){return f.lat!=null&&isFinite(f.lat)?`<span class="ok">✓ Auf der Karte</span><span style="color:var(--muted)">${(+f.lat).toFixed(3)}, ${(+f.lng).toFixed(3)}</span>`:`<span class="no">Noch kein Kartenpunkt</span>`}
+const hasStreet=a=>/[a-zäöüßéèàáóòúçñ]{3,}/i.test(String(a||"")); // Straßenname, nicht nur PLZ
+const exactPoint=f=>f.lat!=null&&isFinite(f.lat)&&(f.coordSrc==="geo"||f.coordSrc==="pick"||f.coordSrc==="here");
+function coordHtml(f){if(f.lat!=null&&isFinite(f.lat)&&f.coordSrc==="list")return `<span class="no">Nur Stadtmitte – bitte „Genau finden“ oder „Auf Karte“</span>`;
+  return f.lat!=null&&isFinite(f.lat)?`<span class="ok">✓ Auf der Karte</span><span style="color:var(--muted)">${(+f.lat).toFixed(3)}, ${(+f.lng).toFixed(3)}</span>`:`<span class="no">Noch kein Kartenpunkt</span>`}
 function fillCityLists(){
   const seen=new Set();let h="";
   const add=(c,co)=>{const k=norm(c);if(!c||seen.has(k))return;seen.add(k);h+=`<option value="${esc(c)}">${esc(co||"")}</option>`};
@@ -992,7 +995,7 @@ function wireCityFields(form,f){
         f.lat=pt.lat;f.lng=pt.lng;f.coordSrc="pick";
         if(pt.city&&!snapshot.city.trim())snapshot.city=pt.city;
         if(pt.country&&!(snapshot.country||"").trim())snapshot.country=pt.country;
-        if(pt.address&&snapshot.address!==undefined&&!snapshot.address.trim())snapshot.address=pt.address;
+        if(pt.address&&snapshot.address!==undefined&&!hasStreet(snapshot.address))snapshot.address=pt.address;
         toast("Punkt gesetzt"+(pt.city?" – "+pt.city:""));
       }
       Object.assign(f,snapshot,{lat:f.lat,lng:f.lng}); form._reopen(f) },snapshot.city);
@@ -1008,7 +1011,7 @@ function wireCityFields(form,f){
       geoBox.innerHTML=r.length?r.map((x,i)=>`<button type="button" class="geo-item" data-i="${i}"><b>${esc(x.name||x.city)}</b><small>${esc(x.label)}</small></button>`).join(""):`<div class="hint">Nichts gefunden – setz den Punkt einfach auf der Karte.</div>`;
       geoBox.querySelectorAll("[data-i]").forEach(btn=>btn.onclick=()=>{const x=r[+btn.dataset.i];
         f.lat=x.lat;f.lng=x.lng;f.coordSrc="geo";
-        const ai=form.querySelector('[name="address"]');if(ai&&!ai.value.trim()&&x.address)ai.value=x.address;
+        const ai=form.querySelector('[name="address"]');if(ai&&!hasStreet(ai.value)&&x.address)ai.value=x.address;if(ai)ai.classList.remove("err");
         if(!cityIn.value.trim()&&x.city)cityIn.value=x.city;
         if(!countryIn.value.trim()&&x.country)countryIn.value=x.country;
         geoBox.innerHTML="";upd();toast("Genau gefunden");});
@@ -1087,7 +1090,7 @@ function openPlaceForm(p,cityPreset,carry){
     form.onsubmit=async ev=>{ev.preventDefault();const v=readForm(form);
       const out={...f,...v,name:v.name.trim(),city:v.city.trim(),country:v.country.trim(),visits:Math.max(1,parseInt(v.visits)||1)};
       if(!out.name||!out.city){toast("Name und Stadt sind Pflicht");return}
-      if(out.lat==null){const m=findCity(out.city);if(m){out.lat=m.lat;out.lng=m.lng}}
+      if(out.lat==null&&!isNew){const m=findCity(out.city);if(m){out.lat=m.lat;out.lng=m.lng}}
       try{await save("places",out);toast(out.lat==null?"Gespeichert – ohne Kartenpunkt":"Gespeichert");
         if(currentCity&&norm(currentCity.city)===norm(out.city)){openCity(currentCity)}else closeSheet()}catch(_){}
     };
@@ -1127,7 +1130,10 @@ function openVenueForm(v,cityPreset,carry,pre){
       const nextPre=()=>({_gdate:addDays(days[days.length-1]||val._gdate||today(),1),_gprod:(val._gprod||"").trim(),_kind:prodKind(form),_crew:readCrew(form).map(c=>c.id),_fixed:f._fixed});
       const after=(kind,prod,crew,date)=>{if(!f._fixed)afterGigSaved(kind,prod,crew,date)};
       const finish=()=>{if(f._fixed&&allProductions().some(p=>p.name===f._gprod))openTour(f._gprod);else closeSheet()};
-      if(isNew&&!f._existing&&!(val.address||"").trim()){toast("Bitte die Adresse eintragen – „Genau finden“ füllt sie meist automatisch");const a=form.querySelector('[name="address"]');if(a){a.classList.add("err");a.focus();a.addEventListener("input",()=>a.classList.remove("err"),{once:true})}return}
+      if(isNew&&!f._existing&&!exactPoint(f)){toast("Bitte die Halle genau auf der Karte setzen: „Genau finden“ oder „Auf Karte“");
+        const c=form.querySelector(".coord");if(c){c.classList.add("err");setTimeout(()=>c.classList.remove("err"),2500)}
+        const g=form.querySelector("[data-geo]");if(g&&!form.querySelector(".georesults").childElementCount)g.click();return}
+      if(isNew&&!f._existing&&!hasStreet(val.address)){toast("Bitte die Adresse mit Straße eintragen – „Genau finden“ füllt sie meist automatisch");const a=form.querySelector('[name="address"]');if(a){a.classList.add("err");a.focus();a.addEventListener("input",()=>a.classList.remove("err"),{once:true})}return}
       // ähnliche Venue schon vorhanden (andere Schreibweise)? → nachfragen
       if(isNew&&!f._existing&&typeof dupCheckNew==="function"&&val.name.trim()){
         const r=await dupCheckNew({id:f.id,name:val.name.trim(),city:val.city.trim(),country:val.country.trim(),lat:f.lat,lng:f.lng});
@@ -1470,7 +1476,7 @@ function renderImport(){
       ${r.sel===-1?`<div class="impnew"><div class="impnewttl">${ic("plus")} Neue Venue</div>
         <div class="row"><input class="in" data-irf="nname" placeholder="Name der Halle *" value="${esc(r.guess.name)}"><input class="in" data-irf="ncity" placeholder="Stadt *" value="${esc(r.guess.city)}"></div>
         <input class="in" data-irf="naddr" placeholder="Adresse * (Straße und Hausnummer)" value="${esc(r.guess.address||"")}" style="margin-top:6px">
-        <div class="impgeo">${r.guess.lat!=null?`<span class="ok">✓ Kartenpunkt: ${esc(r.guess.address||[r.guess.name,r.guess.city].filter(Boolean).join(", "))}</span>`:`<span class="no">Noch kein genauer Kartenpunkt – wird beim Speichern gesucht</span>`}<button type="button" class="btn sm" data-irgeo="${i}">${ic("search")} Genau finden</button></div>
+        <div class="impgeo">${r.guess.lat!=null?`<span class="ok">✓ Kartenpunkt: ${esc(r.guess.address||[r.guess.name,r.guess.city].filter(Boolean).join(", "))}</span>`:`<span class="no">Noch kein genauer Kartenpunkt – wird beim Speichern gesucht (Straße eintragen hilft)</span>`}<button type="button" class="btn sm" data-irgeo="${i}">${ic("search")} Genau finden</button></div>
         ${r.geoRes?`<div class="impfind">${r.geoRes}</div>`:""}
         ${sameCity.length?`<button type="button" class="btn sm v" data-irall="${i}" style="margin-top:8px">${ic("check")} Auch für ${sameCity.length} weitere${sameCity.length>1?"":"n"} Termin${sameCity.length>1?"e":""} in ${esc(r.guess.city)} übernehmen</button>`:""}
         ${(()=>{const n=ok.filter(o=>o.sel===-3&&o.link===i).length;return n?`<small class="impok">✓ Wird auch für ${n} weitere${n>1?"":"n"} Termin${n>1?"e":""} verwendet</small>`:""})()}</div>`
@@ -1530,7 +1536,7 @@ document.addEventListener("click",async e=>{
     if(!r.guess.name||!r.guess.city){toast("Bitte Name und Stadt eintragen");return}
     b.disabled=true;b.textContent="Suche …";r.geoRes=await impGeoHtml(i);renderImport()}
   else if(e.target.closest("[data-irgp]")){const b=e.target.closest("[data-irgp]");const r=importRows[+b.dataset.irgp];const x=(r._geo||[])[+b.dataset.k];if(!x)return;
-    Object.assign(r.guess,{lat:x.lat,lng:x.lng,address:x.address||r.guess.address,country:x.country||r.guess.country,city:x.city||r.guess.city});r.geoRes=null;renderImport();toast("Kartenpunkt übernommen")}
+    Object.assign(r.guess,{lat:x.lat,lng:x.lng,address:hasStreet(r.guess.address)?r.guess.address:(x.address||r.guess.address),country:x.country||r.guess.country,city:x.city||r.guess.city});r.geoRes=null;renderImport();toast("Kartenpunkt übernommen")}
   else if(pk){const i=+pk.dataset.irpick;const r=importRows[i];const x=r._found[+pk.dataset.k];if(!x)return;
     r.cands=[{p:x.p,score:9,nameHit:true},...r.cands.filter(c=>c.p!==x.p)].slice(0,6);r.sel=0;r.unsure=false;r.find=null;renderImport();toast("Halle übernommen")}
 });
@@ -1583,14 +1589,15 @@ async function saveImportInner(production){
       if(!v){const g=r.guess;
         if(g.lat==null){const btn=document.querySelector('[data-act="impSave"]');if(btn)btn.textContent=`Suche Kartenpunkt für ${name} …`;
           const res=await impGeoSearch({name,city,address:g.address});const m0=findCity(city);
-          const hit=res.find(x=>!m0||distKm(m0,x)<40);if(hit)Object.assign(g,{lat:hit.lat,lng:hit.lng,address:g.address||hit.address,country:g.country||hit.country});}
+          const hit=res.find(x=>!m0||distKm(m0,x)<40);if(hit)Object.assign(g,{lat:hit.lat,lng:hit.lng,address:hasStreet(g.address)?g.address:(hit.address||g.address),country:g.country||hit.country});}
+        if(g.lat!=null&&!hasStreet(g.address)){try{const rg=await withTimeout(reverseGeocode(g.lat,g.lng),5000);if(hasStreet(rg.address))g.address=rg.address}catch(_){}}
         const m=findCity(city);
         // gleiche Halle schon vorhanden (anderer Schreibweise, gleicher Punkt)? Dann die nehmen
         // (nur wenn auch der Name ähnlich ist – Porsche-Arena und Schleyer-Halle liegen z. B. nur 100 m auseinander)
         const words=s=>norm(s).split(/[^a-z0-9]+/).filter(w=>w.length>=4&&!["arena","halle","hall","stadion","theater","club","the"].includes(w));
         const similar=(x)=>{const A=words(x.name),B=words(name);return norm(x.name).includes(norm(name))||norm(name).includes(norm(x.name))||A.some(w=>B.includes(w))};
         if(g.lat!=null)v=known().find(x=>x.lat!=null&&isFinite(x.lat)&&x.coordSrc!=="list"&&distKm(x,{lat:g.lat,lng:g.lng})<0.3&&similar(x));
-        if(!v&&!(g.address||"").trim()){noAddr.push(name);continue}
+        if(!v&&(g.lat==null||!hasStreet(g.address))){noAddr.push(name);continue}
         if(!v)v={id:uid(),name,city:m?m.city:city,country:g.country||(m?m.country:"Deutschland"),address:(g.address||"").trim(),notes:"",gigs:[],
            lat:g.lat!=null?g.lat:(m?m.lat:null),lng:g.lng!=null?g.lng:(m?m.lng:null),coordSrc:g.lat!=null?"geo":(m?"list":undefined),createdAt:Date.now()}}}
     v={...v,gigs:[...(v.gigs||[])]};
@@ -1598,7 +1605,7 @@ async function saveImportInner(production){
     v.gigs.push({id:uid(),date:r.date,production,note:"",kind,with:crew});added++;changed.set(v.id,v);
   }
   if(bad.length){toast(`Bei ${bad.length} Zeile(n) fehlt Hallenname oder Stadt`);return}
-  if(noAddr.length){const u=[...new Set(noAddr)];renderImport();toast(`Adresse fehlt bei: ${u.slice(0,3).join(", ")}${u.length>3?" …":""} – bitte bei der neuen Halle eintragen`);return}
+  if(noAddr.length){const u=[...new Set(noAddr)];renderImport();toast(`Genaue Adresse/Kartenpunkt fehlt bei: ${u.slice(0,3).join(", ")}${u.length>3?" …":""} – bei der neuen Halle Straße eintragen und „Kartenpunkt suchen“`);return}
   const btn=document.querySelector('[data-act="impSave"]');if(btn)btn.textContent="Speichere …";
   for(const v of changed.values()){try{await save("venues",v)}catch(_){}}
   closeSheet();setTab("venues");toast(`${added} Einsätze eingetragen${dup?` · ${dup} gab es schon`:""}`);
@@ -1904,8 +1911,9 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if
 document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle("on",b.dataset.lang===LANG));
 
 /* ---------- Version & Neuigkeiten ---------- */
-const APP_VERSION="0.9.35";
+const APP_VERSION="0.9.36";
 const CHANGELOG=[
+ {v:"0.9.36",d:"08.12.2026",items:["Neue Venues brauchen jetzt eine Adresse mit Straße und einen genauen Kartenpunkt – damit alle Hallen an der richtigen Stelle sitzen","Adresssuche funktioniert auch, wenn der Kartendienst mal ausfällt","Venue löschen direkt in der Venue"]},
  {v:"0.9.35",d:"07.12.2026",items:["Doppelte Venues: beim Anlegen fragt die App, ob du eine schon vorhandene Venue (andere Schreibweise) meinst","Doppelt angelegte Venues im Venues-Tab zusammenführen","Gewerk: Props und Kinetik (Automation), Qualifikationen: SQQ2 Level 1–3, Fachkundige für Veranstaltungsrigging","Freund-Profil schließen führt zurück zur Freundesliste"]},
  {v:"0.9.34",d:"07.12.2026",items:["Tour geschafft: beendete Touren mit Route, Shows, Städten, Ländern und Kilometern als Bild teilen – als Post oder Story","Anleitung auf den neuesten Stand gebracht","Erste Schritte: Anleitung ansehen statt Tour und Freund"]},
  {v:"0.9.33",d:"07.12.2026",items:["Alle Wege zum Eintragen gesammelt unter dem lila + (die Knöpfe im Venues-Reiter sind umgezogen)"]},
@@ -2022,7 +2030,7 @@ const HELP=[
  {i:"plus",t:"Das lila +",d:"Unten rechts ist das lila <b>+</b> – dort findest du <b>alle Wege zum Eintragen</b>: <b>Ich bin gerade hier</b>, <b>Einzelnen Einsatz nachtragen</b> (auch mehrtägig), <b>Ganze Tour einfügen</b> und <b>Viele Termine in einer Halle</b>."},
  {i:"arena",t:"Ich bin gerade hier",d:"Lila <b>+</b> → <b>Ich bin gerade hier</b>: Die App sucht über deinen Standort die Halle, in der du gerade bist, und fragt: „Venue tracken: Olympiahalle“. Mit <b>Track</b> landest du auf der Eintragsseite – Datum ist schon heute, du bestätigst nur noch die Produktion. Erlaube dafür einmal den Standortzugriff."},
  {i:"ticket",t:"Tour oder Einzeljob",d:"Beim Eintragen wählst du <b>Einzeljob</b> (gilt nur für diesen Termin) oder <b>Tour starten</b>. Eine laufende Tour steht bei jedem weiteren Eintrag automatisch drin – bis du <b>Tour vorbei</b> drückst. Deine laufende Tour siehst du auch im Profil."},
- {i:"inbox",t:"Alte Termine nachtragen",d:"Lila <b>+</b> → <b>Ganze Tour einfügen</b> – Tourdaten von Webseite, Mail oder Tourplan als Text hineinkopieren, die App erkennt Datum, Stadt und Halle (auch unter alten Hallennamen). Für einzelne Jobs: <b>Einsatz nachtragen</b> und <b>Speichern &amp; nächster</b>. Viele einzelne Termine in derselben Halle (z. B. Theater oder Hausjob): <b>Viele Termine in einer Halle</b> (oder Venue aufklappen → <b>Mehrere Termine</b>) – jede Zeile mit eigenem Datum und eigener Produktion, oder eine Liste einfügen. Legst du eine Venue an, die es (in anderer Schreibweise) schon gibt, fragt die App nach; doppelte Venues in deiner Liste kannst du im Venues-Tab zusammenführen. Datumsformate wie 15.03.2026, 03/15/26 oder „Mar 15“ werden erkannt; fehlt eine Halle, legst du sie beim Prüfen direkt an."},
+ {i:"inbox",t:"Alte Termine nachtragen",d:"Lila <b>+</b> → <b>Ganze Tour einfügen</b> – Tourdaten von Webseite, Mail oder Tourplan als Text hineinkopieren, die App erkennt Datum, Stadt und Halle (auch unter alten Hallennamen). Für einzelne Jobs: <b>Einsatz nachtragen</b> und <b>Speichern &amp; nächster</b>. Viele einzelne Termine in derselben Halle (z. B. Theater oder Hausjob): <b>Viele Termine in einer Halle</b> (oder Venue aufklappen → <b>Mehrere Termine</b>) – jede Zeile mit eigenem Datum und eigener Produktion, oder eine Liste einfügen. Neue Venues brauchen eine Adresse mit Straße und einen genauen Kartenpunkt („Genau finden“ oder „Auf Karte“). Legst du eine Venue an, die es (in anderer Schreibweise) schon gibt, fragt die App nach; doppelte Venues in deiner Liste kannst du im Venues-Tab zusammenführen. Datumsformate wie 15.03.2026, 03/15/26 oder „Mar 15“ werden erkannt; fehlt eine Halle, legst du sie beim Prüfen direkt an."},
  {i:"map",t:"Karte",d:"Lila Punkte sind deine Venues, die Zahl zeigt wie viele es in der Stadt sind. <b>Graue Punkte</b> sind Hallen, in denen du noch nicht warst – von Kollegen oder aus dem Verzeichnis großer Hallen. Beim Reinzoomen siehst du Straßen und die genaue Lage. Oben: Suche (Stadt, Venue oder ein ganzes Land – zeigt alle Venues des Landes A–Z), Kartenstil und „In der Nähe“."},
  {i:"arena",t:"Venues-Liste",d:"Alle deine Venues nach Land, sortierbar nach <b>meiste Einsätze</b> oder <b>A–Z</b>. Aufklappen zeigt jeden Einsatz; über das Personen-Symbol trägst du Kollegen auch nachträglich ein – für eine Show oder die ganze Tour. Unter <b>Produktionen</b> siehst du jede Tour und kannst sie auf der Karte anzeigen."},
  {i:"users",t:"Freunde & Mit dabei",d:"Tippe oben auf deinen Namen → <b>Freunde einladen</b> schickt deinen persönlichen Link (oder zeig den <b>QR-Code</b>), z. B. per WhatsApp. Beim Eintragen wählst du unter <b>Mit dabei</b>, wer dabei war – dein Kollege bekommt einen Hinweis und kann den Einsatz mit einem Tipp übernehmen. Jeder trägt in seiner eigenen Liste ein."},
