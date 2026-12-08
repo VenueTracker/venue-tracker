@@ -58,7 +58,9 @@ async function save(kind,obj){ // kind: places|venues
   obj={...obj,updatedAt:Date.now()};
   applyLocal(kind,"put",obj);
   const ob=lsGet(outboxKey(),[]);ob.push({kind,op:"put",id:obj.id,data:obj});lsSet(outboxKey(),ob);
-  flushOutbox();
+  const fl=flushOutbox();
+  // neue oder umbenannte Venue: Prüfstatus vom Server holen („wird geprüft · nur für dich“)
+  if(kind==="venues")Promise.resolve(fl).then(()=>setTimeout(()=>{if(typeof loadReview==="function")loadReview(true)},600));
 }
 async function remove(kind,id){
   applyLocal(kind,"del",{id});
@@ -95,11 +97,11 @@ async function fetchAll(kind){
 }
 /* ---------- Prüfstatus eigener Venues: neue Venues sehen andere erst nach Freigabe ---------- */
 let venueReview={};
-async function loadReview(){
+async function loadReview(quiet){
   try{const {data,error}=await sb.from("venues").select("id,approved,rejected").eq("user_id",state.user.id);
     if(error||!data)return;const m={};data.forEach(r=>{if(!r.approved)m[r.id]=r.rejected?"private":"pending"});
     const changed=JSON.stringify(m)!==JSON.stringify(venueReview);venueReview=m;if(changed&&tab==="venues")renderVenues()}catch(_){}
-  if(state.user.id===ADMIN_ID){try{const {data}=await sb.rpc("admin_venue_list",{q:""}).select("id").eq("approved",false).eq("rejected",false);
+  if(state.user.id===ADMIN_ID&&!quiet){try{const {data}=await sb.rpc("admin_venue_list",{q:""}).select("id").eq("approved",false).eq("rejected",false);
     const n=(data||[]).length;window._reviewCount=n;if(n&&!window._reviewToast){window._reviewToast=1;toast(`${n} neue Venue${n>1?"s":""} zu prüfen – Einstellungen → Admin: Venues`)}}catch(_){}}
 }
 const reviewTag=v=>venueReview[v.id]==="pending"?`<span class="revtag" title="Andere sehen die Venue erst, wenn sie geprüft ist">wird geprüft · nur für dich</span>`:venueReview[v.id]==="private"?`<span class="revtag">nur für dich</span>`:"";
