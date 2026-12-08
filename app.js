@@ -440,6 +440,7 @@ const PHOTON="https://photon.komoot.io";
 function photonToNomi(f){const p=f.properties||{},[lon,lat]=(f.geometry&&f.geometry.coordinates)||[];
   const a={road:p.street||"",house_number:p.housenumber||"",postcode:p.postcode||"",city:p.city||"",town:"",village:p.locality||"",county:p.county||"",state:p.state||"",country:p.country||"",country_code:(p.countrycode||"").toLowerCase()};
   if(!a.city&&p.osm_value&&/^(city|town|village)$/.test(p.osm_value))a.city=p.name||"";
+  if(!a.road&&(p.osm_key==="highway"||p.type==="street"))a.road=p.name||"";
   const disp=[p.name,a.road&&(a.road+(a.house_number?" "+a.house_number:"")),a.postcode,a.city,a.country].filter(Boolean).join(", ");
   return {lat:String(lat),lon:String(lon),name:p.name||"",display_name:disp,category:p.osm_key||"",class:p.osm_key||"",type:p.osm_value||"",address:a}}
 async function photonFor(url){
