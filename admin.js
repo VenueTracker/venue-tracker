@@ -17,7 +17,7 @@ const vaNoAddr=r=>!/\p{L}{2,}/u.test(r.address||"")||r.lat==null; // keine Stra�
 
 /* gleiche Venue bei mehreren Nutzern (gleicher Name, Ort, Punkt) = eine Zeile */
 function vaUnits(rows){const m=new Map();
-  for(const r of rows){const k=norm(r.name)+"|"+norm(r.city)+"|"+(r.lat!=null?r.lat.toFixed(4)+","+r.lng.toFixed(4):"-");
+  for(const r of rows){const k=norm(r.name)+"|"+norm(r.city)+"|"+(r.lat!=null?r.lat.toFixed(4)+","+r.lng.toFixed(4):"-")+(r.approved===false?"|p"+(r.rejected?"r":""):"");
     if(!m.has(k))m.set(k,{...r,ids:[],users:[],gigs:0});const u=m.get(k);u.ids.push(r.id);u.users.push(r.user_id===state.user.id?"du":r.username);u.gigs+=r.gigs}
   return [...m.values()]}
 async function vaLoad(q){
@@ -62,7 +62,7 @@ async function openVenueAdmin(q){
   if(!isAdmin())return;vaNotLoad();vaOkLoad();
   _va.q=q||"";_va.sel=new Set();
   openSheet("Admin: Venues",`<div class="vahead"><input class="in" id="vaQ" placeholder="Venue oder Stadt suchen …" value="${esc(_va.q)}"><button class="btn v" id="vaGo">Suchen</button></div>
-    <div class="seg" id="vaMode" style="margin:0 0 8px"><button type="button" data-va-mode="dup" class="${_va.mode==="dup"?"on":""}">Doppelte</button><button type="button" data-va-mode="addr" class="${_va.mode==="addr"?"on":""}">Ohne genaue Adresse</button><button type="button" data-va-mode="merge" class="${_va.mode==="merge"?"on":""}">Von Hand zusammenführen</button></div>
+    <div class="seg" id="vaMode" style="margin:0 0 8px"><button type="button" data-va-mode="dup" class="${_va.mode==="dup"?"on":""}">Doppelte</button><button type="button" data-va-mode="addr" class="${_va.mode==="addr"?"on":""}">Ohne genaue Adresse</button><button type="button" data-va-mode="merge" class="${_va.mode==="merge"?"on":""}">Von Hand zusammenführen</button><button type="button" data-va-mode="review" class="${_va.mode==="review"?"on":""}">Zu prüfen${window._reviewCount?` (${window._reviewCount})`:""}</button></div>
     <div class="vasort"><label class="f" style="margin:0">Sortieren</label><select class="in" id="vaSort">
       <option value="rel" ${_va.sort==="rel"?"selected":""}>Relevanz (meiste Einsätze/Nutzer)</option>
       <option value="user" ${_va.sort==="user"?"selected":""}>Angelegt von (Nutzer A–Z)</option>
@@ -80,6 +80,20 @@ async function openVenueAdmin(q){
 }
 function vaRender(){
   const rows=_va.rows;const body=$("#vaBody");if(!body)return;
+  if(_va.mode==="review"){
+    if(rows.length&&!("approved" in rows[0])){$("#vaInfo").textContent="Bitte zuerst supabase/venue_review.sql in Supabase ausführen.";body.innerHTML="";return}
+    const pend=vaUnits(rows.filter(r=>r.approved===false&&!r.rejected)).sort(vaCmp[_va.sort]||vaCmp.rel);
+    const okUnits=vaUnits(rows.filter(r=>r.approved!==false));
+    window._reviewCount=pend.reduce((n,u)=>n+u.ids.length,0);
+    $("#vaInfo").textContent=pend.length?`${pend.length} neue Venue${pend.length>1?"s":""} warten auf Prüfung. Erst nach „Freigeben“ sehen andere Nutzer sie.`:"Nichts zu prüfen. 🎉";
+    _va.review=pend;
+    body.innerHTML=pend.map((u,i)=>{const sim=okUnits.filter(o=>isDupVenue(u,o)).sort((a,b)=>b.gigs-a.gigs).slice(0,3);
+      return `<div class="vagroup"><div class="varow" style="border:0"><span class="vat"><b>${esc(u.name)}</b><small>${esc([u.address,u.city,u.country].filter(Boolean).join(", "))} · ${u.gigs}× · ${vaWho(u)}${u.lat==null?" · ohne Punkt":""}</small></span>
+        ${u.lat!=null?`<a class="btn sm" target="_blank" rel="noopener" href="https://www.openstreetmap.org/?mlat=${u.lat}&mlon=${u.lng}#map=17/${u.lat}/${u.lng}">Karte</a>`:""}</div>
+        ${sim.length?`<p class="hint" style="margin:2px 0 6px">⚠️ Gibt es vermutlich schon:</p>${sim.map(o=>`<div class="varow"><span class="vat"><b>${esc(o.name)}</b><small>${esc(o.city)} · ${o.gigs}× · ${vaWho(o)}</small></span><button type="button" class="btn sm v" data-va-rmerge="${i}" data-o="${esc(o.ids[0])}">Zusammenführen</button></div>`).join("")}`:""}
+        <div class="formbtns"><button type="button" class="btn sm" data-va-reject="${i}">Ablehnen</button><button type="button" class="btn sm" data-va-edit="${esc(u.ids[0])}">Bearbeiten</button><button type="button" class="btn sm v" data-va-approve="${i}">Freigeben</button></div></div>`}).join("");
+    return;
+  }
   if(_va.mode==="merge"){
     const q=norm(($("#vaQ")||{value:""}).value.trim());const qw=q.split(/\s+/).filter(Boolean);
     const inB=u=>_va.basket.some(b=>b.ids[0]===u.ids[0]);
@@ -185,6 +199,11 @@ document.addEventListener("click",e=>{
     const off=k==="sel"?[]:[...document.querySelectorAll(`.vagroup[data-g="${k}"] [data-va-sel]:not(:checked)`)].flatMap(x=>x.dataset.vaSel.split(","));
     vaMerge(vaUnits(_va.rows.filter(r=>ids.includes(r.id))),off);return}
   const sk=t.closest("[data-va-skip]");if(sk){const g=_va.groups&&_va.groups[+sk.dataset.vaSkip];if(g){const ids=g.flatMap(r=>r.ids);vaMarkDifferent(ids,ids)}sk.closest(".vagroup").remove();return}
+  const ap=t.closest("[data-va-approve],[data-va-reject]");if(ap){const ok=!!ap.dataset.vaApprove;const u=_va.review&&_va.review[+(ap.dataset.vaApprove||ap.dataset.vaReject)];if(!u)return;
+    ap.disabled=true;sb.rpc("admin_venue_review",{p_ids:u.ids,p_ok:ok}).then(({error})=>{if(error){toast("Fehler: "+error.message);ap.disabled=false;return}
+      toast(ok?`„${u.name}“ freigegeben – jetzt für alle sichtbar`:`„${u.name}“ abgelehnt – bleibt nur beim Nutzer`);
+      u.ids.forEach(id=>{const r=_va.rows.find(x=>x.id===id);if(r){r.approved=ok;r.rejected=!ok}});vaRender()});return}
+  const rmg=t.closest("[data-va-rmerge]");if(rmg){const u=_va.review[+rmg.dataset.vaRmerge];const o=vaUnits(_va.rows.filter(r=>r.approved!==false)).find(x=>x.ids[0]===rmg.dataset.o);if(u&&o)vaMerge([o,u]);return}
   const ad2=t.closest("[data-va-add]");if(ad2){const u=vaUnits(_va.rows).find(x=>x.ids[0]===ad2.dataset.vaAdd);if(u)_va.basket.push(u);vaRender();return}
   const rm=t.closest("[data-va-rem]");if(rm){_va.basket=_va.basket.filter(x=>x.ids[0]!==rm.dataset.vaRem);vaRender();return}
   if(t.closest("[data-va-bclear]")){_va.basket=[];vaRender();return}

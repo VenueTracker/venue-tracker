@@ -848,3 +848,5 @@ details.more>summary{cursor:pointer;color:var(--muted);font-size:13.5px;font-wei
 .vasort{display:flex;align-items:center;gap:8px;margin:0 0 8px}.vasort .in{flex:1}
 .vabasket{background:rgba(143,91,255,.12)}
 .adminmsg p{margin:0 0 10px;line-height:1.5}.adminmsg ul{margin:0 0 12px;padding-left:20px}.adminmsg li{margin:0 0 8px;line-height:1.45}
+.revtag{display:inline-block;margin-left:6px;font-size:10.5px;font-weight:700;color:#ffb86b;background:rgba(255,159,67,.14);border:1px solid rgba(255,159,67,.35);border-radius:10px;padding:1px 7px;vertical-align:2px}
+.revcount{display:inline-grid;place-items:center;min-width:20px;height:20px;border-radius:10px;background:#e5484d;color:#fff;font-size:12px;font-weight:800;margin-left:4px;padding:0 5px}

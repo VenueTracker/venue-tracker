@@ -93,6 +93,16 @@ async function fetchAll(kind){
   }
   return out;
 }
+/* ---------- Prüfstatus eigener Venues: neue Venues sehen andere erst nach Freigabe ---------- */
+let venueReview={};
+async function loadReview(){
+  try{const {data,error}=await sb.from("venues").select("id,approved,rejected").eq("user_id",state.user.id);
+    if(error||!data)return;const m={};data.forEach(r=>{if(!r.approved)m[r.id]=r.rejected?"private":"pending"});
+    const changed=JSON.stringify(m)!==JSON.stringify(venueReview);venueReview=m;if(changed&&tab==="venues")renderVenues()}catch(_){}
+  if(state.user.id===ADMIN_ID){try{const {data}=await sb.rpc("admin_venue_list",{q:""}).select("id").eq("approved",false).eq("rejected",false);
+    const n=(data||[]).length;window._reviewCount=n;if(n&&!window._reviewToast){window._reviewToast=1;toast(`${n} neue Venue${n>1?"s":""} zu prüfen – Einstellungen → Admin: Venues`)}}catch(_){}}
+}
+const reviewTag=v=>venueReview[v.id]==="pending"?`<span class="revtag" title="Andere sehen die Venue erst, wenn sie geprüft ist">wird geprüft · nur für dich</span>`:venueReview[v.id]==="private"?`<span class="revtag">nur für dich</span>`:"";
 /* ---------- Venues der Kollegen (nur Name & Ort, keine Einsätze) ---------- */
 // Kommt aus der Datenbank-Ansicht public.venue_catalog. Fehlt sie noch, bleibt die Liste einfach leer.
 async function loadCatalog(){
@@ -160,7 +170,7 @@ async function loadAll(){
     await flushOutbox();
     const [p,v]=await Promise.all([fetchAll("places"),fetchAll("venues")]);
     state.places=p;state.venues=v;window._dataLoaded=true;cacheSave();renderAll();countStatus();
-    loadCatalog();loadDirectory();
+    loadCatalog();loadDirectory();loadReview();
   }catch(e){console.warn(e);setStatus(/permission|denied|42501/i.test((e&&(e.message||e.code))||"")?"Keine Datenbank-Rechte – siehe Chat-Anleitung":"Server nicht erreichbar – zeige gespeicherte Daten",true)}
 }
 
@@ -620,7 +630,7 @@ function venueRow(v,inCity){
   // Inhalt (Einsätze, Formular) erst beim Aufklappen bauen – sonst entstehen bei 100+ Venues über 10.000 DOM-Elemente
   return `<details class="venue" data-vid="${v.id}" ${isOpen?"open":""}><summary>
     <div class="ico ${s.count?"":"empty"}" style="background:${s.count?"#7b3fd11f":"rgba(255,255,255,.06)"}">${ic("arena")}</div>
-    <span class="t" style="flex:1;min-width:0"><b>${esc(v.name)}</b><small style="display:block;color:var(--muted);font-size:12px">${inCity?"":esc(v.city)}${!inCity&&s.count?" · ":""}${s.count?Object.keys(s.prods).length+" Produktion"+(Object.keys(s.prods).length>1?"en":""):""}</small></span>
+    <span class="t" style="flex:1;min-width:0"><b>${esc(v.name)}</b>${reviewTag(v)}<small style="display:block;color:var(--muted);font-size:12px">${inCity?"":esc(v.city)}${!inCity&&s.count?" · ":""}${s.count?Object.keys(s.prods).length+" Produktion"+(Object.keys(s.prods).length>1?"en":""):""}</small></span>
     <span class="badge v">${s.count}×</span></summary>
     <div class="vbody">${isOpen?venueBodyInner(v):""}</div></details>`;
 }
@@ -1790,7 +1800,7 @@ $("#settingsBtn").onclick=()=>{
     ${recapEntryHtml()}
     <div class="secttl">Konto</div>
     <div class="formbtns" style="margin:0 0 6px"><button class="btn" data-act="changeName">Benutzernamen ändern</button><button class="btn" data-act="openFriends">${ic("users")} Freunde</button></div>
-    ${state.user&&state.user.id===ADMIN_ID?`<div class="formbtns" style="margin:0 0 6px"><button class="btn" data-act="fbInbox">${ic("inbox")} Feedback-Postfach</button><button class="btn" data-act="venueAdmin">${ic("arena")} Admin: Venues</button></div>`:""}
+    ${state.user&&state.user.id===ADMIN_ID?`<div class="formbtns" style="margin:0 0 6px"><button class="btn" data-act="fbInbox">${ic("inbox")} Feedback-Postfach</button><button class="btn" data-act="venueAdmin">${ic("arena")} Admin: Venues${window._reviewCount?` <span class="revcount">${window._reviewCount}</span>`:""}</button></div>`:""}
     <details class="more"><summary>Mehr: Backup, App installieren</summary>
     <div class="secttl">Backup-Datei einspielen</div>
     <p class="hint">Füge hier die Daten aus deinem alten Tour-Atlas ein (Text kopieren & einfügen) oder wähle eine Backup-Datei.</p>
@@ -1961,8 +1971,9 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if
 document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle("on",b.dataset.lang===LANG));
 
 /* ---------- Version & Neuigkeiten ---------- */
-const APP_VERSION="0.9.36";
+const APP_VERSION="0.9.37";
 const CHANGELOG=[
+ {v:"0.9.37",d:"08.12.2026",items:["Neue Venues kannst du sofort nutzen – für alle anderen erscheinen sie, sobald sie geprüft sind. So bleibt die gemeinsame Karte sauber","Vorschläge finden Hallen jetzt auch in anderer Wortreihenfolge („Stadthalle Wien“ → „Wiener Stadthalle“)"]},
  {v:"0.9.36",d:"08.12.2026",items:["Neue Venues brauchen jetzt eine Adresse mit Straße und einen genauen Kartenpunkt – damit alle Hallen an der richtigen Stelle sitzen","Adresssuche funktioniert auch, wenn der Kartendienst mal ausfällt","Venue löschen direkt in der Venue"]},
  {v:"0.9.35",d:"07.12.2026",items:["Doppelte Venues: beim Anlegen fragt die App, ob du eine schon vorhandene Venue (andere Schreibweise) meinst","Doppelt angelegte Venues im Venues-Tab zusammenführen","Gewerk: Props und Kinetik (Automation), Qualifikationen: SQQ2 Level 1–3, Fachkundige für Veranstaltungsrigging","Freund-Profil schließen führt zurück zur Freundesliste"]},
  {v:"0.9.34",d:"07.12.2026",items:["Tour geschafft: beendete Touren mit Route, Shows, Städten, Ländern und Kilometern als Bild teilen – als Post oder Story","Anleitung auf den neuesten Stand gebracht","Erste Schritte: Anleitung ansehen statt Tour und Freund"]},
@@ -2080,7 +2091,7 @@ const HELP=[
  {i:"plus",t:"Das lila +",d:"Unten rechts ist das lila <b>+</b> – dort findest du <b>alle Wege zum Eintragen</b>: <b>Ich bin gerade hier</b>, <b>Einzelnen Einsatz nachtragen</b> (auch mehrtägig), <b>Ganze Tour einfügen</b> und <b>Viele Termine in einer Halle</b>."},
  {i:"arena",t:"Ich bin gerade hier",d:"Lila <b>+</b> → <b>Ich bin gerade hier</b>: Die App sucht über deinen Standort die Halle, in der du gerade bist, und fragt: „Venue tracken: Olympiahalle“. Mit <b>Track</b> landest du auf der Eintragsseite – Datum ist schon heute, du bestätigst nur noch die Produktion. Erlaube dafür einmal den Standortzugriff."},
  {i:"ticket",t:"Tour oder Einzeljob",d:"Beim Eintragen wählst du <b>Einzeljob</b> (gilt nur für diesen Termin) oder <b>Tour starten</b>. Eine laufende Tour steht bei jedem weiteren Eintrag automatisch drin – bis du <b>Tour vorbei</b> drückst. Deine laufende Tour siehst du auch im Profil."},
- {i:"inbox",t:"Alte Termine nachtragen",d:"Lila <b>+</b> → <b>Ganze Tour einfügen</b> – Tourdaten von Webseite, Mail oder Tourplan als Text hineinkopieren, die App erkennt Datum, Stadt und Halle (auch unter alten Hallennamen). Für einzelne Jobs: <b>Einsatz nachtragen</b> und <b>Speichern &amp; nächster</b>. Viele einzelne Termine in derselben Halle (z. B. Theater oder Hausjob): <b>Viele Termine in einer Halle</b> (oder Venue aufklappen → <b>Mehrere Termine</b>) – jede Zeile mit eigenem Datum und eigener Produktion, oder eine Liste einfügen. Neue Venues brauchen eine Adresse mit Straße und einen genauen Kartenpunkt („Genau finden“ oder „Auf Karte“). Legst du eine Venue an, die es (in anderer Schreibweise) schon gibt, fragt die App nach; doppelte Venues in deiner Liste kannst du im Venues-Tab zusammenführen. Datumsformate wie 15.03.2026, 03/15/26 oder „Mar 15“ werden erkannt; fehlt eine Halle, legst du sie beim Prüfen direkt an."},
+ {i:"inbox",t:"Alte Termine nachtragen",d:"Lila <b>+</b> → <b>Ganze Tour einfügen</b> – Tourdaten von Webseite, Mail oder Tourplan als Text hineinkopieren, die App erkennt Datum, Stadt und Halle (auch unter alten Hallennamen). Für einzelne Jobs: <b>Einsatz nachtragen</b> und <b>Speichern &amp; nächster</b>. Viele einzelne Termine in derselben Halle (z. B. Theater oder Hausjob): <b>Viele Termine in einer Halle</b> (oder Venue aufklappen → <b>Mehrere Termine</b>) – jede Zeile mit eigenem Datum und eigener Produktion, oder eine Liste einfügen. Neue Venues kannst du sofort nutzen; für alle anderen erscheinen sie erst, wenn sie geprüft sind (Schutz vor falschen Einträgen). Neue Venues brauchen eine Adresse mit Straße und einen genauen Kartenpunkt („Genau finden“ oder „Auf Karte“). Legst du eine Venue an, die es (in anderer Schreibweise) schon gibt, fragt die App nach; doppelte Venues in deiner Liste kannst du im Venues-Tab zusammenführen. Datumsformate wie 15.03.2026, 03/15/26 oder „Mar 15“ werden erkannt; fehlt eine Halle, legst du sie beim Prüfen direkt an."},
  {i:"map",t:"Karte",d:"Lila Punkte sind deine Venues, die Zahl zeigt wie viele es in der Stadt sind. <b>Graue Punkte</b> sind Hallen, in denen du noch nicht warst – von Kollegen oder aus dem Verzeichnis großer Hallen. Beim Reinzoomen siehst du Straßen und die genaue Lage. Oben: Suche (Stadt, Venue oder ein ganzes Land – zeigt alle Venues des Landes A–Z), Kartenstil und „In der Nähe“."},
  {i:"arena",t:"Venues-Liste",d:"Alle deine Venues nach Land, sortierbar nach <b>meiste Einsätze</b> oder <b>A–Z</b>. Aufklappen zeigt jeden Einsatz; über das Personen-Symbol trägst du Kollegen auch nachträglich ein – für eine Show oder die ganze Tour. Unter <b>Produktionen</b> siehst du jede Tour und kannst sie auf der Karte anzeigen."},
  {i:"users",t:"Freunde & Mit dabei",d:"Tippe oben auf deinen Namen → <b>Freunde einladen</b> schickt deinen persönlichen Link (oder zeig den <b>QR-Code</b>), z. B. per WhatsApp. Beim Eintragen wählst du unter <b>Mit dabei</b>, wer dabei war – dein Kollege bekommt einen Hinweis und kann den Einsatz mit einem Tipp übernehmen. Jeder trägt in seiner eigenen Liste ein."},
