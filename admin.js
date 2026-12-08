@@ -3,6 +3,11 @@ const isAdmin=()=>!!(state.user&&state.user.id===ADMIN_ID);
 let _va={rows:[],q:"",sel:new Set(),loading:false,mode:"dup"};
 const vaNoAddr=r=>!/[a-zäöüß]/i.test(r.address||"")||r.lat==null; // keine Straße (leer oder nur PLZ) oder kein Kartenpunkt
 
+/* gleiche Venue bei mehreren Nutzern (gleicher Name, Ort, Punkt) = eine Zeile */
+function vaUnits(rows){const m=new Map();
+  for(const r of rows){const k=norm(r.name)+"|"+norm(r.city)+"|"+(r.lat!=null?r.lat.toFixed(4)+","+r.lng.toFixed(4):"-");
+    if(!m.has(k))m.set(k,{...r,ids:[],users:[],gigs:0});const u=m.get(k);u.ids.push(r.id);u.users.push(r.user_id===state.user.id?"du":r.username);u.gigs+=r.gigs}
+  return [...m.values()]}
 async function vaLoad(q){
   const out=[];let from=0;
   for(;;){const {data,error}=await sb.rpc("admin_venue_list",{q:q||""}).order("id").range(from,from+999);
@@ -12,27 +17,32 @@ async function vaLoad(q){
 // Paare, die der Admin als „verschieden“ markiert hat (auch: beim Zusammenführen abgewählte)
 const vaPair=(a,b)=>a<b?a+"|"+b:b+"|"+a;
 let _vaNot=new Set(lsGet("vt-vanot",[]));
-function vaMarkDifferent(idsA,idsB){idsA.forEach(a=>idsB.forEach(b=>{if(a!==b)_vaNot.add(vaPair(a,b))}));lsSet("vt-vanot",[..._vaNot])}
-function vaGroups(rows){
+function vaNotLoad(){try{const m=(state.user&&state.user.user_metadata&&state.user.user_metadata.va_not)||[];m.forEach(x=>_vaNot.add(x))}catch(_){}}
+function vaMarkDifferent(idsA,idsB){idsA.forEach(a=>idsB.forEach(b=>{if(a!==b)_vaNot.add(vaPair(a,b))}));const arr=[..._vaNot];lsSet("vt-vanot",arr);
+  // geräteübergreifend merken (Handy + Rechner)
+  sb.auth.updateUser({data:{va_not:arr}}).then(({data})=>{if(data&&data.user)state.user={...state.user,user_metadata:data.user.user_metadata}}).catch(()=>{})}
+const vaNotPair=(a,b)=>a.ids.some(x=>b.ids.some(y=>_vaNot.has(vaPair(x,y))));
+function vaGroups(rows0){const rows=vaUnits(rows0);
   // nur innerhalb derselben Stadt bzw. derselben ~5-km-Zelle vergleichen
   const buckets=new Map();const put=(k,r)=>{if(!buckets.has(k))buckets.set(k,[]);buckets.get(k).push(r)};
   rows.forEach(r=>{if(r.city)put("c:"+norm(r.city),r);if(r.lat!=null)put("g:"+Math.floor(r.lat*20)+":"+Math.floor(r.lng*20),r)});
   const parent=new Map(rows.map(r=>[r.id,r.id]));const find=x=>{while(parent.get(x)!==x){parent.set(x,parent.get(parent.get(x)));x=parent.get(x)}return x};
   for(const list of buckets.values()){if(list.length<2||list.length>400)continue;
     for(let i=0;i<list.length;i++)for(let j=i+1;j<list.length;j++){const a=list[i],b=list[j];
-      if(find(a.id)===find(b.id)||_vaNot.has(vaPair(a.id,b.id)))continue;
+      if(find(a.id)===find(b.id)||vaNotPair(a,b))continue;
       if(norm(a.name)===norm(b.name)&&norm(a.city)===norm(b.city)&&a.lat!=null&&b.lat!=null&&distKm(a,b)<0.15)continue; // schon einheitlich
       if(isDupVenue(a,b))parent.set(find(a.id),find(b.id))}}
   const g=new Map();rows.forEach(r=>{const k=find(r.id);if(!g.has(k))g.set(k,[]);g.get(k).push(r)});
-  return [...g.values()].filter(l=>l.length>1&&new Set(l.map(r=>norm(r.name)+"|"+norm(r.city))).size>1)
+  return [...g.values()].filter(l=>l.length>1)
     .sort((a,b)=>b.length-a.length||a[0].name.localeCompare(b[0].name,"de"));
 }
-const vaRow=(r,checked)=>`<label class="varow"><input type="checkbox" data-va-sel="${esc(r.id)}" ${checked?"checked":""}>
-  <span class="vat"><b>${esc(r.name||"–")}</b><small>${esc([r.city,r.country].filter(Boolean).join(", "))} · ${r.gigs}× · ${r.user_id===state.user.id?"du":esc(r.username)}${r.lat==null?" · ohne Punkt":""}</small></span>
+const vaWho=u=>u.users.length>3?`${u.users.length} Nutzer`:esc(u.users.join(", "));
+const vaRow=(r,checked)=>`<label class="varow"><input type="checkbox" data-va-sel="${esc(r.ids.join(","))}" ${checked?"checked":""}>
+  <span class="vat"><b>${esc(r.name||"–")}</b><small>${esc([r.city,r.country].filter(Boolean).join(", "))} · ${r.gigs}× · ${vaWho(r)}${r.lat==null?" · ohne Punkt":""}</small></span>
   <button type="button" class="btn sm" data-va-edit="${esc(r.id)}">Bearbeiten</button></label>`;
 
 async function openVenueAdmin(q){
-  if(!isAdmin())return;
+  if(!isAdmin())return;vaNotLoad();
   _va.q=q||"";_va.sel=new Set();
   openSheet("Admin: Venues",`<div class="vahead"><input class="in" id="vaQ" placeholder="Venue oder Stadt suchen …" value="${esc(_va.q)}"><button class="btn v" id="vaGo">Suchen</button></div>
     <div class="seg" id="vaMode" style="margin:0 0 8px"><button type="button" data-va-mode="dup" class="${_va.mode==="dup"?"on":""}">Doppelte</button><button type="button" data-va-mode="addr" class="${_va.mode==="addr"?"on":""}">Ohne genaue Adresse</button></div>
@@ -46,7 +56,7 @@ async function openVenueAdmin(q){
 function vaRender(){
   const rows=_va.rows;const body=$("#vaBody");if(!body)return;
   if(!_va.q&&_va.mode==="addr"){
-    const list=rows.filter(vaNoAddr).sort((a,b)=>b.gigs-a.gigs||a.name.localeCompare(b.name,"de"));
+    const list=vaUnits(rows.filter(vaNoAddr)).sort((a,b)=>b.gigs-a.gigs||a.name.localeCompare(b.name,"de"));
     $("#vaInfo").textContent=`${list.length} von ${rows.length} Venues ohne genaue Adresse oder ohne Kartenpunkt · „Bearbeiten“ sucht die Adresse gleich mit`;
     body.innerHTML=list.length?list.slice(0,300).map(r=>vaRow(r,false)).join("")+(list.length>300?`<p class="hint">… und ${list.length-300} weitere – über die Suche findest du sie.</p>`:""):`<div class="empty">Alle Venues haben eine Adresse. 🎉</div>`;
     return;
@@ -60,20 +70,21 @@ function vaRender(){
     _va.groups=groups;
   }else{
     $("#vaInfo").textContent=`${rows.length} Treffer · Häkchen setzen und zusammenführen`;
-    body.innerHTML=rows.length?rows.sort((a,b)=>a.name.localeCompare(b.name,"de")||a.city.localeCompare(b.city,"de")).map(r=>vaRow(r,_va.sel.has(r.id))).join("")
+    const us=vaUnits(rows);
+    body.innerHTML=us.length?us.sort((a,b)=>a.name.localeCompare(b.name,"de")||a.city.localeCompare(b.city,"de")).map(r=>vaRow(r,r.ids.every(x=>_va.sel.has(x)))).join("")
       +`<div class="formbtns" style="margin-top:10px"><button class="btn v" data-va-merge="sel">Ausgewählte zusammenführen</button></div>`:`<div class="empty">Nichts gefunden.</div>`;
   }
 }
-async function vaMerge(list,off){
-  if(list.length<2){toast("Mindestens zwei Venues auswählen");return}
+async function vaMerge(list,off){ // list: Zeilen (Units mit ids)
+  if(list.length<2){toast("Mindestens zwei verschiedene Venues auswählen");return}
   const master=await dupChoice("Welche Schreibweise soll bleiben?",
     "Alle ausgewählten Venues bekommen Name, Ort und Kartenpunkt dieser Venue. Die Einsätze bleiben bei den jeweiligen Nutzern; hat jemand die Venue doppelt, werden seine Einsätze in eine übernommen.",
-    list,r=>`${r.gigs}× · ${r.user_id===state.user.id?"du":r.username}${r.lat==null?" · ohne Punkt":""}`,"Abbrechen","Behalten");
+    list,r=>`${r.gigs}× · ${r.users?r.users.length>3?r.users.length+" Nutzer":r.users.join(", "):r.username}${r.lat==null?" · ohne Punkt":""}`,"Abbrechen","Behalten");
   if(!master)return;
-  const others=list.filter(r=>r.id!==master.id).map(r=>r.id);
-  const {data,error}=await sb.rpc("admin_venue_merge",{p_master:master.id,p_others:others});
+  const others=list.flatMap(u=>u.ids).filter(x=>x!==master.ids[0]);
+  const {data,error}=await sb.rpc("admin_venue_merge",{p_master:master.ids[0],p_others:others});
   if(error){toast("Fehler: "+error.message);return}
-  if(off&&off.length)vaMarkDifferent(off,list.map(r=>r.id)); // abgewählte gehören nicht dazu – nicht wieder vorschlagen
+  if(off&&off.length)vaMarkDifferent(off,list.flatMap(u=>u.ids)); // abgewählte gehören nicht dazu – nicht wieder vorschlagen
   toast(`Zusammengeführt: ${data&&data.renamed||0} angeglichen${data&&data.removed?`, ${data.removed} doppelte entfernt`:""}`);
   await vaAfterChange();
 }
@@ -83,9 +94,10 @@ async function vaAfterChange(){
   if(sheetMode==="vadmin"||sheetMode==="vaedit")openVenueAdmin(_va.q);
 }
 function vaEdit(id,over){
-  const r=_va.rows.find(x=>x.id===id);if(!r)return;
+  const r0=_va.rows.find(x=>x.id===id);if(!r0)return;
+  const r=vaUnits(_va.rows).find(u=>u.ids.includes(id))||{...r0,ids:[id],users:[r0.username]};
   const f={name:r.name||"",city:r.city||"",country:r.country||"",address:r.address||"",lat:r.lat,lng:r.lng,...(over||{})};
-  openSheet("Venue bearbeiten (Admin)",`<p class="hint">Angelegt von <b>${r.user_id===state.user.id?"dir":esc(r.username)}</b> · ${r.gigs} Einsätze. Geändert werden nur Name, Ort und Kartenpunkt.</p>
+  openSheet("Venue bearbeiten (Admin)",`<p class="hint">${r.ids.length>1?`Gilt für <b>${r.ids.length} Nutzer</b> (${esc(r.users.join(", "))})`:`Angelegt von <b>${r.user_id===state.user.id?"dir":esc(r.username)}</b>`} · ${r.gigs} Einsätze. Geändert werden nur Name, Ort und Kartenpunkt.</p>
     <form id="vaForm" class="form">
       <label class="f">Name</label><input class="in" name="name" value="${esc(f.name)}">
       <div class="row"><div><label class="f">Stadt</label><input class="in" name="city" value="${esc(f.city)}"></div><div><label class="f">Land</label><input class="in" name="country" value="${esc(f.country)}"></div></div>
@@ -116,8 +128,7 @@ function vaEdit(id,over){
     if((lat==null)!==(lng==null)||(lat!=null&&(!isFinite(lat)||!isFinite(lng)||Math.abs(lat)>90||Math.abs(lng)>180))){toast("Koordinaten prüfen");return}
     const p={name:v.name.trim(),city:v.city.trim(),country:v.country.trim(),address:v.address.trim(),lat,lng};
     if(lat!=null&&(lat!==r.lat||lng!==r.lng))p.coordSrc="pick";
-    const {error}=await sb.rpc("admin_venue_update",{p_id:id,p});
-    if(error){toast("Fehler: "+error.message);return}
+    for(const vid of r.ids){const {error}=await sb.rpc("admin_venue_update",{p_id:vid,p});if(error){toast("Fehler: "+error.message);return}}
     toast("Gespeichert");await vaAfterChange()};
 }
 document.addEventListener("click",e=>{
@@ -125,11 +136,11 @@ document.addEventListener("click",e=>{
   const t=e.target;
   const ed=t.closest("[data-va-edit]");if(ed){e.preventDefault();vaEdit(ed.dataset.vaEdit);return}
   const mg=t.closest("[data-va-merge]");if(mg){const k=mg.dataset.vaMerge;
-    const ids=k==="sel"?[..._va.sel]:[...document.querySelectorAll(`.vagroup[data-g="${k}"] [data-va-sel]:checked`)].map(x=>x.dataset.vaSel);
-    const off=k==="sel"?[]:[...document.querySelectorAll(`.vagroup[data-g="${k}"] [data-va-sel]:not(:checked)`)].map(x=>x.dataset.vaSel);
-    vaMerge(_va.rows.filter(r=>ids.includes(r.id)),off);return}
-  const sk=t.closest("[data-va-skip]");if(sk){const g=_va.groups&&_va.groups[+sk.dataset.vaSkip];if(g){const ids=g.map(r=>r.id);vaMarkDifferent(ids,ids)}sk.closest(".vagroup").remove();return}
+    const ids=k==="sel"?[..._va.sel]:[...document.querySelectorAll(`.vagroup[data-g="${k}"] [data-va-sel]:checked`)].flatMap(x=>x.dataset.vaSel.split(","));
+    const off=k==="sel"?[]:[...document.querySelectorAll(`.vagroup[data-g="${k}"] [data-va-sel]:not(:checked)`)].flatMap(x=>x.dataset.vaSel.split(","));
+    vaMerge(vaUnits(_va.rows.filter(r=>ids.includes(r.id))),off);return}
+  const sk=t.closest("[data-va-skip]");if(sk){const g=_va.groups&&_va.groups[+sk.dataset.vaSkip];if(g){const ids=g.flatMap(r=>r.ids);vaMarkDifferent(ids,ids)}sk.closest(".vagroup").remove();return}
   const md=t.closest("[data-va-mode]");if(md){_va.mode=md.dataset.vaMode;document.querySelectorAll("#vaMode [data-va-mode]").forEach(b=>b.classList.toggle("on",b===md));if(_va.q){openVenueAdmin("")}else vaRender();return}
   const ad=t.closest("[data-act='venueAdmin']");if(ad){openVenueAdmin(ad.dataset.q||"")}
 });
-document.addEventListener("change",e=>{const c=e.target.closest&&e.target.closest("[data-va-sel]");if(!c)return;c.checked?_va.sel.add(c.dataset.vaSel):_va.sel.delete(c.dataset.vaSel)});
+document.addEventListener("change",e=>{const c=e.target.closest&&e.target.closest("[data-va-sel]");if(!c)return;c.dataset.vaSel.split(",").forEach(x=>c.checked?_va.sel.add(x):_va.sel.delete(x))});
