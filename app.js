@@ -99,7 +99,7 @@ async function loadCatalog(){
   const c=lsGet("vt-catalog-"+state.user.id,null);if(c&&!state.catalog.length){state.catalog=c;renderMap();renderLegend()}
   try{
     const out=[];let from=0;
-    for(;;){const {data,error}=await sb.from("venue_catalog").select("id,mine,name,city,country,address,lat,lng").range(from,from+999);
+    for(;;){const {data,error}=await sb.from("venue_catalog").select("id,mine,name,city,country,address,lat,lng").order("id").range(from,from+999); // ohne feste Reihenfolge fehlen ab 1000 Venues sonst einzelne
       if(error)throw error;out.push(...data);if(data.length<1000)break;from+=1000}
     state.catalog=out.filter(x=>!x.mine&&x.lat!=null&&x.name);lsSet("vt-catalog-"+state.user.id,state.catalog);renderMap();renderLegend();
   }catch(e){console.warn("Kollegen-Venues nicht geladen",e)}
@@ -1037,9 +1037,13 @@ function wireNameSuggest(form,f){
   inp.addEventListener("input",()=>{f._existing=null;const raw=inp.value.trim(),q=norm(raw);const my=++tok;clearTimeout(timer);
     if(q.length<3){box.innerHTML="";return}
     const hay=c=>norm([c.name,c.city,...venueAliases(c.name,c.city)].join(" "));
+    // auch „Stadthalle Wien“ → „Wiener Stadthalle“: jedes eingegebene Wort muss (als Wortanfang) vorkommen
+    const qw=q.replace(/[^a-z0-9äöüß]+/g," ").trim().split(" ").filter(w=>w.length>=2);
+    const hit=c=>{const h=hay(c);if(h.includes(q))return true;if(!qw.length)return false;const hw=h.replace(/[^a-z0-9äöüß]+/g," ").split(" ");
+      return qw.every(w=>hw.some(x=>x.startsWith(w)||(w.length>=5&&x.includes(w))))};
     const was=c=>{if(norm(c.name+" "+c.city).includes(q))return "";const a=venueAliases(c.name,c.city).find(x=>norm(x).includes(q));return a?`früher: ${a}`:""};
-    const own=state.venues.filter(v=>hay(v).includes(q)).slice(0,4).map(v=>({...v,_own:true,_was:was(v)}));
-    const hits=[...own,...otherVenues().filter(c=>hay(c).includes(q)).slice(0,5-Math.min(own.length,3)).map(c=>({...c,_was:was(c)}))];
+    const own=state.venues.filter(hit).slice(0,4).map(v=>({...v,_own:true,_was:was(v)}));
+    const hits=[...own,...otherVenues().filter(hit).slice(0,5-Math.min(own.length,3)).map(c=>({...c,_was:was(c)}))];
     const online=q.length>=4&&hits.length<4;draw(hits,online);if(!online)return;
     // Hallen, die die App noch nicht kennt (z. B. im Ausland), online suchen
     timer=setTimeout(async()=>{
