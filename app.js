@@ -356,7 +356,7 @@ async function pickZoomTo(city,country){
   if(m){setTimeout(()=>flyTo({lat:m.lat,lng:m.lng},14),60);return}
   try{const r=await withTimeout(nomiFetch(`${NOMI}/search?format=jsonv2&limit=1&accept-language=de&q=${encodeURIComponent([city,country].filter(Boolean).join(", "))}`),8000);
     const d=await r.json();const x=Array.isArray(d)&&d[0];
-    if(x&&pickCb)flyTo({lat:+x.lat,lng:+x.lon},/^(city|town|village|municipality|suburb)$/.test(x.type||x.addresstype||"")?14:13)}catch(_){}
+    if(x&&pickCb)flyTo({lat:+x.lat,lng:+x.lon},/^(city|town|village|municipality|suburb)$/.test(x.addresstype||x.type||"")?14:13)}catch(_){}
 }
 function endPick(){pickCb=null;$("#pickbar").classList.remove("on");$("#legend").style.display="";$("#mapSearch").style.visibility="";if(map)map.getContainer().style.cursor=""}
 $("#pickCancel").onclick=()=>{const cb=pickCb;endPick();if(cb)cb(null)};
