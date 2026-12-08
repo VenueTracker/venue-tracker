@@ -1,6 +1,6 @@
 /* Venue Tracker – Admin: Venues aller Nutzer bearbeiten und zusammenführen (nur ADMIN_ID; der Server prüft das ebenfalls) */
 const isAdmin=()=>!!(state.user&&state.user.id===ADMIN_ID);
-let _va={rows:[],q:"",sel:new Set(),loading:false,mode:"dup",sort:lsGet("vt-vasort","rel")};
+let _va={rows:[],q:"",sel:new Set(),loading:false,mode:"dup",basket:[],sort:lsGet("vt-vasort","rel")};
 /* Sortierung: Relevanz (Einsätze + Nutzer), angelegt von (Nutzer A–Z), Name A–Z, Stadt A–Z */
 const vaUserKey=u=>[...(u.users||[u.username||""])].map(x=>x==="du"?"MaximilianZobel":x).sort((a,b)=>a.localeCompare(b,"de"))[0]||"";
 const vaCmp={
@@ -62,7 +62,7 @@ async function openVenueAdmin(q){
   if(!isAdmin())return;vaNotLoad();vaOkLoad();
   _va.q=q||"";_va.sel=new Set();
   openSheet("Admin: Venues",`<div class="vahead"><input class="in" id="vaQ" placeholder="Venue oder Stadt suchen …" value="${esc(_va.q)}"><button class="btn v" id="vaGo">Suchen</button></div>
-    <div class="seg" id="vaMode" style="margin:0 0 8px"><button type="button" data-va-mode="dup" class="${_va.mode==="dup"?"on":""}">Doppelte</button><button type="button" data-va-mode="addr" class="${_va.mode==="addr"?"on":""}">Ohne genaue Adresse</button></div>
+    <div class="seg" id="vaMode" style="margin:0 0 8px"><button type="button" data-va-mode="dup" class="${_va.mode==="dup"?"on":""}">Doppelte</button><button type="button" data-va-mode="addr" class="${_va.mode==="addr"?"on":""}">Ohne genaue Adresse</button><button type="button" data-va-mode="merge" class="${_va.mode==="merge"?"on":""}">Von Hand zusammenführen</button></div>
     <div class="vasort"><label class="f" style="margin:0">Sortieren</label><select class="in" id="vaSort">
       <option value="rel" ${_va.sort==="rel"?"selected":""}>Relevanz (meiste Einsätze/Nutzer)</option>
       <option value="user" ${_va.sort==="user"?"selected":""}>Angelegt von (Nutzer A–Z)</option>
@@ -70,14 +70,28 @@ async function openVenueAdmin(q){
       <option value="city" ${_va.sort==="city"?"selected":""}>Stadt A–Z</option></select></div>
     <p class="hint" id="vaInfo">Lade alle Venues …</p><div id="vaBody"></div>`,"vadmin");
   $("#vaSort").onchange=e=>{_va.sort=e.target.value;lsSet("vt-vasort",_va.sort);vaRender()};
-  $("#vaGo").onclick=()=>openVenueAdmin($("#vaQ").value.trim());
-  $("#vaQ").onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();openVenueAdmin($("#vaQ").value.trim())}};
-  try{_va.rows=await vaLoad(_va.q)}catch(e){$("#vaInfo").textContent="Fehler: "+(e.message||e)+" – ist supabase/admin_venues.sql schon ausgeführt?";return}
+  const go=()=>_va.mode==="merge"?vaRender():openVenueAdmin($("#vaQ").value.trim());
+  $("#vaGo").onclick=go;
+  $("#vaQ").onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();go()}};
+  $("#vaQ").oninput=()=>{if(_va.mode==="merge")vaRender()};
+  try{_va.rows=await vaLoad(_va.mode==="merge"?"":_va.q)}catch(e){$("#vaInfo").textContent="Fehler: "+(e.message||e)+" – ist supabase/admin_venues.sql schon ausgeführt?";return}
   if(sheetMode!=="vadmin")return;
   vaRender();
 }
 function vaRender(){
   const rows=_va.rows;const body=$("#vaBody");if(!body)return;
+  if(_va.mode==="merge"){
+    const q=norm(($("#vaQ")||{value:""}).value.trim());const qw=q.split(/\s+/).filter(Boolean);
+    const inB=u=>_va.basket.some(b=>b.ids[0]===u.ids[0]);
+    const us=vaUnits(rows).filter(u=>!inB(u)&&qw.length&&qw.every(w=>norm([u.name,u.city,u.country,u.address,...u.users].join(" ")).includes(w))).sort(vaCmp[_va.sort]||vaCmp.rel).slice(0,80);
+    $("#vaInfo").textContent=_va.basket.length<2?"Such oben nach den Hallen (Name, Stadt oder Nutzer) und tippe bei jeder auf „+“. Ab zwei Hallen kannst du zusammenführen.":"Alles drin? Dann „Zusammenführen“ – du wählst danach, welche Schreibweise bleibt.";
+    const bRow=u=>`<div class="varow"><span class="vat"><b>${esc(u.name)}</b><small>${esc([u.city,u.country].filter(Boolean).join(", "))} · ${u.gigs}× · ${vaWho(u)}${u.lat==null?" · ohne Punkt":""}</small></span><button type="button" class="btn sm" data-va-rem="${esc(u.ids[0])}">✕</button></div>`;
+    const lRow=u=>`<div class="varow"><span class="vat"><b>${esc(u.name)}</b><small>${esc([u.city,u.country].filter(Boolean).join(", "))} · ${u.gigs}× · ${vaWho(u)}${u.lat==null?" · ohne Punkt":""}</small></span><button type="button" class="btn sm v" data-va-add="${esc(u.ids[0])}">+</button></div>`;
+    body.innerHTML=`<div class="vagroup vabasket"><div class="secttl" style="margin:2px 0 6px">Auswahl (${_va.basket.length})</div>${_va.basket.length?_va.basket.map(bRow).join(""):`<p class="hint" style="margin:4px 0">Noch nichts ausgewählt.</p>`}
+      <div class="formbtns"><button type="button" class="btn sm" data-va-bclear ${_va.basket.length?"":"disabled"}>Leeren</button><button type="button" class="btn sm v" data-va-bmerge ${_va.basket.length>1?"":"disabled"}>Zusammenführen</button></div></div>
+      ${qw.length?(us.length?us.map(lRow).join(""):`<div class="empty">Nichts gefunden.</div>`):""}`;
+    return;
+  }
   if(!_va.q&&_va.mode==="addr"){
     const list=vaUnits(rows.filter(r=>vaNoAddr(r)&&!_vaOk.has(r.id))).sort(vaCmp[_va.sort]||vaCmp.rel);
     $("#vaInfo").textContent=`${list.length} von ${rows.length} Venues ohne genaue Adresse oder ohne Kartenpunkt · „Bearbeiten“ sucht die Adresse gleich mit, nach „Speichern“ ist die Venue erledigt`;
@@ -108,6 +122,7 @@ async function vaMerge(list,off){ // list: Zeilen (Units mit ids)
   const {data,error}=await sb.rpc("admin_venue_merge",{p_master:master.ids[0],p_others:others});
   if(error){toast("Fehler: "+error.message);return}
   if(off&&off.length)vaMarkDifferent(off,list.flatMap(u=>u.ids)); // abgewählte gehören nicht dazu – nicht wieder vorschlagen
+  _va.basket=[];
   toast(`Zusammengeführt: ${data&&data.renamed||0} angeglichen${data&&data.removed?`, ${data.removed} doppelte entfernt`:""}`);
   await vaAfterChange();
 }
@@ -164,6 +179,10 @@ document.addEventListener("click",e=>{
     const off=k==="sel"?[]:[...document.querySelectorAll(`.vagroup[data-g="${k}"] [data-va-sel]:not(:checked)`)].flatMap(x=>x.dataset.vaSel.split(","));
     vaMerge(vaUnits(_va.rows.filter(r=>ids.includes(r.id))),off);return}
   const sk=t.closest("[data-va-skip]");if(sk){const g=_va.groups&&_va.groups[+sk.dataset.vaSkip];if(g){const ids=g.flatMap(r=>r.ids);vaMarkDifferent(ids,ids)}sk.closest(".vagroup").remove();return}
+  const ad2=t.closest("[data-va-add]");if(ad2){const u=vaUnits(_va.rows).find(x=>x.ids[0]===ad2.dataset.vaAdd);if(u)_va.basket.push(u);vaRender();return}
+  const rm=t.closest("[data-va-rem]");if(rm){_va.basket=_va.basket.filter(x=>x.ids[0]!==rm.dataset.vaRem);vaRender();return}
+  if(t.closest("[data-va-bclear]")){_va.basket=[];vaRender();return}
+  if(t.closest("[data-va-bmerge]")){const b=_va.basket.slice();vaMerge(b).then(()=>{});return}
   const md=t.closest("[data-va-mode]");if(md){_va.mode=md.dataset.vaMode;document.querySelectorAll("#vaMode [data-va-mode]").forEach(b=>b.classList.toggle("on",b===md));if(_va.q){openVenueAdmin("")}else vaRender();return}
   const ad=t.closest("[data-act='venueAdmin']");if(ad){openVenueAdmin(ad.dataset.q||"")}
 });
