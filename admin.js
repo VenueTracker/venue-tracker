@@ -136,7 +136,7 @@ async function vaMerge(list,off){ // list: Zeilen (Units mit ids)
   const {data,error}=await sb.rpc("admin_venue_merge",{p_master:master.ids[0],p_others:others});
   if(error){toast("Fehler: "+error.message);return}
   if(off&&off.length)vaMarkDifferent(off,list.flatMap(u=>u.ids)); // abgewählte gehören nicht dazu – nicht wieder vorschlagen
-  sb.rpc("admin_venue_review",{p_ids:master.ids,p_ok:true}).then(()=>{},()=>{}); // zusammengeführt = geprüft
+  try{await sb.rpc("admin_venue_review",{p_ids:master.ids,p_ok:true})}catch(_){} // zusammengeführt = geprüft
   _va.basket=[];
   toast(`Zusammengeführt: ${data&&data.renamed||0} angeglichen${data&&data.removed?`, ${data.removed} doppelte entfernt`:""}`);
   await vaAfterChange();
