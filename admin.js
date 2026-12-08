@@ -1,6 +1,7 @@
 /* Venue Tracker – Admin: Venues aller Nutzer bearbeiten und zusammenführen (nur ADMIN_ID; der Server prüft das ebenfalls) */
 const isAdmin=()=>!!(state.user&&state.user.id===ADMIN_ID);
-let _va={rows:[],q:"",sel:new Set(),loading:false};
+let _va={rows:[],q:"",sel:new Set(),loading:false,mode:"dup"};
+const vaNoAddr=r=>!/[a-zäöüß]/i.test(r.address||"")||r.lat==null; // keine Straße (leer oder nur PLZ) oder kein Kartenpunkt
 
 async function vaLoad(q){
   const out=[];let from=0;
@@ -34,6 +35,7 @@ async function openVenueAdmin(q){
   if(!isAdmin())return;
   _va.q=q||"";_va.sel=new Set();
   openSheet("Admin: Venues",`<div class="vahead"><input class="in" id="vaQ" placeholder="Venue oder Stadt suchen …" value="${esc(_va.q)}"><button class="btn v" id="vaGo">Suchen</button></div>
+    <div class="seg" id="vaMode" style="margin:0 0 8px"><button type="button" data-va-mode="dup" class="${_va.mode==="dup"?"on":""}">Doppelte</button><button type="button" data-va-mode="addr" class="${_va.mode==="addr"?"on":""}">Ohne genaue Adresse</button></div>
     <p class="hint" id="vaInfo">Lade alle Venues …</p><div id="vaBody"></div>`,"vadmin");
   $("#vaGo").onclick=()=>openVenueAdmin($("#vaQ").value.trim());
   $("#vaQ").onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();openVenueAdmin($("#vaQ").value.trim())}};
@@ -43,6 +45,12 @@ async function openVenueAdmin(q){
 }
 function vaRender(){
   const rows=_va.rows;const body=$("#vaBody");if(!body)return;
+  if(!_va.q&&_va.mode==="addr"){
+    const list=rows.filter(vaNoAddr).sort((a,b)=>b.gigs-a.gigs||a.name.localeCompare(b.name,"de"));
+    $("#vaInfo").textContent=`${list.length} von ${rows.length} Venues ohne genaue Adresse oder ohne Kartenpunkt · „Bearbeiten“ sucht die Adresse gleich mit`;
+    body.innerHTML=list.length?list.slice(0,300).map(r=>vaRow(r,false)).join("")+(list.length>300?`<p class="hint">… und ${list.length-300} weitere – über die Suche findest du sie.</p>`:""):`<div class="empty">Alle Venues haben eine Adresse. 🎉</div>`;
+    return;
+  }
   if(!_va.q){
     const groups=vaGroups(rows);
     $("#vaInfo").textContent=`${rows.length} Venues von allen Nutzern · ${groups.length} mögliche Doppelte`;
@@ -89,10 +97,11 @@ function vaEdit(id){
     </form>`,"vaedit");
   const form=$("#vaForm");
   $("#vaBack").onclick=()=>openVenueAdmin(_va.q);
+  if(vaNoAddr(r))setTimeout(()=>{const b=$("#vaGeo");if(b&&sheetMode==="vaedit")b.click()},50);
   $("#vaGeo").onclick=async()=>{const v=readForm(form);$("#vaGeoInfo").textContent="Suche …";
     try{const res=await geocode([v.name,v.address,v.city,v.country].filter(Boolean).join(", "));const x=res[0]||(await geocode([v.name,v.city].filter(Boolean).join(", ")))[0];
       if(!x){$("#vaGeoInfo").textContent="Nichts gefunden – Koordinaten von Hand eintragen.";return}
-      form.lat.value=x.lat.toFixed(6);form.lng.value=x.lng.toFixed(6);if(!form.address.value&&x.address)form.address.value=x.address;
+      form.lat.value=x.lat.toFixed(6);form.lng.value=x.lng.toFixed(6);if(x.address&&!/[a-zäöüß]/i.test(form.address.value))form.address.value=x.address;
       $("#vaGeoInfo").textContent="Gefunden: "+x.label}catch(_){$("#vaGeoInfo").textContent="Suche nicht erreichbar."}};
   form.onsubmit=async ev=>{ev.preventDefault();const v=readForm(form);
     const lat=v.lat===""?null:parseFloat(String(v.lat).replace(",",".")),lng=v.lng===""?null:parseFloat(String(v.lng).replace(",","."));
@@ -113,6 +122,7 @@ document.addEventListener("click",e=>{
     const off=k==="sel"?[]:[...document.querySelectorAll(`.vagroup[data-g="${k}"] [data-va-sel]:not(:checked)`)].map(x=>x.dataset.vaSel);
     vaMerge(_va.rows.filter(r=>ids.includes(r.id)),off);return}
   const sk=t.closest("[data-va-skip]");if(sk){const g=_va.groups&&_va.groups[+sk.dataset.vaSkip];if(g){const ids=g.map(r=>r.id);vaMarkDifferent(ids,ids)}sk.closest(".vagroup").remove();return}
+  const md=t.closest("[data-va-mode]");if(md){_va.mode=md.dataset.vaMode;document.querySelectorAll("#vaMode [data-va-mode]").forEach(b=>b.classList.toggle("on",b===md));if(_va.q){openVenueAdmin("")}else vaRender();return}
   const ad=t.closest("[data-act='venueAdmin']");if(ad){openVenueAdmin(ad.dataset.q||"")}
 });
 document.addEventListener("change",e=>{const c=e.target.closest&&e.target.closest("[data-va-sel]");if(!c)return;c.checked?_va.sel.add(c.dataset.vaSel):_va.sel.delete(c.dataset.vaSel)});
