@@ -54,7 +54,7 @@ function vaGroups(rows0){const rows=vaUnits(rows0);
     .sort((a,b)=>b.length-a.length||a[0].name.localeCompare(b[0].name,"de"));
 }
 const vaWho=u=>u.users.length>3?`${u.users.length} Nutzer`:esc(u.users.join(", "));
-const vaRow=(r,checked)=>`<label class="varow"><input type="checkbox" data-va-sel="${esc(r.ids.join(","))}" ${checked?"checked":""}>
+const vaRow=(r,checked,noBox)=>`<label class="varow">${noBox?"":`<input type="checkbox" data-va-sel="${esc(r.ids.join(","))}" ${checked?"checked":""}>`}
   <span class="vat"><b>${esc(r.name||"–")}</b><small>${esc([r.city,r.country].filter(Boolean).join(", "))} · ${r.gigs}× · ${vaWho(r)}${r.lat==null?" · ohne Punkt":""}</small></span>
   <button type="button" class="btn sm" data-va-edit="${esc(r.id)}">Bearbeiten</button></label>`;
 
@@ -81,7 +81,7 @@ function vaRender(){
   if(!_va.q&&_va.mode==="addr"){
     const list=vaUnits(rows.filter(r=>vaNoAddr(r)&&!_vaOk.has(r.id))).sort(vaCmp[_va.sort]||vaCmp.rel);
     $("#vaInfo").textContent=`${list.length} von ${rows.length} Venues ohne genaue Adresse oder ohne Kartenpunkt · „Bearbeiten“ sucht die Adresse gleich mit, nach „Speichern“ ist die Venue erledigt`;
-    body.innerHTML=list.length?list.slice(0,300).map(r=>vaRow(r,false)).join("")+(list.length>300?`<p class="hint">… und ${list.length-300} weitere – über die Suche findest du sie.</p>`:""):`<div class="empty">Alle Venues haben eine Adresse. 🎉</div>`;
+    body.innerHTML=list.length?list.slice(0,300).map(r=>vaRow(r,false,true)).join("")+(list.length>300?`<p class="hint">… und ${list.length-300} weitere – über die Suche findest du sie.</p>`:""):`<div class="empty">Alle Venues haben eine Adresse. 🎉</div>`;
     return;
   }
   if(!_va.q){
