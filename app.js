@@ -1393,7 +1393,7 @@ function detectDateFmt(lines){
 }
 function importPool(){
   const own=state.venues.filter(v=>v.lat!=null).map(v=>({kind:"own",v,name:v.name,city:v.city,country:v.country,al:venueAliases(v.name,v.city)}));
-  const oth=otherVenues().map(c=>({kind:"other",c,name:c.name,city:c.city,country:c.country,al:venueAliases(c.name,c.city)}));
+  const oth=otherVenues().filter(c=>c.lat!=null&&isFinite(c.lat)).map(c=>({kind:"other",c,name:c.name,city:c.city,country:c.country,al:venueAliases(c.name,c.city)})); // nur mit Kartenpunkt
   return [...own,...oth];
 }
 // Allerweltsnamen wie „Arena“, „Stadthalle“ oder „Theater“ sagen ohne passende Stadt nichts aus
@@ -1582,7 +1582,9 @@ async function saveImportInner(production){
     if(r.sel>=0){const c=r.cands[r.sel].p;
       if(c.kind==="own")v=getOwn(c.v.id);
       else{const o=c.c;v=[...changed.values()].find(x=>x.lat!=null&&distKm(x,o)<0.15)||state.venues.find(x=>x.lat!=null&&distKm(x,o)<0.15);
-        if(!v)v={id:uid(),name:o.name,city:o.city,country:o.country,address:o.address||"",notes:"",gigs:[],lat:o.lat,lng:o.lng,coordSrc:"geo",createdAt:Date.now()};}}
+        if(!v){if(o.lat==null||!isFinite(o.lat)){noAddr.push(o.name);continue}
+          let addr=o.address||"";if(!hasStreet(addr)){try{const rg=await withTimeout(reverseGeocode(o.lat,o.lng),5000);if(hasStreet(rg.address))addr=rg.address}catch(_){}}
+          v={id:uid(),name:o.name,city:o.city,country:o.country,address:addr,notes:"",gigs:[],lat:o.lat,lng:o.lng,coordSrc:"geo",createdAt:Date.now()};changed.set(v.id,v)}}}
     else{const name=(r.guess.name||"").trim(),city=(r.guess.city||"").trim();if(!name||!city){bad.push(r.line);continue}
       const known=()=>[...changed.values(),...state.venues];
       v=known().find(x=>norm(x.name)===norm(name)&&norm(x.city)===norm(city));
