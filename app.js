@@ -60,7 +60,7 @@ async function save(kind,obj){ // kind: places|venues
   const ob=lsGet(outboxKey(),[]);ob.push({kind,op:"put",id:obj.id,data:obj});lsSet(outboxKey(),ob);
   const fl=flushOutbox();
   // neue oder umbenannte Venue: Prüfstatus vom Server holen („wird geprüft · nur für dich“)
-  if(kind==="venues")Promise.resolve(fl).then(()=>setTimeout(()=>{if(typeof loadReview==="function")loadReview(true)},600));
+  if(kind==="venues")Promise.resolve(fl).then(()=>{[800,4000].forEach(ms=>setTimeout(()=>{if(typeof loadReview==="function")loadReview(true)},ms))});
 }
 async function remove(kind,id){
   applyLocal(kind,"del",{id});
