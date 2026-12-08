@@ -1,6 +1,18 @@
 /* Venue Tracker – Admin: Venues aller Nutzer bearbeiten und zusammenführen (nur ADMIN_ID; der Server prüft das ebenfalls) */
 const isAdmin=()=>!!(state.user&&state.user.id===ADMIN_ID);
-let _va={rows:[],q:"",sel:new Set(),loading:false,mode:"dup"};
+let _va={rows:[],q:"",sel:new Set(),loading:false,mode:"dup",sort:lsGet("vt-vasort","rel")};
+/* Sortierung: Relevanz (Einsätze + Nutzer), angelegt von (Nutzer A–Z), Name A–Z, Stadt A–Z */
+const vaUserKey=u=>[...(u.users||[u.username||""])].map(x=>x==="du"?"MaximilianZobel":x).sort((a,b)=>a.localeCompare(b,"de"))[0]||"";
+const vaCmp={
+  rel:(a,b)=>(b.gigs+3*(b.ids||[1]).length)-(a.gigs+3*(a.ids||[1]).length)||a.name.localeCompare(b.name,"de"),
+  user:(a,b)=>vaUserKey(a).localeCompare(vaUserKey(b),"de")||a.name.localeCompare(b.name,"de"),
+  name:(a,b)=>a.name.localeCompare(b.name,"de")||a.city.localeCompare(b.city,"de"),
+  city:(a,b)=>(a.city||"").localeCompare(b.city||"","de")||a.name.localeCompare(b.name,"de")};
+const vaGroupCmp={
+  rel:(a,b)=>b.reduce((s,u)=>s+u.gigs,0)-a.reduce((s,u)=>s+u.gigs,0),
+  user:(a,b)=>vaUserKey([...a].sort(vaCmp.user)[0]).localeCompare(vaUserKey([...b].sort(vaCmp.user)[0]),"de"),
+  name:(a,b)=>a[0].name.localeCompare(b[0].name,"de"),
+  city:(a,b)=>(a[0].city||"").localeCompare(b[0].city||"","de")};
 const vaNoAddr=r=>!/[a-zäöüß]/i.test(r.address||"")||r.lat==null; // keine Straße (leer oder nur PLZ) oder kein Kartenpunkt
 
 /* gleiche Venue bei mehreren Nutzern (gleicher Name, Ort, Punkt) = eine Zeile */
@@ -46,7 +58,13 @@ async function openVenueAdmin(q){
   _va.q=q||"";_va.sel=new Set();
   openSheet("Admin: Venues",`<div class="vahead"><input class="in" id="vaQ" placeholder="Venue oder Stadt suchen …" value="${esc(_va.q)}"><button class="btn v" id="vaGo">Suchen</button></div>
     <div class="seg" id="vaMode" style="margin:0 0 8px"><button type="button" data-va-mode="dup" class="${_va.mode==="dup"?"on":""}">Doppelte</button><button type="button" data-va-mode="addr" class="${_va.mode==="addr"?"on":""}">Ohne genaue Adresse</button></div>
+    <div class="vasort"><label class="f" style="margin:0">Sortieren</label><select class="in" id="vaSort">
+      <option value="rel" ${_va.sort==="rel"?"selected":""}>Relevanz (meiste Einsätze/Nutzer)</option>
+      <option value="user" ${_va.sort==="user"?"selected":""}>Angelegt von (Nutzer A–Z)</option>
+      <option value="name" ${_va.sort==="name"?"selected":""}>Name A–Z</option>
+      <option value="city" ${_va.sort==="city"?"selected":""}>Stadt A–Z</option></select></div>
     <p class="hint" id="vaInfo">Lade alle Venues …</p><div id="vaBody"></div>`,"vadmin");
+  $("#vaSort").onchange=e=>{_va.sort=e.target.value;lsSet("vt-vasort",_va.sort);vaRender()};
   $("#vaGo").onclick=()=>openVenueAdmin($("#vaQ").value.trim());
   $("#vaQ").onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();openVenueAdmin($("#vaQ").value.trim())}};
   try{_va.rows=await vaLoad(_va.q)}catch(e){$("#vaInfo").textContent="Fehler: "+(e.message||e)+" – ist supabase/admin_venues.sql schon ausgeführt?";return}
@@ -56,22 +74,22 @@ async function openVenueAdmin(q){
 function vaRender(){
   const rows=_va.rows;const body=$("#vaBody");if(!body)return;
   if(!_va.q&&_va.mode==="addr"){
-    const list=vaUnits(rows.filter(vaNoAddr)).sort((a,b)=>b.gigs-a.gigs||a.name.localeCompare(b.name,"de"));
+    const list=vaUnits(rows.filter(vaNoAddr)).sort(vaCmp[_va.sort]||vaCmp.rel);
     $("#vaInfo").textContent=`${list.length} von ${rows.length} Venues ohne genaue Adresse oder ohne Kartenpunkt · „Bearbeiten“ sucht die Adresse gleich mit`;
     body.innerHTML=list.length?list.slice(0,300).map(r=>vaRow(r,false)).join("")+(list.length>300?`<p class="hint">… und ${list.length-300} weitere – über die Suche findest du sie.</p>`:""):`<div class="empty">Alle Venues haben eine Adresse. 🎉</div>`;
     return;
   }
   if(!_va.q){
-    const groups=vaGroups(rows);
+    const groups=vaGroups(rows).sort(vaGroupCmp[_va.sort]||vaGroupCmp.rel);
     $("#vaInfo").textContent=`${rows.length} Venues von allen Nutzern · ${groups.length} mögliche Doppelte`;
-    body.innerHTML=groups.length?groups.slice(0,60).map((g,i)=>`<div class="vagroup" data-g="${i}">${g.sort((a,b)=>b.gigs-a.gigs).map(r=>vaRow(r,true)).join("")}
+    body.innerHTML=groups.length?groups.slice(0,60).map((g,i)=>`<div class="vagroup" data-g="${i}">${g.sort(_va.sort==="user"?vaCmp.user:(a,b)=>b.gigs-a.gigs).map(r=>vaRow(r,true)).join("")}
       <div class="formbtns"><button class="btn sm" data-va-skip="${i}">Sind verschiedene</button><button class="btn sm v" data-va-merge="${i}">Zusammenführen</button></div></div>`).join("")
       :`<div class="empty">Keine Doppelten gefunden. Über die Suche kannst du jede Venue bearbeiten.</div>`;
     _va.groups=groups;
   }else{
     $("#vaInfo").textContent=`${rows.length} Treffer · Häkchen setzen und zusammenführen`;
     const us=vaUnits(rows);
-    body.innerHTML=us.length?us.sort((a,b)=>a.name.localeCompare(b.name,"de")||a.city.localeCompare(b.city,"de")).map(r=>vaRow(r,r.ids.every(x=>_va.sel.has(x)))).join("")
+    body.innerHTML=us.length?us.sort(vaCmp[_va.sort]||vaCmp.name).map(r=>vaRow(r,r.ids.every(x=>_va.sel.has(x)))).join("")
       +`<div class="formbtns" style="margin-top:10px"><button class="btn v" data-va-merge="sel">Ausgewählte zusammenführen</button></div>`:`<div class="empty">Nichts gefunden.</div>`;
   }
 }

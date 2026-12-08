@@ -845,3 +845,4 @@ details.more>summary{cursor:pointer;color:var(--muted);font-size:13.5px;font-wei
 .coord.err{outline:2px solid #e5484d;outline-offset:3px;border-radius:12px}
 .improw.need{border-color:#e5484d!important;box-shadow:0 0 0 2px rgba(229,72,77,.25)}
 .impask{margin:4px 0 8px}.impask b{display:block}.impask small{color:var(--muted,#9fb0c0)}
+.vasort{display:flex;align-items:center;gap:8px;margin:0 0 8px}.vasort .in{flex:1}
