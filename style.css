@@ -680,7 +680,7 @@ header .verbadge{margin-right:auto}
 .qrname{display:flex;align-items:center;gap:6px;font-size:16px;color:#2a1250}.qrname svg{width:18px;height:18px;color:#7b3fd1}
 .qrcard small{color:#7a6a99;font-size:12px}
 .qrhint{color:var(--muted);font-size:13.5px;line-height:1.45;margin:12px 6px 6px}
-.invrow{margin:0}.invrow .invbtn{flex:2}
+.invrow{margin:0 0 8px;align-items:stretch}.invrow .btn{flex:1 1 0;margin:0;min-width:0}
 
 .venue .ico.empty svg{color:#8fa0b2}
 
