@@ -8,6 +8,10 @@ async function vaLoad(q){
     if(error)throw error;out.push(...(data||[]));if(!data||data.length<1000)break;from+=1000}
   return out.map(r=>({...r,username:r.username||"?"}));
 }
+// Paare, die der Admin als „verschieden“ markiert hat (auch: beim Zusammenführen abgewählte)
+const vaPair=(a,b)=>a<b?a+"|"+b:b+"|"+a;
+let _vaNot=new Set(lsGet("vt-vanot",[]));
+function vaMarkDifferent(idsA,idsB){idsA.forEach(a=>idsB.forEach(b=>{if(a!==b)_vaNot.add(vaPair(a,b))}));lsSet("vt-vanot",[..._vaNot])}
 function vaGroups(rows){
   // nur innerhalb derselben Stadt bzw. derselben ~5-km-Zelle vergleichen
   const buckets=new Map();const put=(k,r)=>{if(!buckets.has(k))buckets.set(k,[]);buckets.get(k).push(r)};
@@ -15,12 +19,11 @@ function vaGroups(rows){
   const parent=new Map(rows.map(r=>[r.id,r.id]));const find=x=>{while(parent.get(x)!==x){parent.set(x,parent.get(parent.get(x)));x=parent.get(x)}return x};
   for(const list of buckets.values()){if(list.length<2||list.length>400)continue;
     for(let i=0;i<list.length;i++)for(let j=i+1;j<list.length;j++){const a=list[i],b=list[j];
-      if(find(a.id)===find(b.id))continue;
+      if(find(a.id)===find(b.id)||_vaNot.has(vaPair(a.id,b.id)))continue;
       if(norm(a.name)===norm(b.name)&&norm(a.city)===norm(b.city)&&a.lat!=null&&b.lat!=null&&distKm(a,b)<0.15)continue; // schon einheitlich
       if(isDupVenue(a,b))parent.set(find(a.id),find(b.id))}}
   const g=new Map();rows.forEach(r=>{const k=find(r.id);if(!g.has(k))g.set(k,[]);g.get(k).push(r)});
-  const ok=new Set(lsGet("vt-vaok",[]));
-  return [...g.values()].filter(l=>!ok.has(l.map(r=>r.id).sort().join("|"))).filter(l=>l.length>1&&new Set(l.map(r=>norm(r.name)+"|"+norm(r.city))).size>1)
+  return [...g.values()].filter(l=>l.length>1&&new Set(l.map(r=>norm(r.name)+"|"+norm(r.city))).size>1)
     .sort((a,b)=>b.length-a.length||a[0].name.localeCompare(b[0].name,"de"));
 }
 const vaRow=(r,checked)=>`<label class="varow"><input type="checkbox" data-va-sel="${esc(r.id)}" ${checked?"checked":""}>
@@ -53,7 +56,7 @@ function vaRender(){
       +`<div class="formbtns" style="margin-top:10px"><button class="btn v" data-va-merge="sel">Ausgewählte zusammenführen</button></div>`:`<div class="empty">Nichts gefunden.</div>`;
   }
 }
-async function vaMerge(list){
+async function vaMerge(list,off){
   if(list.length<2){toast("Mindestens zwei Venues auswählen");return}
   const master=await dupChoice("Welche Schreibweise soll bleiben?",
     "Alle ausgewählten Venues bekommen Name, Ort und Kartenpunkt dieser Venue. Die Einsätze bleiben bei den jeweiligen Nutzern; hat jemand die Venue doppelt, werden seine Einsätze in eine übernommen.",
@@ -62,6 +65,7 @@ async function vaMerge(list){
   const others=list.filter(r=>r.id!==master.id).map(r=>r.id);
   const {data,error}=await sb.rpc("admin_venue_merge",{p_master:master.id,p_others:others});
   if(error){toast("Fehler: "+error.message);return}
+  if(off&&off.length)vaMarkDifferent(off,list.map(r=>r.id)); // abgewählte gehören nicht dazu – nicht wieder vorschlagen
   toast(`Zusammengeführt: ${data&&data.renamed||0} angeglichen${data&&data.removed?`, ${data.removed} doppelte entfernt`:""}`);
   await vaAfterChange();
 }
@@ -106,8 +110,9 @@ document.addEventListener("click",e=>{
   const ed=t.closest("[data-va-edit]");if(ed){e.preventDefault();vaEdit(ed.dataset.vaEdit);return}
   const mg=t.closest("[data-va-merge]");if(mg){const k=mg.dataset.vaMerge;
     const ids=k==="sel"?[..._va.sel]:[...document.querySelectorAll(`.vagroup[data-g="${k}"] [data-va-sel]:checked`)].map(x=>x.dataset.vaSel);
-    vaMerge(_va.rows.filter(r=>ids.includes(r.id)));return}
-  const sk=t.closest("[data-va-skip]");if(sk){const g=_va.groups&&_va.groups[+sk.dataset.vaSkip];if(g){const ok=lsGet("vt-vaok",[]);ok.push(g.map(r=>r.id).sort().join("|"));lsSet("vt-vaok",ok)}sk.closest(".vagroup").remove();return}
+    const off=k==="sel"?[]:[...document.querySelectorAll(`.vagroup[data-g="${k}"] [data-va-sel]:not(:checked)`)].map(x=>x.dataset.vaSel);
+    vaMerge(_va.rows.filter(r=>ids.includes(r.id)),off);return}
+  const sk=t.closest("[data-va-skip]");if(sk){const g=_va.groups&&_va.groups[+sk.dataset.vaSkip];if(g){const ids=g.map(r=>r.id);vaMarkDifferent(ids,ids)}sk.closest(".vagroup").remove();return}
   const ad=t.closest("[data-act='venueAdmin']");if(ad){openVenueAdmin(ad.dataset.q||"")}
 });
 document.addEventListener("change",e=>{const c=e.target.closest&&e.target.closest("[data-va-sel]");if(!c)return;c.checked?_va.sel.add(c.dataset.vaSel):_va.sel.delete(c.dataset.vaSel)});
