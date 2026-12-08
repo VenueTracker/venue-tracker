@@ -443,15 +443,16 @@ function photonToNomi(f){const p=f.properties||{},[lon,lat]=(f.geometry&&f.geome
   if(!a.road&&(p.osm_key==="highway"||p.type==="street"))a.road=p.name||"";
   const disp=[p.name,a.road&&(a.road+(a.house_number?" "+a.house_number:"")),a.postcode,a.city,a.country].filter(Boolean).join(", ");
   return {lat:String(lat),lon:String(lon),name:p.name||"",display_name:disp,category:p.osm_key||"",class:p.osm_key||"",type:p.osm_value||"",address:a}}
+async function photonFetch(u){const c=new AbortController();const t=setTimeout(()=>c.abort(),8000);try{return await fetch(u,{signal:c.signal})}finally{clearTimeout(t)}}
 async function photonFor(url){
   const u=new URL(url),q=u.searchParams,lim=Math.min(+(q.get("limit")||6),15);
   if(u.pathname.endsWith("/reverse")){
-    const r=await fetch(`${PHOTON}/reverse?lat=${q.get("lat")}&lon=${q.get("lon")}&lang=de&limit=1`);const d=await r.json();
+    const r=await photonFetch(`${PHOTON}/reverse?lat=${q.get("lat")}&lon=${q.get("lon")}&lang=de&limit=1`);const d=await r.json();
     const f=(d.features||[])[0];return f?photonToNomi(f):{error:"Unable to geocode"}}
   let extra="";const vb=q.get("viewbox");
   if(vb){const [x1,y1,x2,y2]=vb.split(",").map(Number);const b=[Math.min(x1,x2),Math.min(y1,y2),Math.max(x1,x2),Math.max(y1,y2)];
     extra=q.get("bounded")==="1"?`&bbox=${b.join(",")}`:`&lat=${(b[1]+b[3])/2}&lon=${(b[0]+b[2])/2}`}
-  const r=await fetch(`${PHOTON}/api/?q=${encodeURIComponent(q.get("q")||"")}&limit=${lim}&lang=de${extra}`);const d=await r.json();
+  const r=await photonFetch(`${PHOTON}/api/?q=${encodeURIComponent(q.get("q")||"")}&limit=${lim}&lang=de${extra}`);const d=await r.json();
   return (d.features||[]).map(photonToNomi)}
 async function nomiFetch(url){
   const isSearch=/\/search\?/.test(url);
