@@ -82,22 +82,29 @@ async function vaAfterChange(){
   try{state.catalog=[];if(typeof loadCatalog==="function")await loadCatalog()}catch(_){}
   if(sheetMode==="vadmin"||sheetMode==="vaedit")openVenueAdmin(_va.q);
 }
-function vaEdit(id){
+function vaEdit(id,over){
   const r=_va.rows.find(x=>x.id===id);if(!r)return;
-  const f={name:r.name||"",city:r.city||"",country:r.country||"",address:r.address||"",lat:r.lat,lng:r.lng};
+  const f={name:r.name||"",city:r.city||"",country:r.country||"",address:r.address||"",lat:r.lat,lng:r.lng,...(over||{})};
   openSheet("Venue bearbeiten (Admin)",`<p class="hint">Angelegt von <b>${r.user_id===state.user.id?"dir":esc(r.username)}</b> · ${r.gigs} Einsätze. Geändert werden nur Name, Ort und Kartenpunkt.</p>
     <form id="vaForm" class="form">
       <label class="f">Name</label><input class="in" name="name" value="${esc(f.name)}">
       <div class="row"><div><label class="f">Stadt</label><input class="in" name="city" value="${esc(f.city)}"></div><div><label class="f">Land</label><input class="in" name="country" value="${esc(f.country)}"></div></div>
       <label class="f">Adresse</label><input class="in" name="address" value="${esc(f.address)}">
       <div class="row"><div><label class="f">Breite</label><input class="in" name="lat" inputmode="decimal" value="${f.lat??""}"></div><div><label class="f">Länge</label><input class="in" name="lng" inputmode="decimal" value="${f.lng??""}"></div></div>
-      <div class="formbtns"><button type="button" class="btn" id="vaGeo">${ic("search")} Punkt aus Name & Stadt suchen</button></div>
+      <div class="formbtns"><button type="button" class="btn" id="vaGeo">${ic("search")} Punkt aus Name & Stadt suchen</button><button type="button" class="btn v" id="vaPin">${ic("pin")} Auf Karte setzen</button></div>
       <p class="hint" id="vaGeoInfo"></p>
       <div class="formbtns"><button type="button" class="btn" id="vaBack">Zurück</button><button class="btn v" type="submit">Speichern</button></div>
     </form>`,"vaedit");
   const form=$("#vaForm");
   $("#vaBack").onclick=()=>openVenueAdmin(_va.q);
-  if(vaNoAddr(r))setTimeout(()=>{const b=$("#vaGeo");if(b&&sheetMode==="vaedit")b.click()},50);
+  $("#vaPin").onclick=()=>{const snap=readForm(form);
+    const cur={lat:parseFloat(String(snap.lat).replace(",",".")),lng:parseFloat(String(snap.lng).replace(",","."))};
+    let ref=null;if(isFinite(cur.lat)&&isFinite(cur.lng)){try{ref=L.circleMarker([cur.lat,cur.lng],{radius:9,color:"#ff9f43",weight:3,fillOpacity:.15,interactive:false}).addTo(map).bindTooltip("bisher",{permanent:true,direction:"right",className:"vt-label small"})}catch(_){}}
+    startPick(async pt=>{if(ref)ref.remove();const o={name:snap.name,city:snap.city,country:snap.country,address:snap.address,lat:snap.lat===""?null:cur.lat,lng:snap.lng===""?null:cur.lng};
+      if(pt){o.lat=+pt.lat.toFixed(6);o.lng=+pt.lng.toFixed(6);if(pt.address&&!hasStreet(o.address))o.address=pt.address;if(!o.city&&pt.city)o.city=pt.city;if(!o.country&&pt.country)o.country=pt.country;toast("Punkt gesetzt – jetzt speichern")}
+      vaEdit(id,{...o,_picked:!!pt})},snap.city);
+    if(isFinite(cur.lat)&&isFinite(cur.lng))setTimeout(()=>{try{map.setView([cur.lat,cur.lng],17)}catch(_){}},250)};
+  if(!over&&vaNoAddr(r))setTimeout(()=>{const b=$("#vaGeo");if(b&&sheetMode==="vaedit")b.click()},50);
   $("#vaGeo").onclick=async()=>{const v=readForm(form);$("#vaGeoInfo").textContent="Suche …";
     try{const res=await geocode([v.name,v.address,v.city,v.country].filter(Boolean).join(", "));const x=res[0]||(await geocode([v.name,v.city].filter(Boolean).join(", ")))[0];
       if(!x){$("#vaGeoInfo").textContent="Nichts gefunden – Koordinaten von Hand eintragen.";return}
@@ -108,7 +115,7 @@ function vaEdit(id){
     if(!v.name.trim()||!v.city.trim()){toast("Name und Stadt sind Pflicht");return}
     if((lat==null)!==(lng==null)||(lat!=null&&(!isFinite(lat)||!isFinite(lng)||Math.abs(lat)>90||Math.abs(lng)>180))){toast("Koordinaten prüfen");return}
     const p={name:v.name.trim(),city:v.city.trim(),country:v.country.trim(),address:v.address.trim(),lat,lng};
-    if(lat!=null&&(lat!==f.lat||lng!==f.lng))p.coordSrc="pick";
+    if(lat!=null&&(lat!==r.lat||lng!==r.lng))p.coordSrc="pick";
     const {error}=await sb.rpc("admin_venue_update",{p_id:id,p});
     if(error){toast("Fehler: "+error.message);return}
     toast("Gespeichert");await vaAfterChange()};
