@@ -3,9 +3,10 @@ const isAdmin=()=>!!(state.user&&state.user.id===ADMIN_ID);
 let _va={rows:[],q:"",sel:new Set(),loading:false};
 
 async function vaLoad(q){
-  const {data,error}=await sb.rpc("admin_venue_list",{q:q||""});
-  if(error){throw error}
-  return (data||[]).map(r=>({...r,username:r.username||"?"}));
+  const out=[];let from=0;
+  for(;;){const {data,error}=await sb.rpc("admin_venue_list",{q:q||""}).range(from,from+999);
+    if(error)throw error;out.push(...(data||[]));if(!data||data.length<1000)break;from+=1000}
+  return out.map(r=>({...r,username:r.username||"?"}));
 }
 function vaGroups(rows){
   // nur innerhalb derselben Stadt bzw. derselben ~5-km-Zelle vergleichen
