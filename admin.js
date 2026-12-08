@@ -13,7 +13,7 @@ const vaGroupCmp={
   user:(a,b)=>vaUserKey([...a].sort(vaCmp.user)[0]).localeCompare(vaUserKey([...b].sort(vaCmp.user)[0]),"de"),
   name:(a,b)=>a[0].name.localeCompare(b[0].name,"de"),
   city:(a,b)=>(a[0].city||"").localeCompare(b[0].city||"","de")};
-const vaNoAddr=r=>!/[a-zäöüß]/i.test(r.address||"")||r.lat==null; // keine Straße (leer oder nur PLZ) oder kein Kartenpunkt
+const vaNoAddr=r=>!/\p{L}{2,}/u.test(r.address||"")||r.lat==null; // keine Straße (leer oder nur PLZ) oder kein Kartenpunkt
 
 /* gleiche Venue bei mehreren Nutzern (gleicher Name, Ort, Punkt) = eine Zeile */
 function vaUnits(rows){const m=new Map();
@@ -164,7 +164,7 @@ function vaEdit(id,over){
       let x=null,how=hasStreet(v.address)?"Adresse":"Name";
       for(const t of tries){const res=await geocode(t.filter(Boolean).join(", "));x=res.find(ok)||null;if(x)break}
       if(!x){$("#vaGeoInfo").textContent=`Nichts gefunden (gesucht nach ${how} & Stadt) – Adresse prüfen oder „Auf Karte setzen“.`;return}
-      form.lat.value=x.lat.toFixed(6);form.lng.value=x.lng.toFixed(6);if(x.address&&!/[a-zäöüß]/i.test(form.address.value))form.address.value=x.address;
+      form.lat.value=x.lat.toFixed(6);form.lng.value=x.lng.toFixed(6);if(x.address&&!hasStreet(form.address.value))form.address.value=x.address;
       $("#vaGeoInfo").textContent=`Gefunden über ${how}: `+x.label}catch(_){$("#vaGeoInfo").textContent="Suche nicht erreichbar."}};
   form.onsubmit=async ev=>{ev.preventDefault();const v=readForm(form);
     const lat=v.lat===""?null:parseFloat(String(v.lat).replace(",",".")),lng=v.lng===""?null:parseFloat(String(v.lng).replace(",","."));

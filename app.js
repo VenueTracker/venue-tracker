@@ -973,7 +973,7 @@ document.addEventListener("click",async e=>{
 });
 
 /* ---------- Formular: Ort ---------- */
-const hasStreet=a=>/[a-zäöüßéèàáóòúçñ]{3,}/i.test(String(a||"")); // Straßenname, nicht nur PLZ
+const hasStreet=a=>/\p{L}{3,}/u.test(String(a||"")); // Straßenname (in jeder Schrift, auch Kyrillisch/Griechisch/Japanisch), nicht nur PLZ
 const exactPoint=f=>f.lat!=null&&isFinite(f.lat)&&(f.coordSrc==="geo"||f.coordSrc==="pick"||f.coordSrc==="here");
 function coordHtml(f){if(f.lat!=null&&isFinite(f.lat)&&(f.coordSrc==="list"||(!f.updatedAt&&!exactPoint(f))))return `<span class="no">Nur Stadtmitte – bitte „Genau finden“ oder „Auf Karte“</span>`;
   return f.lat!=null&&isFinite(f.lat)?`<span class="ok">✓ Auf der Karte</span><span style="color:var(--muted)">${(+f.lat).toFixed(3)}, ${(+f.lng).toFixed(3)}</span>`:`<span class="no">Noch kein Kartenpunkt</span>`}
