@@ -851,3 +851,9 @@ details.more>summary{cursor:pointer;color:var(--muted);font-size:13.5px;font-wei
 .revtag{display:inline-block;margin-left:6px;font-size:10.5px;font-weight:700;color:#ffb86b;background:rgba(255,159,67,.14);border:1px solid rgba(255,159,67,.35);border-radius:10px;padding:1px 7px;vertical-align:2px}
 .revcount{display:inline-grid;place-items:center;min-width:20px;height:20px;border-radius:10px;background:#e5484d;color:#fff;font-size:12px;font-weight:800;margin-left:4px;padding:0 5px}
 .vcbox{background:rgba(143,91,255,.1);border:1px solid rgba(143,91,255,.35);border-radius:12px;padding:10px 12px;margin:0 0 10px}.vcbox b{display:block}.vcbox small{color:var(--muted,#9fb0c0)}
+.crewmore{width:100%;margin-top:2px}
+.crewmore>summary{list-style:none;cursor:pointer;display:inline-block;font-size:13px;font-weight:700;color:#c9a6ff;padding:6px 2px}
+.crewmore>summary::-webkit-details-marker{display:none}
+.crewmore[open]>summary{margin-bottom:4px}
+.crewmore .crewq{margin:2px 0 8px}
+.crewrest{display:flex;flex-wrap:wrap;gap:6px}

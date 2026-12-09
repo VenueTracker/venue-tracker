@@ -843,13 +843,28 @@ function crewFieldHtml(preIds){
   const pre=preIds||[];
   const last=preIds?[]:getTourCrew().filter(id=>fr.some(f=>f.other_id===id));
   const lastNames=last.map(id=>fr.find(f=>f.other_id===id).username);
-  return `<div class="crew-field" data-crew>${fr.map(f=>`<button type="button" class="cchip ${pre.includes(f.other_id)?"on":""}" data-cw="${f.other_id}" data-cn="${esc(f.username)}">${esc(f.username)}</button>`).join("")}</div>
+  const chip=f=>`<button type="button" class="cchip ${pre.includes(f.other_id)?"on":""}" data-cw="${f.other_id}" data-cn="${esc(f.username)}">${esc(f.username)}</button>`;
+  // Die 5 Kollegen, mit denen man zuletzt zusammen war, stehen oben – alle anderen zum Ausklappen
+  let main=fr,rest=[];
+  if(fr.length>6){
+    const recent=[];const seen=new Set();
+    const gigs=state.venues.flatMap(v=>(v.gigs||[]).filter(g=>(g.with||[]).length)).sort((a,b)=>(b.date||"").localeCompare(a.date||""));
+    for(const g of gigs){for(const c of g.with){if(!seen.has(c.id)&&fr.some(f=>f.other_id===c.id)){seen.add(c.id);recent.push(c.id)}}if(recent.length>=5)break}
+    const top=new Set([...recent.slice(0,5),...pre,...last]);
+    if(top.size<5)fr.slice().sort((a,b)=>a.username.localeCompare(b.username,"de")).some(f=>{top.add(f.other_id);return top.size>=5});
+    main=fr.filter(f=>top.has(f.other_id)).sort((a,b)=>{const ia=recent.indexOf(a.other_id),ib=recent.indexOf(b.other_id);return (ia<0?99:ia)-(ib<0?99:ib)||a.username.localeCompare(b.username,"de")});
+    rest=fr.filter(f=>!top.has(f.other_id)).sort((a,b)=>a.username.localeCompare(b.username,"de"));
+  }
+  return `<div class="crew-field" data-crew>${main.map(chip).join("")}
+    ${rest.length?`<details class="crewmore"><summary data-noi18n>${LANG==="en"?"All colleagues":"Alle Kollegen"} (${fr.length}) ▾</summary>${rest.length>10?`<input class="in crewq" placeholder="Kollegen suchen …" autocomplete="off">`:""}<div class="crewrest">${rest.map(chip).join("")}</div></details>`:""}</div>
     ${last.length?`<button type="button" class="crewlast" data-crewlast="${esc(last.join(","))}">↺ Wie beim letzten Tour-Eintrag: ${esc(lastNames.join(", "))}</button>`:""}`;
 }
 document.addEventListener("click",e=>{const b=e.target.closest("[data-crewlast]");if(!b)return;const ids=b.dataset.crewlast.split(",");
-  const box=b.previousElementSibling;if(box)box.querySelectorAll(".cchip").forEach(c=>{if(ids.includes(c.dataset.cw))c.classList.add("on")});b.remove()});
+  const box=b.previousElementSibling;if(box)box.querySelectorAll(".cchip").forEach(c=>{if(ids.includes(c.dataset.cw)){c.classList.add("on");const d=c.closest("details");if(d)d.open=true}});b.remove()});
 function readCrew(container){return [...container.querySelectorAll("[data-crew] .cchip.on")].map(b=>({id:b.dataset.cw,name:b.dataset.cn}))}
 document.addEventListener("click",e=>{const b=e.target.closest(".cchip");if(b)b.classList.toggle("on")});
+document.addEventListener("input",e=>{const q=e.target.closest&&e.target.closest(".crewq");if(!q)return;const t=norm(q.value);
+  q.closest(".crewmore").querySelectorAll(".crewrest .cchip").forEach(c=>c.style.display=!t||norm(c.dataset.cn).includes(t)?"":"none")});
 document.addEventListener("click",e=>{const b=e.target.closest("#routeSeg [data-route]");if(b)setShowRoute(b.dataset.route==="on")});
 function friendName(id,fallback){const f=friends.find(x=>x.other_id===id);return f?f.username:fallback||"?"}
 function crewText(g){return (g.with||[]).map(c=>friendName(c.id,c.name)).join(", ")}
