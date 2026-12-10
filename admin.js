@@ -73,7 +73,7 @@ function vaGroups(rows0){const rows=vaUnits(rows0);
 const vaWho=u=>u.users.length>3?`${u.users.length} Nutzer`:esc(u.users.join(", "));
 const vaRow=(r,checked,noBox)=>`<label class="varow">${noBox?"":`<input type="checkbox" data-va-sel="${esc(r.ids.join(","))}" ${checked?"checked":""}>`}
   <span class="vat"><b>${esc(r.name||"–")}</b><small>${esc([r.city,r.country].filter(Boolean).join(", "))} · ${r.gigs}× · ${vaWho(r)}${r.lat==null?" · ohne Punkt":""}</small></span>
-  <button type="button" class="btn sm" data-va-edit="${esc(r.id)}">Bearbeiten</button></label>`;
+  ${noBox?`<button type="button" class="btn sm" data-va-rej="${esc(r.ids.join(","))}" data-name="${esc(r.name)}">Ablehnen</button>`:""}<button type="button" class="btn sm" data-va-edit="${esc(r.id)}">Bearbeiten</button></label>`;
 
 async function openVenueAdmin(q){
   if(!isAdmin())return;vaNotLoad();vaOkLoad();
@@ -126,7 +126,7 @@ function vaRender(){
     return;
   }
   if(!_va.q&&_va.mode==="addr"){
-    const list=vaUnits(rows.filter(r=>vaNoAddr(r)&&!_vaOk.has(r.id))).sort(vaCmp[_va.sort]||vaCmp.rel);
+    const list=vaUnits(rows.filter(r=>vaNoAddr(r)&&!_vaOk.has(r.id)&&!r.rejected)).sort(vaCmp[_va.sort]||vaCmp.rel);
     $("#vaInfo").textContent=`${list.length} von ${rows.length} Venues ohne genaue Adresse oder ohne Kartenpunkt · „Bearbeiten“ sucht die Adresse gleich mit, nach „Speichern“ ist die Venue erledigt`;
     body.innerHTML=list.length?list.slice(0,300).map(r=>vaRow(r,false,true)).join("")+(list.length>300?`<p class="hint">… und ${list.length-300} weitere – über die Suche findest du sie.</p>`:""):`<div class="empty">Alle Venues haben eine Adresse. 🎉</div>`;
     return;
@@ -238,6 +238,9 @@ document.addEventListener("click",e=>{
       toast(ok?`„${u.name}“ freigegeben – jetzt für alle sichtbar`:`„${u.name}“ abgelehnt – bleibt nur beim Nutzer`);
       u.ids.forEach(id=>{const r=_va.rows.find(x=>x.id===id);if(r){r.approved=ok;r.rejected=!ok}});vaRender()});return}
   const rmg=t.closest("[data-va-rmerge]");if(rmg){const u=_va.review[+rmg.dataset.vaRmerge];const o=vaUnits(_va.rows.filter(r=>r.approved!==false)).find(x=>x.ids[0]===rmg.dataset.o);if(u&&o)vaMerge([o,u]);return}
+  const rj=t.closest("[data-va-rej]");if(rj){e.preventDefault();const ids=rj.dataset.vaRej.split(",");rj.disabled=true;
+    sb.rpc("admin_venue_review",{p_ids:ids,p_ok:false}).then(({error})=>{if(error){toast("Fehler: "+error.message);rj.disabled=false;return}
+      toast(`„${rj.dataset.name}“ abgelehnt – nur noch beim Nutzer sichtbar`);ids.forEach(id=>{const r=_va.rows.find(x=>x.id===id);if(r){r.approved=false;r.rejected=true}});vaRender()});return}
   const ask=t.closest("[data-va-ask]");if(ask){e.preventDefault();vaAsk(ask.dataset.vaAsk.split(","),ask.dataset.name);return}
   const ad2=t.closest("[data-va-add]");if(ad2){const u=vaUnits(_va.rows).find(x=>x.ids[0]===ad2.dataset.vaAdd);if(u)_va.basket.push(u);vaRender();return}
   const rm=t.closest("[data-va-rem]");if(rm){_va.basket=_va.basket.filter(x=>x.ids[0]!==rm.dataset.vaRem);vaRender();return}
