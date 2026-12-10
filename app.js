@@ -1217,8 +1217,11 @@ function openVenueForm(v,cityPreset,carry,pre){
 
 /* ---------- Mehrere Einzeltermine in einer Venue auf einmal nachtragen ---------- */
 let mgRows=[],mgVid=null;
-function openMultiGig(vid){
-  const v=state.venues.find(x=>x.id===vid);if(!v)return;mgVid=vid;
+let mgDraft=null; // Venue aus der App, die man selbst noch nicht hat (wird erst beim Speichern angelegt)
+const mgVenue=()=>state.venues.find(x=>x.id===mgVid)||(mgDraft&&mgDraft.id===mgVid?mgDraft:null);
+function openMultiGig(vid,draft){
+  if(draft){mgDraft=draft;vid=draft.id}else mgDraft=null;
+  const v=state.venues.find(x=>x.id===vid)||mgDraft;if(!v)return;mgVid=vid;
   const last=[...(v.gigs||[])].sort((a,b)=>(b.date||"").localeCompare(a.date||""))[0];
   mgRows=[{date:"",production:""},{date:"",production:""},{date:"",production:""}];
   const prods=allProductions().map(p=>p.name).filter(n=>n!=="ohne Produktion");
@@ -1254,14 +1257,14 @@ document.addEventListener("click",async e=>{const b=e.target.closest("[data-mg]"
     if(!mgRows.length)mgRows.push({date:"",production:fallback});
     mgRender();$("#mgPaste").hidden=true;$("#mgText").value="";toast(ok?`${ok} Termin${ok>1?"e":""} übernommen`:"Kein Datum erkannt")}
   else if(a==="cancel"){const v=state.venues.find(x=>x.id===mgVid);closeSheet();if(v)openVenueDetail(v.id)}
-  else if(a==="save"){const v=state.venues.find(x=>x.id===mgVid);if(!v)return;
+  else if(a==="save"){const v=mgVenue();if(!v)return;
     const kind=($("#mgKind .on")||{dataset:{k:"single"}}).dataset.k;const crew=readCrew($("#mg"));
     const rows=mgRows.filter(r=>r.date&&r.production.trim());if(!rows.length){toast("Bitte mindestens ein Datum mit Produktion eintragen");return}
     const add=[];for(const r of rows){const p=r.production.trim();if((v.gigs||[]).some(g=>g.date===r.date&&g.production===p)||add.some(g=>g.date===r.date&&g.production===p))continue;
       add.push({id:uid(),date:r.date,production:p,note:"",kind,with:crew})}
     if(!add.length){toast("Diese Termine gibt es schon");return}
     b.disabled=true;b.textContent="Speichere …";
-    try{const n={...v,gigs:[...(v.gigs||[]),...add]};await save("venues",n);
+    try{const n={...v,gigs:[...(v.gigs||[]),...add]};await save("venues",n);mgDraft=null;
       const recent=add.filter(g=>g.date>=addDays(today(),-10));if(crew.length)recent.forEach(g=>notifyCrew(n,g));
       openVenues.add(v.id);closeSheet();toast(`${v.name}: ${add.length} Termin${add.length>1?"e":""} eingetragen · jetzt ${n.gigs.length}×`)}
     catch(_){b.disabled=false;b.textContent="Speichern"}}
