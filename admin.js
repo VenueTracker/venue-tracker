@@ -90,6 +90,7 @@ function vaRender(){
     body.innerHTML=pend.map((u,i)=>{const sim=okUnits.filter(o=>isDupVenue(u,o)).sort((a,b)=>b.gigs-a.gigs).slice(0,3);
       return `<div class="vagroup"><div class="varow" style="border:0"><span class="vat"><b>${esc(u.name)}</b><small>${esc([u.address,u.city,u.country].filter(Boolean).join(", "))} · ${u.gigs}× · ${vaWho(u)}${u.lat==null?" · ohne Punkt":""}</small></span>
         ${u.lat!=null?`<a class="btn sm" target="_blank" rel="noopener" href="https://www.openstreetmap.org/?mlat=${u.lat}&mlon=${u.lng}#map=17/${u.lat}/${u.lng}">Karte</a>`:""}</div>
+        ${u.review_note?`<p class="hint revnote">🔎 ${esc(u.review_note)}</p>`:""}
         ${sim.length?`<p class="hint" style="margin:2px 0 6px">⚠️ Gibt es vermutlich schon:</p>${sim.map(o=>`<div class="varow"><span class="vat"><b>${esc(o.name)}</b><small>${esc(o.city)} · ${o.gigs}× · ${vaWho(o)}</small></span><button type="button" class="btn sm v" data-va-rmerge="${i}" data-o="${esc(o.ids[0])}">Zusammenführen</button></div>`).join("")}`:""}
         <div class="formbtns"><button type="button" class="btn sm" data-va-ask="${esc(u.ids.join(","))}" data-name="${esc(u.name)}">Nachfragen</button><button type="button" class="btn sm" data-va-reject="${i}">Ablehnen</button><button type="button" class="btn sm" data-va-edit="${esc(u.ids[0])}">Bearbeiten</button><button type="button" class="btn sm v" data-va-approve="${i}">Freigeben</button></div></div>`}).join("");
     return;
