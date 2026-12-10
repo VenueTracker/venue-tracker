@@ -1,13 +1,16 @@
 // Venue Tracker – Offline-Unterstützung
-const V="vt-v137";
+const V="vt-v138";
 const CORE=["./","./index.html","./style.css","./app.js","./gazetteer.js","./namefilter.js","./icons.js","./aliases.js","./i18n.js","./recap.js","./qr.js","./achievements.js","./whatsnew.js","./starter.js","./tourshare.js","./dupes.js","./admin.js","./config.js","./manifest.webmanifest","./icons/icon-192.png","./icons/icon-512.png"];
 // Fremd-Bibliotheken und Weltkarte ändern sich nicht: eigener Cache, der bei App-Updates erhalten bleibt (spart ~1 MB pro Update)
 const LIB="vt-lib-1";
 const LIBS=["https://unpkg.com/leaflet@1.9.4/dist/leaflet.css","https://unpkg.com/leaflet@1.9.4/dist/leaflet.js",
   "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js",
   "https://cdn.jsdelivr.net/npm/topojson-client@3/dist/topojson-client.min.js","https://cdn.jsdelivr.net/npm/world-atlas@2/countries-50m.json"];
+// Versionsanhang an App-Dateien: GitHub Pages hält Dateien bis zu 10 Min. im Zwischenspeicher –
+// mit „?_v=<Version>“ bekommt eine neue App-Version garantiert auch die neuen Dateien
+const bust=url=>url+(url.includes("?")?"&":"?")+"_v="+V;
 self.addEventListener("install",e=>{e.waitUntil(Promise.all([
-  caches.open(V).then(c=>Promise.allSettled(CORE.map(u=>c.add(u)))),
+  caches.open(V).then(c=>Promise.allSettled(CORE.map(async u=>{const r=await fetch(bust(u),{cache:"no-cache"});if(r.ok)await c.put(u,r)}))),
   caches.open(LIB).then(async c=>Promise.allSettled(LIBS.map(async u=>{if(!(await c.match(u)))await c.add(u)})))
 ]).then(()=>self.skipWaiting()))});
 self.addEventListener("activate",e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==V&&k!=="vt-tiles"&&k!==LIB).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
@@ -26,8 +29,9 @@ self.addEventListener("fetch",e=>{
     if(hit){if(u.hostname==="cdn.jsdelivr.net"&&u.pathname.includes("supabase-js"))e.waitUntil(net.catch(()=>{}));return hit}return net}));return}
   // App-Dateien: erst Netz, sonst Cache
   // (Server-Fehler wie 503 während eines Updates: lieber die gespeicherte Version nehmen als eine kaputte Seite)
-  e.respondWith(fetch(e.request,u.origin===location.origin?{cache:"no-cache"}:{}).then(async r=>{
-      if(r.ok){if(u.origin===location.origin){const cl=r.clone();caches.open(V).then(c=>c.put(e.request,cl))}return r}
+  const same=u.origin===location.origin;
+  e.respondWith(fetch(same?bust(e.request.url):e.request,same?{cache:"no-cache"}:{}).then(async r=>{
+      if(r.ok){if(same){const cl=r.clone();caches.open(V).then(c=>c.put(e.request,cl))}return r}
       if(r.status>=500){const h=await caches.match(e.request);if(h)return h}
       return r})
     .catch(()=>caches.match(e.request).then(h=>h||caches.match("./index.html"))));
