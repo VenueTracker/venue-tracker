@@ -18,12 +18,11 @@ function openVenuePicker(){
   openSheet(stT("Welche Halle?","Which venue?"),`<div data-noi18n><input class="in" id="vpQ" placeholder="${stT("Venue oder Stadt suchen …","Search venue or city …")}" autocomplete="off"><div id="vpList" class="vplist"></div></div>`,"form");
   const draw=()=>{const raw=$("#vpQ").value.trim(),q=norm(raw);
     // auch „Stadthalle Wien“ findet „Wiener Stadthalle“: jedes Wort muss als Wortanfang vorkommen
-    const qw=q.replace(/[^a-z0-9äöüß]+/g," ").trim().split(" ").filter(Boolean);
-    const hit=x=>{if(!qw.length)return true;const h=norm([x.name,x.city,...(typeof venueAliases==="function"?venueAliases(x.name,x.city):[])].join(" "));if(h.includes(q))return true;
-      const hw=h.replace(/[^a-z0-9äöüß]+/g," ").split(" ");return qw.every(w=>hw.some(t=>t.startsWith(w)||(w.length>=5&&t.includes(w))))};
-    const l=[...state.venues].filter(hit).sort((a,b)=>(b.gigs||[]).length-(a.gigs||[]).length).slice(0,40);
+    const hit=x=>!q||fzScore(raw,[x.name,x.city,...(typeof venueAliases==="function"?venueAliases(x.name,x.city):[])])<Infinity;
+    const sc=x=>q?fzScore(raw,[x.name,x.city]):0;
+    const l=[...state.venues].filter(hit).sort((a,b)=>sc(a)-sc(b)||(b.gigs||[]).length-(a.gigs||[]).length).slice(0,40);
     // alle anderen (geprüften) Venues der App – ab 2 Buchstaben
-    const o=q.length>=2&&typeof otherVenues==="function"?otherVenues().filter(c=>c.lat!=null&&hit(c)).slice(0,25):[];
+    const o=q.length>=2&&typeof otherVenues==="function"?otherVenues().filter(c=>c.lat!=null&&hit(c)).sort((a,b)=>sc(a)-sc(b)).slice(0,25):[];
     $("#vpList").innerHTML=l.map(v=>`<button type="button" class="orow" data-vp="${esc(v.id)}"><span><b>${esc(v.name)}</b><small>${esc(v.city)} · ${(v.gigs||[]).length}×</small></span>›</button>`).join("")
       +(o.length?`<div class="vpsep">${stT("Weitere Venues in der App","More venues in the app")}</div>`+o.map(c=>`<button type="button" class="orow" data-vpo="${esc(c.id)}"><span><b>${esc(c.name)}</b><small>${esc([c.city,c.country].filter(Boolean).join(", "))}</small></span>›</button>`).join(""):"")
       ||`<div class="empty">${stT("Keine Venue gefunden – leg sie über „Einzelnen Einsatz nachtragen“ an.","No venue found – add it via “Add a single past gig”.")}</div>`};

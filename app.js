@@ -392,17 +392,39 @@ function openCountry(c){
   const pts=own.filter(v=>v.lat!=null&&isFinite(v.lat)).map(v=>[v.lat,v.lng]);
   if(map&&pts.length)map.fitBounds(L.latLngBounds(pts),{padding:[40,40],maxZoom:9,animate:true});
 }
+/* ---------- Unscharfe Suche für alle Suchfelder ----------
+   findet auch: andere Schreibweise („Olympia Halle“ → „Olympiahalle“), andere Wortreihenfolge
+   („Stadthalle Wien“ → „Wiener Stadthalle“), Umlaute als ae/oe/ue („Koeln“), kleine Tippfehler („Lanxes“, „Mitsubishi Elektrik“) */
+const fzKey=s=>norm(s).replace(/ß/g,"ss").replace(/ae/g,"a").replace(/oe/g,"o").replace(/ue/g,"u").replace(/c(?!h)/g,"k"); // Electric = Elektrik
+const fzToks=s=>fzKey(s).replace(/[^a-z0-9]+/g," ").trim().split(" ").filter(Boolean);
+function fzLev(a,b,max){if(Math.abs(a.length-b.length)>max)return max+1;let p=Array.from({length:b.length+1},(_,i)=>i);
+  for(let i=1;i<=a.length;i++){const c=[i];let lo=i;for(let j=1;j<=b.length;j++){c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));if(c[j]<lo)lo=c[j]}if(lo>max)return max+1;p=c}return p[b.length]}
+function fzTokHit(q,t){ // 0 = Wortanfang, 1 = enthalten, 2 = Tippfehler, 9 = nein
+  if(t.startsWith(q))return 0;if(q.length>=4&&t.includes(q))return 1;
+  if(q.length>=4){const max=q.length>=10?2:1;if(fzLev(q,t.slice(0,q.length),max)<=max||fzLev(q,t,max)<=max)return 2}
+  return 9}
+/* Punktzahl: kleiner = besser, Infinity = kein Treffer. texts: [Name, Stadt, weitere …] */
+function fzScore(query,texts){
+  const qt=fzToks(query);if(!qt.length)return 0;const qc=qt.join("");
+  const tt=texts.filter(Boolean).map(fzToks);const flat=tt.flat();if(!flat.length)return Infinity;
+  const name=tt[0]||[],nameC=name.join("");
+  if(nameC.startsWith(qc))return 0;                         // „olympia halle“ → Olympiahalle
+  if(qc.length>=4&&tt.some(t=>t.join("").includes(qc)))return 1;
+  let sum=0;for(const w of qt){let best=9;for(const t of flat){const h=fzTokHit(w,t);if(h<best)best=h;if(!best)break}
+    if(best===9){ // zusammengeschriebene Wörter: „wiener stadthalle“ in „wienerstadthalle“
+      if(w.length>=4&&tt.some(t=>t.join("").includes(w)))best=1;else return Infinity}
+    sum+=best}
+  return 2+sum+(qt.every(w=>name.some(t=>fzTokHit(w,t)<9))?0:1);
+}
 function msugLocal(q){
-  const n=norm(q),hit=t=>{const s=norm(t);let i=s.indexOf(n);while(i>=0){if(i===0||/[\s\-(\/'.,&]/.test(s[i-1]))return true;i=s.indexOf(n,i+1)}return false},starts=t=>norm(t).startsWith(n);
-  const score=(name,city,al)=>(starts(name)?0:hit(name)?1:al.some(hit)?2:3);
-  const mine=state.venues.filter(v=>v.lat!=null&&isFinite(v.lat)).map(v=>({v,al:venueAliases(v.name,v.city)}))
-    .filter(x=>hit(x.v.name)||hit(x.v.city)||x.al.some(hit)).map(x=>({k:"mine",name:x.v.name,sub:x.v.city,lat:x.v.lat,lng:x.v.lng,id:x.v.id,r:score(x.v.name,x.v.city,x.al),was:!hit(x.v.name)&&!hit(x.v.city)&&x.al.find(hit)}))
-    .sort((a,b)=>a.r-b.r).slice(0,4);
-  const oth=otherVenues().map(c=>({c,al:venueAliases(c.name,c.city)})).filter(x=>hit(x.c.name)||hit(x.c.city)||x.al.some(hit))
-    .map(x=>({k:"other",name:x.c.name,sub:x.c.city,lat:x.c.lat,lng:x.c.lng,c:x.c,r:score(x.c.name,x.c.city,x.al),was:!hit(x.c.name)&&!hit(x.c.city)&&x.al.find(hit)}))
-    .sort((a,b)=>a.r-b.r).slice(0,4);
+  const scoreV=(name,city,al)=>{const a=fzScore(q,[name,city,...al]);return a};
+  const was=(name,city,al)=>fzScore(q,[name,city])===Infinity?al.find(x=>fzScore(q,[x])<Infinity):null;
+  const mine=state.venues.filter(v=>v.lat!=null&&isFinite(v.lat)).map(v=>{const al=venueAliases(v.name,v.city);return {k:"mine",name:v.name,sub:v.city,lat:v.lat,lng:v.lng,id:v.id,r:scoreV(v.name,v.city,al),was:was(v.name,v.city,al)}})
+    .filter(x=>x.r<Infinity).sort((a,b)=>a.r-b.r).slice(0,4);
+  const oth=otherVenues().map(c=>{const al=venueAliases(c.name,c.city);return {k:"other",name:c.name,sub:c.city,lat:c.lat,lng:c.lng,c,r:scoreV(c.name,c.city,al),was:was(c.name,c.city,al)}})
+    .filter(x=>x.r<Infinity).sort((a,b)=>a.r-b.r).slice(0,4);
   const seen=new Set(),cities=[];
-  for(const g of [...state.venues.filter(v=>v.lat!=null&&isFinite(v.lat)),...GAZ]){const k=norm(g.city);if(!g.city||seen.has(k)||!hit(g.city))continue;seen.add(k);cities.push({k:"city",name:g.city,sub:g.country,lat:g.lat,lng:g.lng,r:starts(g.city)?0:1})}
+  for(const g of [...state.venues.filter(v=>v.lat!=null&&isFinite(v.lat)),...GAZ,...otherVenues()]){const k=norm(g.city);if(!g.city||seen.has(k))continue;const r=fzScore(q,[g.city]);if(r===Infinity)continue;seen.add(k);cities.push({k:"city",name:g.city,sub:g.country,lat:g.lat,lng:g.lng,r})}
   cities.sort((a,b)=>a.r-b.r||a.name.length-b.name.length);
   return [...countryMatches(q).slice(0,2),...cities.slice(0,3),...mine,...oth];
 }
@@ -920,7 +942,8 @@ function renderVenues(){
   $("#venueStats").innerHTML=all.length?`<div class="stat"><b>${all.filter(hasGigs).length}</b><span>Venues</span></div><div class="stat"><b>${totalGigs}</b><span>Einsätze</span></div><div class="stat"><b>${countries.size}</b><span>Länder</span></div><button class="stat click ${prodOpen?"open":""}" data-act="toggleProds"><b>${prods.size}</b><span>Produktionen</span></button>`:"";
   renderProdPanel();
   if(!all.length){$("#venuesList").innerHTML=`<div class="empty"><b>Noch keine Venues</b>Tippe unten rechts auf das lila <strong>+</strong> – dort trägst du deinen ersten Einsatz ein oder fügst eine ganze vergangene Tour auf einmal ein.<br><br><button class="btn v" onclick="openAddMenu()">+ Jetzt eintragen</button></div>`;return}
-  const vs=all.filter(v=>!q||norm([v.name,v.city,v.country,v.notes,...venueAliases(v.name,v.city),...(v.gigs||[]).map(g=>g.production+" "+(g.note||""))].join(" ")).includes(q));
+  const vs=all.filter(v=>!q||norm([v.name,v.city,v.country,v.notes,...venueAliases(v.name,v.city),...(v.gigs||[]).map(g=>g.production+" "+(g.note||""))].join(" ")).includes(q)
+    ||fzScore(q,[v.name,v.city,v.country,...venueAliases(v.name,v.city)])<Infinity);
   if(!vs.length){$("#venuesList").innerHTML=`<div class="empty">Nichts gefunden.</div>`;return}
   const byC=new Map();vs.forEach(v=>{if(!byC.has(v.country))byC.set(v.country,[]);byC.get(v.country).push(v)});
   const az=venueSort==="az",cnt=l=>l.reduce((n,v)=>n+(v.gigs||[]).length,0);
@@ -1083,12 +1106,11 @@ function wireNameSuggest(form,f){
     if(q.length<3){box.innerHTML="";return}
     const hay=c=>norm([c.name,c.city,...venueAliases(c.name,c.city)].join(" "));
     // auch „Stadthalle Wien“ → „Wiener Stadthalle“: jedes eingegebene Wort muss (als Wortanfang) vorkommen
-    const qw=q.replace(/[^a-z0-9äöüß]+/g," ").trim().split(" ").filter(w=>w.length>=2);
-    const hit=c=>{const h=hay(c);if(h.includes(q))return true;if(!qw.length)return false;const hw=h.replace(/[^a-z0-9äöüß]+/g," ").split(" ");
-      return qw.every(w=>hw.some(x=>x.startsWith(w)||(w.length>=5&&x.includes(w))))};
+    const hit=c=>fzScore(q,[c.name,c.city,...venueAliases(c.name,c.city)])<Infinity;
     const was=c=>{if(norm(c.name+" "+c.city).includes(q))return "";const a=venueAliases(c.name,c.city).find(x=>norm(x).includes(q));return a?`früher: ${a}`:""};
-    const own=state.venues.filter(hit).slice(0,4).map(v=>({...v,_own:true,_was:was(v)}));
-    const hits=[...own,...otherVenues().filter(hit).slice(0,5-Math.min(own.length,3)).map(c=>({...c,_was:was(c)}))];
+    const sc=c=>fzScore(q,[c.name,c.city,...venueAliases(c.name,c.city)]);
+    const own=state.venues.filter(hit).sort((a,b)=>sc(a)-sc(b)).slice(0,4).map(v=>({...v,_own:true,_was:was(v)}));
+    const hits=[...own,...otherVenues().filter(hit).sort((a,b)=>sc(a)-sc(b)).slice(0,5-Math.min(own.length,3)).map(c=>({...c,_was:was(c)}))];
     const online=q.length>=4&&hits.length<4;draw(hits,online);if(!online)return;
     // Hallen, die die App noch nicht kennt (z. B. im Ausland), online suchen
     timer=setTimeout(async()=>{
