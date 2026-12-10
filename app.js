@@ -104,7 +104,7 @@ async function loadReview(quiet){
   if(state.user.id===ADMIN_ID&&!quiet){try{const {data}=await sb.rpc("admin_venue_list",{q:""}).select("id").eq("approved",false).eq("rejected",false);
     const n=(data||[]).length;window._reviewCount=n;if(n&&!window._reviewToast){window._reviewToast=1;toast(`${n} neue Venue${n>1?"s":""} zu prüfen – Einstellungen → Admin: Venues`)}}catch(_){}}
 }
-const reviewTag=v=>venueReview[v.id]==="pending"?`<span class="revtag" title="Andere sehen die Venue erst, wenn sie geprüft ist">wird geprüft · nur für dich</span>`:venueReview[v.id]==="private"?`<span class="revtag">nur für dich</span>`:"";
+const reviewTag=v=>venueReview[v.id]==="pending"?`<span class="revtag" title="Andere sehen die Venue erst, wenn sie geprüft ist">wird geprüft · nur für dich</span>`:venueReview[v.id]==="private"?`<span class="revtag bad" role="button" title="Nur du siehst die Venue. Bitte Name, Adresse und Kartenpunkt prüfen – nach dem Speichern wird sie erneut geprüft." onclick="event.preventDefault();event.stopPropagation();openVenueForm(state.venues.find(x=>x.id==='${v.id}'))">${LANG==="en"?"rejected – please check":"abgelehnt – bitte prüfen"} ›</span>`:"";
 /* ---------- Venues der Kollegen (nur Name & Ort, keine Einsätze) ---------- */
 // Kommt aus der Datenbank-Ansicht public.venue_catalog. Fehlt sie noch, bleibt die Liste einfach leer.
 async function loadCatalog(){

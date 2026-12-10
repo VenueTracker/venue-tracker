@@ -864,3 +864,4 @@ details.more>summary{cursor:pointer;color:var(--muted);font-size:13.5px;font-wei
 .health.ok{background:rgba(48,164,108,.1);border-color:rgba(48,164,108,.35)}
 .health.warn{background:rgba(255,159,67,.12);border-color:rgba(255,159,67,.4)}
 .health.bad{background:rgba(229,72,77,.12);border-color:rgba(229,72,77,.45)}
+.revtag.bad{color:#ff8a8f;background:rgba(229,72,77,.14);border-color:rgba(229,72,77,.45);cursor:pointer}
