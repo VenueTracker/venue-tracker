@@ -400,8 +400,8 @@ const fzToks=s=>fzKey(s).replace(/[^a-z0-9]+/g," ").trim().split(" ").filter(Boo
 function fzLev(a,b,max){if(Math.abs(a.length-b.length)>max)return max+1;let p=Array.from({length:b.length+1},(_,i)=>i);
   for(let i=1;i<=a.length;i++){const c=[i];let lo=i;for(let j=1;j<=b.length;j++){c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));if(c[j]<lo)lo=c[j]}if(lo>max)return max+1;p=c}return p[b.length]}
 function fzTokHit(q,t){ // 0 = Wortanfang, 1 = enthalten, 2 = Tippfehler, 9 = nein
-  if(t.startsWith(q))return 0;if(q.length>=4&&t.includes(q))return 1;
-  if(q.length>=4){const max=q.length>=10?2:1;if(fzLev(q,t.slice(0,q.length),max)<=max||fzLev(q,t,max)<=max)return 2}
+  if(t.startsWith(q))return 0;if(q.length>=5&&t.includes(q))return 1;
+  if(q.length>=5){const max=q.length>=10?2:1;if(fzLev(q,t.slice(0,q.length),max)<=max||fzLev(q,t,max)<=max)return 2}
   return 9}
 /* Punktzahl: kleiner = besser, Infinity = kein Treffer. texts: [Name, Stadt, weitere …] */
 function fzScore(query,texts){
@@ -412,7 +412,7 @@ function fzScore(query,texts){
   if(qc.length>=4&&tt.some(t=>t.join("").includes(qc)))return 1;
   let sum=0;for(const w of qt){let best=9;for(const t of flat){const h=fzTokHit(w,t);if(h<best)best=h;if(!best)break}
     if(best===9){ // zusammengeschriebene Wörter: „wiener stadthalle“ in „wienerstadthalle“
-      if(w.length>=4&&tt.some(t=>t.join("").includes(w)))best=1;else return Infinity}
+      if(w.length>=5&&tt.some(t=>t.join("").includes(w)))best=1;else return Infinity}
     sum+=best}
   return 2+sum+(qt.every(w=>name.some(t=>fzTokHit(w,t)<9))?0:1);
 }
