@@ -110,10 +110,13 @@ const reviewTag=v=>venueReview[v.id]==="pending"?`<span class="revtag" title="An
 async function loadCatalog(){
   const c=lsGet("vt-catalog-"+state.user.id,null);if(c&&!state.catalog.length){state.catalog=c;renderMap();renderLegend()}
   try{
-    const out=[];let from=0;
+    const out=[];let from=0;const t0=performance.now();
     for(;;){const {data,error}=await sb.from("venue_catalog").select("id,mine,name,city,country,address,lat,lng").order("id").range(from,from+999); // ohne feste Reihenfolge fehlen ab 1000 Venues sonst einzelne
       if(error)throw error;out.push(...data);if(data.length<1000)break;from+=1000}
-    state.catalog=out.filter(x=>!x.mine&&x.lat!=null&&x.name);lsSet("vt-catalog-"+state.user.id,state.catalog);renderMap();renderLegend();
+    window._catLoadMs=Math.round(performance.now()-t0);window._catRows=out.length;
+    const t1=performance.now();state.catalog=out.filter(x=>!x.mine&&x.lat!=null&&x.name);lsSet("vt-catalog-"+state.user.id,state.catalog);renderMap();renderLegend();
+    window._mapRenderMs=Math.round(performance.now()-t1);
+    if(state.user.id===ADMIN_ID&&typeof healthCheck==="function")setTimeout(healthCheck,1500);
   }catch(e){console.warn("Kollegen-Venues nicht geladen",e)}
 }
 // Verzeichnis großer Veranstaltungsorte (gepflegt vom Admin)

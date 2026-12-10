@@ -33,6 +33,23 @@ function vaNotLoad(){try{const m=(state.user&&state.user.user_metadata&&state.us
 function vaMarkDifferent(idsA,idsB){idsA.forEach(a=>idsB.forEach(b=>{if(a!==b)_vaNot.add(vaPair(a,b))}));const arr=[..._vaNot];lsSet("vt-vanot",arr);
   // geräteübergreifend merken (Handy + Rechner)
   sb.auth.updateUser({data:{va_not:arr}}).then(({data})=>{if(data&&data.user)state.user={...state.user,user_metadata:data.user.user_metadata}}).catch(()=>{})}
+/* ---------- Systemzustand: warnt den Admin, bevor die Kopie-pro-Nutzer-Struktur zum Problem wird ---------- */
+const HEALTH=[ // [Kennzahl, gelb ab, rot ab, Text]
+  ["rows",3000,6000,"Venue-Einträge in der Datenbank"],
+  ["load",2500,5000,"ms Ladezeit der Kollegen-Venues"],
+  ["render",400,900,"ms zum Zeichnen der Karte"],
+  ["store",2500,4000,"KB Zwischenspeicher im Handy"]];
+function healthData(){let store=0;try{store=Math.round((localStorage.getItem("vt-catalog-"+state.user.id)||"").length/1024)}catch(_){}
+  return {rows:window._catRows||0,load:window._catLoadMs||0,render:window._mapRenderMs||0,store}}
+function healthLevel(d){let lvl=0;const hits=[];for(const [k,y,r,t] of HEALTH){const v=d[k]||0;const l=v>=r?2:v>=y?1:0;if(l){hits.push(`${v.toLocaleString("de-DE")} ${t}`)}lvl=Math.max(lvl,l)}return {lvl,hits}}
+function healthHtml(){const d=healthData(),{lvl,hits}=healthLevel(d);
+  const cls=["ok","warn","bad"][lvl];
+  return `<div class="health ${cls}" data-noi18n><b>${lvl===0?"✅ System läuft rund":lvl===1?"⚠️ Bald umbauen":"🛑 Umbau nötig"}</b>
+    <small>${d.rows.toLocaleString("de-DE")} Venue-Einträge · Laden ${d.load} ms · Karte ${d.render} ms · Speicher ${d.store} KB</small>
+    ${lvl?`<small>${esc(hits.join(" · "))} – Zeit für die gemeinsame Hallen-Liste (ein Eintrag pro Halle statt einer Kopie pro Nutzer).</small>`:""}</div>`}
+function healthCheck(){if(!isAdmin())return;const {lvl,hits}=healthLevel(healthData());if(!lvl)return;
+  const k="vt-health-"+lvl+"-"+new Date().toISOString().slice(0,7);if(lsGet(k,null))return;lsSet(k,1); // höchstens einmal pro Monat und Stufe
+  toast(lvl===2?"🛑 Venue Tracker wird langsam – Umbau auf gemeinsame Hallen-Liste nötig (Admin: Venues)":"⚠️ Viele Venue-Einträge – Umbau auf gemeinsame Hallen-Liste bald einplanen (Admin: Venues)")}
 /* vom Admin geprüfte Venues („abgenommen“) – verschwinden aus „Ohne genaue Adresse“, geräteübergreifend gemerkt */
 let _vaOk=new Set(lsGet("vt-vaok2",[]));
 function vaOkLoad(){try{((state.user&&state.user.user_metadata&&state.user.user_metadata.va_ok)||[]).forEach(x=>_vaOk.add(x))}catch(_){}}
@@ -68,6 +85,7 @@ async function openVenueAdmin(q){
       <option value="user" ${_va.sort==="user"?"selected":""}>Angelegt von (Nutzer A–Z)</option>
       <option value="name" ${_va.sort==="name"?"selected":""}>Name A–Z</option>
       <option value="city" ${_va.sort==="city"?"selected":""}>Stadt A–Z</option></select></div>
+    ${healthHtml()}
     <p class="hint" id="vaInfo">Lade alle Venues …</p><div id="vaBody"></div>`,"vadmin");
   $("#vaSort").onchange=e=>{_va.sort=e.target.value;lsSet("vt-vasort",_va.sort);vaRender()};
   const go=()=>_va.mode==="merge"?vaRender():openVenueAdmin($("#vaQ").value.trim());

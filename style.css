@@ -859,3 +859,8 @@ details.more>summary{cursor:pointer;color:var(--muted);font-size:13.5px;font-wei
 .crewrest{display:flex;flex-wrap:wrap;gap:6px}
 .vpsep{font-size:12px;font-weight:700;color:var(--muted,#9fb0c0);text-transform:uppercase;letter-spacing:.06em;margin:12px 2px 6px}
 .revnote{margin:0 0 6px;color:#ffb86b}
+.health{border-radius:12px;padding:8px 12px;margin:0 0 10px;font-size:13px;border:1px solid}
+.health b{display:block;margin-bottom:2px}.health small{display:block;color:var(--muted,#9fb0c0);line-height:1.4}
+.health.ok{background:rgba(48,164,108,.1);border-color:rgba(48,164,108,.35)}
+.health.warn{background:rgba(255,159,67,.12);border-color:rgba(255,159,67,.4)}
+.health.bad{background:rgba(229,72,77,.12);border-color:rgba(229,72,77,.45)}
