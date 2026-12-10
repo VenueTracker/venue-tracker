@@ -2263,6 +2263,8 @@ function openProfileEdit(){
   if((p.trades||[]).includes("Video / LED"))p.trades=[...p.trades.filter(t=>t!=="Video / LED"),"Video","LED"];
   const extra=(p.quals||[]).filter(q=>!QUALS.includes(q));
   openSheet("Profil bearbeiten",`<form id="pf2" autocomplete="off">
+    <label class="f">Benutzername</label>
+    <div class="row"><input class="in" value="${esc(getUsername())}" disabled style="opacity:.8"><button type="button" class="btn" data-act="changeName" style="flex:none">Ändern</button></div>
     <label class="f">Gewerk <small class="pfhint" style="display:inline">(mehrere möglich)</small></label>
     <div class="crew-field" data-multi="trades">${TRADES.map(t=>`<button type="button" class="cchip ${(p.trades||[]).includes(t)?"on":""}" data-v="${esc(t)}">${esc(t)}</button>`).join("")}</div>
     <label class="f">Qualifikationen</label>
