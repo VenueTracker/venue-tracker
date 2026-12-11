@@ -154,7 +154,10 @@ async function tpRead(file){
 // übersprungene Zeile für „doch übernehmen“ aufbereiten (ohne „Travel“, „Show“ usw.)
 function tpCleanSkipped(raw){return String(raw||"").split(/\s*\|\s*/).filter((c,i)=>!i||!/^[\d.,:\s€%h-]+$/.test(c)).join(" | ").trim()}
 document.addEventListener("click",e=>{const b=e.target.closest("[data-tpadd]");if(!b)return;
-  const i=+b.dataset.tpadd;const line=tpSkipped[i];if(line==null)return;
+  const i=+b.dataset.tpadd;if(tpSkipped[i]==null)return;
+  // „Day Off“, „Travel“, „CANCELLED“ … aus der Zeile nehmen, damit nur Datum, Halle und Stadt bleiben
+  const strip=new RegExp(TP_SKIP.source+"|"+TP_WORK.source+"|"+TP_CANCEL.source+"|\\b(show\\s*day|show)\\b","gi");
+  const line=tpSkipped[i].split(/\s*\|\s*/).map(c=>c.replace(strip," ").replace(/^[\s+&,–-]+|[\s+&,–-]+$/g,"").replace(/\s+/g," ").trim()).filter(Boolean).join(" | ");
   if(typeof impAddLine==="function"&&impAddLine(line)){tpSkipped.splice(i,1);if(typeof renderImport==="function")renderImport();toast(tpT("Termin übernommen – bitte Halle wählen","Date added – please pick the venue"))}});
 function tpButtonHtml(){
   return `<div class="tpbox"><label class="btn v tpbtn">${typeof ic==="function"?ic("folder"):""} ${tpT("Tourplan einlesen (PDF, Excel oder Foto)","Read tour plan (PDF, Excel or photo)")}

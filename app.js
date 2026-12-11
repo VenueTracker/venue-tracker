@@ -62,7 +62,8 @@ function cityIndex(){let ov=[];try{ov=typeof otherVenues==="function"?otherVenue
     const o={city:x.city,country:x.country,lat:x.lat,lng:x.lng};const n=norm(x.city);if(!map.has(n))map.set(n,o);const b=cityBase(x.city);if(b&&b!==n&&!base.has(b))base.set(b,o)}
   return _cityIdx={src:ov,n:state.venues.length+state.places.length,map,base}}
 function findCity(name){let n=norm(name).replace(/\s+/g," ").trim();if(!n)return null;
-  const ex=CITY_EXO[n]??CITY_EXO[n.replace(/[^a-z]/g,"")];if(ex===""&&!/\(/.test(name))return null;if(ex)n=norm(ex);
+  const nx=n.replace(/ø/g,"o").replace(/æ/g,"ae").replace(/ł/g,"l").replace(/ß/g,"ss").replace(/đ/g,"d");
+  const ex=CITY_EXO[n]??CITY_EXO[nx]??CITY_EXO[nx.replace(/[^a-z]/g,"")];if(ex===""&&!/\(/.test(name))return null;if(ex)n=norm(ex);
   const idx=cityIndex();
   const own=idx.map.get(n);if(own)return own;
   const g=GAZ.find(g=>norm(g.city)===n);if(g)return g;
