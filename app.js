@@ -1666,13 +1666,19 @@ function renderImport(){
       ${tpSkipped.map((l,k)=>`<div class="impskiprow"><span>${esc(l)}</span><button type="button" class="btn sm" data-tpadd="${k}">${ic("plus")} Übernehmen</button></div>`).join("")}</details>`:""}
     <div class="formbtns"><button class="btn" data-act="impBack">Zurück</button><button class="btn v" data-act="impSave">${ok.length} Einsätze speichern</button></div>`;
   $("#impKind").onclick=e=>{const b=e.target.closest("[data-ik]");if(!b)return;$("#impKind").querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b))};
-  $("#impList").onchange=e=>{const row=e.target.closest("[data-ir]");if(!row)return;const r=importRows[+row.dataset.ir];const f=e.target.dataset.irf;
+  $("#impList").onchange=e=>{const row=e.target.closest("[data-ir]");if(!row)return;const r=importRows[+row.dataset.ir];const f=e.target.dataset.irf;if(f!=="on"&&f!=="date"){r._need=false;row.classList.remove("need")}
     if(f==="on"){r.on=e.target.checked;row.classList.toggle("off",!r.on)}else if(f==="date")r.date=e.target.value;
     else if(f==="sel"&&e.target.value[0]==="L"){r.sel=-3;r.link=+e.target.value.slice(1);r.unsure=false;r.find=null;renderImport()}
     else if(f==="sel"){const v=+e.target.value;
       if(v===-2){const city=impCity(r);if(!city){toast("Keine Stadt erkannt – bitte „Neue Venue anlegen“ wählen und die Stadt eintragen");e.target.value=String(r.sel);return}
         if(!r.guess.city)r.guess.city=city;r.find=impFindHtml(+row.dataset.ir,venuesInCity(city),null);renderImport();return}
-      r.sel=v;r.unsure=false;r.find=null;renderImport()}
+      r.sel=v;r.unsure=false;r.find=null;
+      // gleiche Zeile an anderen Tagen (z. B. zweimal „Riesa“): dieselbe Halle gleich mit übernehmen
+      if(v>=0&&r.cands[v]){const pick=r.cands[v].p;let n=0;
+        importRows.forEach(o=>{if(o===r||o.skip||!o.unsure||norm(o.rest)!==norm(r.rest))return;const k=o.cands.findIndex(c=>c.p===pick||(norm(c.p.name)===norm(pick.name)&&norm(c.p.city)===norm(pick.city)));
+          if(k>=0){o.sel=k;o.unsure=false;o.find=null;n++}});
+        if(n)toast(`Auch für ${n} weitere${n>1?"":"n"} Termin${n>1?"e":""} übernommen`)}
+      renderImport()}
     else if(f==="nname"||f==="ncity"||f==="naddr"){const k={nname:"name",ncity:"city",naddr:"address"}[f];if(r.guess[k]!==e.target.value){r.guess[k]=e.target.value;if(r.guess.lat!=null){r.guess.lat=r.guess.lng=null;r.guess.country=r.guess.country||""}renderImport();return}}
     const n=importRows.filter(x=>!x.skip&&x.on).length;const sb2=document.querySelector('[data-act="impSave"]');if(sb2)sb2.textContent=`${n} Einsätze speichern`};
 }
@@ -1782,7 +1788,7 @@ async function saveImportInner(production){
         if(!v){if(o.lat==null||!isFinite(o.lat)){r.sel=-1;r.guess={...r.guess,name:o.name,city:o.city||r.guess.city,country:o.country||r.guess.country};noAddr.push(r);continue}
           let addr=o.address||"";if(!hasStreet(addr)){try{const rg=await withTimeout(reverseGeocode(o.lat,o.lng),5000);if(hasStreet(rg.address))addr=rg.address}catch(_){}}
           v={id:uid(),name:o.name,city:o.city,country:o.country,address:addr,notes:"",gigs:[],lat:o.lat,lng:o.lng,coordSrc:"geo",createdAt:Date.now()};changed.set(v.id,v)}}}
-    else{const name=(r.guess.name||"").trim(),city=(r.guess.city||"").trim();if(!name||!city){bad.push(r.line);continue}
+    else{const name=(r.guess.name||"").trim(),city=(r.guess.city||"").trim();if(!name||!city){bad.push(r);continue}
       const known=()=>[...changed.values(),...state.venues];
       v=known().find(x=>norm(x.name)===norm(name)&&norm(x.city)===norm(city));
       if(!v){const g=r.guess;
@@ -1803,7 +1809,9 @@ async function saveImportInner(production){
     if(v.gigs.some(g=>g.date===r.date&&g.production===production)){dup++;changed.set(v.id,v);continue}
     v.gigs.push({id:uid(),date:r.date,production,note:"",kind,with:crew});added++;changed.set(v.id,v);
   }
-  if(bad.length){toast(`Bei ${bad.length} Zeile(n) fehlt Hallenname oder Stadt`);return}
+  if(bad.length){importRows.forEach(r=>r._need=bad.includes(r));renderImport();
+    const el=document.querySelector(".improw.need");if(el)el.scrollIntoView({behavior:"smooth",block:"center"});
+    toast(`Bei ${bad.length} Termin${bad.length>1?"en":""} fehlt noch ${bad.some(r=>!(r.guess.city||"").trim())?"Halle oder Stadt":"der Hallenname"} – rot markiert`);return}
   if(noAddr.length){await impAskMissing(noAddr);return}
   const btn=document.querySelector('[data-act="impSave"]');if(btn)btn.textContent="Speichere …";
   for(const v of changed.values()){try{await save("venues",v)}catch(_){}}
@@ -2121,8 +2129,9 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if
 document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle("on",b.dataset.lang===LANG));
 
 /* ---------- Version & Neuigkeiten ---------- */
-const APP_VERSION="0.9.38";
+const APP_VERSION="0.9.39";
 const CHANGELOG=[
+ {v:"0.9.39",d:"11.12.2026",items:["Tourplan einlesen: auch eingescannte PDFs und Excel-/CSV-Listen","Übersprungene Tage (frei, Reise, Aufbau …) kannst du ansehen und mit einem Tipp doch übernehmen","Englische Städtenamen (Munich, Vienna …), „Frankfurt“ ohne „am Main“ und Lesefehler im Foto werden erkannt","Halle einmal ausgewählt – gilt automatisch für weitere Tage in derselben Stadt","Tour über Silvester ohne Jahreszahl: Januar-Termine landen im neuen Jahr"]},
  {v:"0.9.38",d:"11.12.2026",items:["Tourplan als PDF, Excel-Liste oder Foto einlesen: „Vergangene Tour hinzufügen“ → „Tourplan einlesen“ – Show-Termine werden erkannt, freie Tage, Reise und Aufbau weggelassen","Versehentlich gelöscht? Nach dem Löschen eines Einsatzes oder einer Venue gibt es 6 Sekunden lang „Rückgängig“","Bessere Suche: zuletzt gesucht, Treffer hervorgehoben, eigene Touren findbar, Hilfe, wenn nichts gefunden wird"]},
  {v:"0.9.37",d:"08.12.2026",items:["Neue Venues kannst du sofort nutzen – für alle anderen erscheinen sie, sobald sie geprüft sind. So bleibt die gemeinsame Karte sauber","Vorschläge finden Hallen jetzt auch in anderer Wortreihenfolge („Stadthalle Wien“ → „Wiener Stadthalle“)"]},
  {v:"0.9.36",d:"08.12.2026",items:["Neue Venues brauchen jetzt eine Adresse mit Straße und einen genauen Kartenpunkt – damit alle Hallen an der richtigen Stelle sitzen","Adresssuche funktioniert auch, wenn der Kartendienst mal ausfällt","Venue löschen direkt in der Venue"]},
