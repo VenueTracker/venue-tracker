@@ -42,6 +42,10 @@ function tpCleanOcr(s){
 }
 /* Excel / CSV → Zeilen: jede Tabellenzeile wird „Datum | Spalte | Spalte“ */
 async function tpSheetLines(file){
+  if(/\.csv$/i.test(file.name)||/csv/i.test(file.type)){                     // CSV selbst lesen: Daten bleiben wie geschrieben (kein 04.11. → 11.04.)
+    const txt=await file.text();const first=txt.split(/\r?\n/)[0]||"";
+    const sep=[";","\t",","].sort((x,y)=>first.split(y).length-first.split(x).length)[0];
+    return txt.split(/\r?\n/).map(l=>l.split(sep).map(c=>c.replace(/^"|"$/g,"").trim()).filter(Boolean).join(" | ")).filter(Boolean)}
   await tpLoad(TP_XLSX);
   const wb=XLSX.read(await file.arrayBuffer(),{type:"array",cellDates:false,cellNF:true});const out=[];
   const p2=n=>String(n).padStart(2,"0");
