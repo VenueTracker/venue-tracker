@@ -51,15 +51,30 @@ function confirmDlg(text,yes){return new Promise(res=>{$("#dialogText").textCont
 function mapsLink(name,addr,city,country){return "https://www.google.com/maps/search/?api=1&query="+encodeURIComponent([name,addr,city,country].filter(Boolean).join(", "))}
 /* „Frankfurt am Main“ → „frankfurt“, „Halle (Saale)“ → „halle“, „Mülheim an der Ruhr“ → „mulheim“ */
 function cityBase(c){return norm(c).replace(/\s*\(.*\)\s*$/,"").replace(/\s*\/.*$/,"").replace(/\s+(am|an der|an|im|in der|in|ob der|bei|vor der)\s+.*$/,"").trim()}
-function findCity(name){const n=norm(name);if(!n)return null;
-  const pts=[...state.places,...state.venues].filter(x=>isFinite(x.lat)&&x.lat!==null);
-  const own=pts.find(x=>norm(x.city)===n);
-  if(own)return{city:own.city,country:own.country,lat:own.lat,lng:own.lng};
+// englische / einheimische Städtenamen → Name im Verzeichnis (Tourpläne sind oft auf Englisch)
+const CITY_EXO={munich:"München",muenchen:"München",cologne:"Köln",koeln:"Köln",vienna:"Wien",prague:"Prag",praha:"Prag",warsaw:"Warschau",warszawa:"Warschau",copenhagen:"Kopenhagen",kobenhavn:"Kopenhagen",brussels:"Brüssel",bruxelles:"Brüssel",brussel:"Brüssel",rome:"Rom",roma:"Rom",milan:"Mailand",milano:"Mailand",venice:"Venedig",venezia:"Venedig",florence:"Florenz",firenze:"Florenz",naples:"Neapel",napoli:"Neapel",turin:"Turin",torino:"Turin",lisbon:"Lissabon",lisboa:"Lissabon",antwerp:"Antwerpen",anvers:"Antwerpen",thehague:"Den Haag","the hague":"Den Haag","s-gravenhage":"Den Haag",gothenburg:"Göteborg",goteborg:"Göteborg",nuremberg:"Nürnberg",nuernberg:"Nürnberg",hanover:"Hannover",belgrade:"Belgrad",beograd:"Belgrad",bucharest:"Bukarest",bucuresti:"Bukarest",athens:"Athen",athina:"Athen",geneva:"Genf",geneve:"Genf",lucerne:"Luzern",krakow:"Krakau",cracow:"Krakau",gdansk:"Danzig",wroclaw:"Breslau",poznan:"Posen",liege:"Lüttich",luik:"Lüttich",brno:"Brünn",strasbourg:"Straßburg",nice:"Nizza",luxembourg:"Luxemburg",arnhem:"Arnheim",ghent:"Gent",bruges:"Brügge",brugge:"Brügge",lodz:"Łódź",katowice:"Kattowitz",szczecin:"Stettin",kyiv:"Kiew",kiev:"Kiew",vilnius:"Vilnius",zurich:"Zürich",zuerich:"Zürich",duesseldorf:"Düsseldorf",dusseldorf:"Düsseldorf",frankfurt:"Frankfurt am Main","frankfurt/main":"Frankfurt am Main","frankfurt a. m.":"Frankfurt am Main","frankfurt a.m.":"Frankfurt am Main","frankfurt/m":"Frankfurt am Main",copenhague:"Kopenhagen",moscow:"Moskau",bratislava:"Bratislava",ljubljana:"Ljubljana",bern:"Bern",berne:"Bern",basle:"Basel",salzburg:"Salzburg",saarbrucken:"Saarbrücken",osnabruck:"Osnabrück",lubeck:"Lübeck",gottingen:"Göttingen",wurzburg:"Würzburg",tubingen:"Tübingen",cottbus:"Cottbus",halle:"",offenbach:"Offenbach am Main",freiburg:"Freiburg im Breisgau",mulheim:"Mülheim an der Ruhr",muelheim:"Mülheim an der Ruhr"};
+/* Städte aus allen bekannten Venues (eigene, Kollegen, Verzeichnis) – für neue Nutzer ohne eigene Venues wichtig */
+let _cityIdx={src:null,map:null,base:null};
+function cityIndex(){let ov=[];try{ov=typeof otherVenues==="function"?otherVenues():[]}catch(_){}
+  if(_cityIdx.src===ov&&_cityIdx.n===state.venues.length+state.places.length)return _cityIdx;
+  const map=new Map(),base=new Map();
+  for(const x of [...state.places,...state.venues,...ov]){if(!x||!x.city||x.lat==null||!isFinite(x.lat))continue;
+    const o={city:x.city,country:x.country,lat:x.lat,lng:x.lng};const n=norm(x.city);if(!map.has(n))map.set(n,o);const b=cityBase(x.city);if(b&&b!==n&&!base.has(b))base.set(b,o)}
+  return _cityIdx={src:ov,n:state.venues.length+state.places.length,map,base}}
+function findCity(name){let n=norm(name).replace(/\s+/g," ").trim();if(!n)return null;
+  const ex=CITY_EXO[n]??CITY_EXO[n.replace(/[^a-z]/g,"")];if(ex===""&&!/\(/.test(name))return null;if(ex)n=norm(ex);
+  const idx=cityIndex();
+  const own=idx.map.get(n);if(own)return own;
   const g=GAZ.find(g=>norm(g.city)===n);if(g)return g;
   // nur „Frankfurt“ geschrieben: „Frankfurt am Main“ finden (die bekanntere Stadt steht im Verzeichnis zuerst)
   if(n.length<5||(typeof GENERIC_VENUE_WORDS!=="undefined"&&GENERIC_VENUE_WORDS.has(n)))return null;   // nicht „Halle“ → Halle (Saale), nicht „weil“ → Weil am Rhein
-  const gb=GAZ.find(g=>cityBase(g.city)===n);if(gb)return gb;
-  const ob=pts.find(x=>cityBase(x.city)===n);return ob?{city:ob.city,country:ob.country,lat:ob.lat,lng:ob.lng}:null}
+  return GAZ.find(g=>cityBase(g.city)===n)||idx.base.get(n)||null}
+/* Tippfehler aus Fotos („Numberg“ → Nürnberg): nur wenn sonst nichts passt, nur längere Namen */
+function findCityFuzzy(name){const n=norm(name).replace(/[^a-z ]/g,"").trim();if(n.length<6||typeof fzLev!=="function")return null;
+  const max=n.length>=7?2:1;let best=null,bd=max+1;
+  const cands=[...GAZ.map(g=>({o:g,k:norm(g.city)})),...[...cityIndex().map].map(([k,o])=>({o,k}))];
+  for(const c of cands){if(Math.abs(c.k.length-n.length)>max)continue;const d=fzLev(n,c.k,max);if(d<bd){bd=d;best=c.o}}
+  return bd<=max?best:null}
 
 /* ---------- Speicher: Supabase + Offline-Cache ---------- */
 const sb = window.supabase.createClient(window.VT_CONFIG.SUPABASE_URL, window.VT_CONFIG.SUPABASE_KEY, {
@@ -1063,7 +1078,7 @@ document.addEventListener("click",async e=>{
   else if(act==="shareInvite"){shareInvite()}
   else if(act==="inviteQR"){showInviteQR()}
   else if(act==="qrSave"){saveInviteQR()}
-  else if(act==="openImport"){impText="";impOpts={...impOpts,prod:"",crew:[]};openImport()}
+  else if(act==="openImport"){impText="";impOpts={...impOpts,prod:"",crew:[]};if(typeof tpSkipped!=="undefined")tpSkipped=[];openImport()}
   else if(act==="quickNew"){openVenueForm(null,null,null,{_gdate:addDays(today(),-1),_kind:"single"})}
   else if(act==="impParse"){parseImport()}
   else if(act==="impBack"){openImport()}
@@ -1559,6 +1574,7 @@ function guessNew(rest){
     const w=parts[0].split(" ");for(let i=w.length;i>0&&!city;i--){const m=findCity(w.slice(0,i).join(" "));if(m){city=m.city;country=m.country;name=[w.slice(i).join(" "),...parts.slice(1)].join(" ").trim()}}
     // … oder am Ende („Stadthalle Kassel“)
     if(!city){const l=parts[parts.length-1].split(" ");for(let i=1;i<l.length&&!city;i++){const m=findCity(l.slice(i).join(" "));if(m){city=m.city;country=m.country;name=[...parts.slice(0,-1),l.slice(0,i).join(" ")].join(" ").trim()}}}}
+  if(!city){for(const p of parts){if(p.split(" ").length>3||/halle|arena|hall|club|theat|stadion|stadium|park|dome|zentrum|cent|saal|haus|house|forum|messe|kirche|church|bühne|buhne|garten|platz/i.test(p))continue;const m=findCityFuzzy(p);if(m){city=m.city;country=m.country;name=parts.filter(x=>x!==p).join(" ");break}}}
   return {name:name||"",city,country};
 }
 let importRows=[];
@@ -1585,14 +1601,28 @@ function parseImport(){
   const lines=impText.split(/\n/).map(x=>x.trim()).filter(Boolean);const y=+$("#impYear").value||new Date().getFullYear();
   const fmt=impFmt==="auto"?detectDateFmt(lines):impFmt;impFmtUsed=fmt;
   const pool=importPool();
-  importRows=lines.map(line=>{const d=parseDateIn(line,y,fmt);if(!d)return {line,skip:true};
+  importRows=lines.map(line=>impRowFromLine(line,y,fmt,pool));
+  // Jahreswechsel ohne Jahreszahl (… 28.12. · 30.12. · 02.01. …): ab dem Sprung ins nächste Jahr
+  let shift=0,prev=null;
+  for(const r of importRows){if(r.skip||!r.date)continue;
+    if(r.noYear){let dt=r.date;if(shift)dt=(+dt.slice(0,4)+shift)+dt.slice(4);
+      if(prev&&dt<prev&&(Date.parse(prev)-Date.parse(dt))>150*864e5){shift++;dt=(+dt.slice(0,4)+1)+dt.slice(4)}
+      if(/-02-29$/.test(dt)&&isNaN(Date.parse(dt.slice(0,4)+"-02-29T00:00:00Z")))dt=dt.slice(0,8)+"28";
+      r.date=dt}
+    prev=r.date}
+  renderImport();
+}
+function impRowFromLine(line,y,fmt,pool){const d=parseDateIn(line,y,fmt);if(!d)return {line,skip:true};
+    const rw=d.raw.trim();const noYear=!/\d{4}/.test(rw)&&!/^\d{1,2}[.\/-]\d{1,2}[.\/-]\d{2}$/.test(rw)&&!/'\d{2}/.test(rw)&&!/^\d{1,2}\.?\s*\p{L}+\.?,?\s*\d{2}$/u.test(rw);
     let rest=(d.src||line).replace(d.raw," ").replace(WEEKDAYS," ").replace(/\b(\d{1,2}[:.]\d{2})\s*(uhr|h)?\b/gi," ").replace(/\s+/g," ").trim();
     rest=rest.replace(/^[\s–—\-|,:;]+|[\s–—\-|,:;]+$/g,"");
     const g0=guessNew(rest);const cands=matchLine(rest,pool,g0.city);const best=cands[0];
     const sure=best&&best.nameHit;
-    return {line,date:d.date,rest,cands:cands.slice(0,6),sel:sure?0:(best&&best.cityHit?0:-1),guess:g0,on:true,unsure:!sure}});
-  renderImport();
-}
+    return {line,date:d.date,noYear,rest,cands:cands.slice(0,6),sel:sure?0:(best&&best.cityHit?0:-1),guess:g0,on:true,unsure:!sure}}
+// eine übersprungene Zeile aus dem Tourplan doch übernehmen (ohne die anderen Zuordnungen zu verlieren)
+function impAddLine(line){const y=+($("#impYear")||{}).value||new Date().getFullYear();
+  const r=impRowFromLine(line,y,impFmtUsed||"dmy",importPool());if(r.skip)return false;
+  captureImpOpts();importRows.push(r);impText=(impText?impText.replace(/\s+$/,"")+"\n":"")+line;return true}
 function impVenueLabel(c){return `${c.p.name} · ${c.p.city}${c.p.kind==="own"?" (deine)":""}`}
 let impOpts={prod:"",kind:"tour",crew:[]};
 function captureImpOpts(){const p=$("#impProd");if(!p)return;impOpts={prod:p.value,kind:($("#impKind .on")||{dataset:{ik:"tour"}}).dataset.ik,crew:readCrew($("#sheetBody")).map(c=>c.id)}}
@@ -1630,6 +1660,9 @@ function renderImport(){
     <div class="seg" id="impKind" style="margin-top:6px"><button type="button" data-ik="tour" class="${impOpts.kind==="tour"?"on":""}">${ic("ticket")} Tour</button><button type="button" data-ik="single" class="${impOpts.kind==="single"?"on":""}">${ic("mic")} Einzeljobs</button></div>
     ${acceptedFriends().length?`<label class="f">${ic("users")} Mit dabei (für alle)</label>${crewFieldHtml(impOpts.crew)}`:""}
     <div class="secttl">Termine</div><div id="impList">${rows}</div>
+    ${typeof tpSkipped!=="undefined"&&tpSkipped.length?`<details class="impskip"><summary>${tpSkipped.length} Tag${tpSkipped.length>1?"e":""} aus dem Tourplan übersprungen (frei, Reise, Aufbau, Probe …) – ansehen</summary>
+      <small class="pfhint">War doch eine Show dabei? Einfach übernehmen.</small>
+      ${tpSkipped.map((l,k)=>`<div class="impskiprow"><span>${esc(l)}</span><button type="button" class="btn sm" data-tpadd="${k}">${ic("plus")} Übernehmen</button></div>`).join("")}</details>`:""}
     <div class="formbtns"><button class="btn" data-act="impBack">Zurück</button><button class="btn v" data-act="impSave">${ok.length} Einsätze speichern</button></div>`;
   $("#impKind").onclick=e=>{const b=e.target.closest("[data-ik]");if(!b)return;$("#impKind").querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b))};
   $("#impList").onchange=e=>{const row=e.target.closest("[data-ir]");if(!row)return;const r=importRows[+row.dataset.ir];const f=e.target.dataset.irf;
