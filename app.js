@@ -49,10 +49,17 @@ function confirmDlg(text,yes){return new Promise(res=>{$("#dialogText").textCont
   const done=v=>{$("#dialog").classList.remove("on");if(!$("#sheet").classList.contains("on"))$("#scrim").classList.remove("on");$("#dlgYes").onclick=$("#dlgNo").onclick=null;res(v)};
   $("#dlgYes").onclick=()=>done(true);$("#dlgNo").onclick=()=>done(false);})}
 function mapsLink(name,addr,city,country){return "https://www.google.com/maps/search/?api=1&query="+encodeURIComponent([name,addr,city,country].filter(Boolean).join(", "))}
+/* „Frankfurt am Main“ → „frankfurt“, „Halle (Saale)“ → „halle“, „Mülheim an der Ruhr“ → „mulheim“ */
+function cityBase(c){return norm(c).replace(/\s*\(.*\)\s*$/,"").replace(/\s*\/.*$/,"").replace(/\s+(am|an der|an|im|in der|in|ob der|bei|vor der)\s+.*$/,"").trim()}
 function findCity(name){const n=norm(name);if(!n)return null;
-  const own=[...state.places,...state.venues].find(x=>norm(x.city)===n&&isFinite(x.lat)&&x.lat!==null);
+  const pts=[...state.places,...state.venues].filter(x=>isFinite(x.lat)&&x.lat!==null);
+  const own=pts.find(x=>norm(x.city)===n);
   if(own)return{city:own.city,country:own.country,lat:own.lat,lng:own.lng};
-  return GAZ.find(g=>norm(g.city)===n)||null}
+  const g=GAZ.find(g=>norm(g.city)===n);if(g)return g;
+  // nur „Frankfurt“ geschrieben: „Frankfurt am Main“ finden (die bekanntere Stadt steht im Verzeichnis zuerst)
+  if(n.length<5||(typeof GENERIC_VENUE_WORDS!=="undefined"&&GENERIC_VENUE_WORDS.has(n)))return null;   // nicht „Halle“ → Halle (Saale), nicht „weil“ → Weil am Rhein
+  const gb=GAZ.find(g=>cityBase(g.city)===n);if(gb)return gb;
+  const ob=pts.find(x=>cityBase(x.city)===n);return ob?{city:ob.city,country:ob.country,lat:ob.lat,lng:ob.lng}:null}
 
 /* ---------- Speicher: Supabase + Offline-Cache ---------- */
 const sb = window.supabase.createClient(window.VT_CONFIG.SUPABASE_URL, window.VT_CONFIG.SUPABASE_KEY, {
@@ -1529,8 +1536,11 @@ function isGenericName(name){const w=norm(name).replace(/[^a-z0-9]+/g," ").trim(
 function matchLine(rest,pool,lineCity){
   const t=" "+norm(rest).replace(/[^a-z0-9]+/g," ")+" ";
   const has=s=>{const n=norm(s).replace(/[^a-z0-9]+/g," ").trim();return n.length>=3&&t.includes(" "+n+" ")};
-  const lineHasCity=!!lineCity||pool.some(p=>has(p.city));
-  const scored=pool.map(p=>{const cityHit=has(p.city)||(!!lineCity&&norm(p.city)===norm(lineCity));
+  const lc=lineCity?norm(lineCity):"";
+  // „Frankfurt“ in der Zeile passt auch zu Venues in „Frankfurt am Main“ (nicht bei Allerweltswörtern wie „Halle“)
+  const hasCity=c=>{if(has(c))return true;const b=cityBase(c);return b.length>=4&&b!==norm(c)&&!GENERIC_VENUE_WORDS.has(b)&&has(b)};
+  const lineHasCity=!!lineCity||pool.some(p=>hasCity(p.city));
+  const scored=pool.map(p=>{const cityHit=hasCity(p.city)||(!!lc&&(norm(p.city)===lc||cityBase(p.city)===cityBase(lineCity)&&!GENERIC_VENUE_WORDS.has(cityBase(lineCity))));
     // alter Name zählt nur, wenn die Stadt passt (oder gar keine Stadt in der Zeile steht) – „O2 World“ gab es z. B. in Berlin und Hamburg
     let nameHit=has(p.name)||((p.al||[]).some(has)&&(cityHit||!lineHasCity));
     // „Arena · Krasnodar“ darf nicht auf „Nordhessen Arena, Kassel“ passen: Allerweltsname nur mit gleicher Stadt
@@ -1634,8 +1644,8 @@ function renderImport(){
 }
 // Venues in der Stadt zeigen (eigene, Kollegen, Verzeichnis) + Online-Suche, falls der Name veraltet ist
 function impCity(r){return r.guess.city||(r.sel>=0&&r.cands[r.sel]?r.cands[r.sel].p.city:"")||(r.cands[0]?r.cands[0].p.city:"")}
-function venuesInCity(city){const m=findCity(city);const n=norm(city);
-  return importPool().filter(p=>norm(p.city)===n||(m&&(p.v||p.c)&&(p.v||p.c).lat!=null&&distKm(m,p.v||p.c)<15))
+function venuesInCity(city){const m=findCity(city);const n=norm(city);const b=cityBase(city);
+  return importPool().filter(p=>norm(p.city)===n||(b.length>=4&&!GENERIC_VENUE_WORDS.has(b)&&cityBase(p.city)===b)||(m&&(p.v||p.c)&&(p.v||p.c).lat!=null&&distKm(m,p.v||p.c)<15))
     .filter((p,i,a)=>a.findIndex(q=>norm(q.name)===norm(p.name)&&norm(q.city)===norm(p.city))===i)}
 function impFindHtml(i,list,online){const r=importRows[i];
   const btn=(lab,sub,k)=>`<button type="button" class="geo-item" data-irpick="${i}" data-k="${k}"><b>${esc(lab)}</b><small>${esc(sub)}</small></button>`;
