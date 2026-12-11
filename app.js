@@ -1547,7 +1547,7 @@ function matchLine(rest,pool,lineCity){
     if(nameHit&&!cityHit&&isGenericName(p.name))nameHit=false;
     // steht eine andere Stadt in der Zeile, zählt der Name nur, wenn er eindeutig ist
     if(nameHit&&!cityHit&&lineHasCity&&norm(p.name).length<8)nameHit=false;
-    return {p,score:(nameHit?(norm(p.name).length>=6?4:3):0)+(cityHit?2:0)+(p.kind==="own"?0.5:0),nameHit,cityHit}}).filter(x=>x.score>=2).sort((a,b)=>b.score-a.score);
+    return {p,score:(nameHit?(norm(p.name).length>=6?4:3):0)+(cityHit?2:0)+(cityHit&&lc&&norm(p.city)===lc?0.3:0)+(p.kind==="own"?0.5:0),nameHit,cityHit}}).filter(x=>x.score>=2).sort((a,b)=>b.score-a.score);
   return scored;
 }
 function guessNew(rest){
