@@ -4,6 +4,7 @@
 const TP_PDFJS="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js";
 const TP_PDFJS_WORKER="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
 const TP_TESS="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js";
+const TP_XLSX="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js";
 const tpT=(de,en)=>typeof LANG!=="undefined"&&LANG==="en"?en:de;
 function tpLoad(src){return new Promise((res,rej)=>{if(document.querySelector(`script[src="${src}"]`)){res();return}
   const s=document.createElement("script");s.src=src;s.onload=()=>res();s.onerror=()=>rej(new Error("load "+src));document.head.appendChild(s)})}
@@ -27,11 +28,35 @@ async function tpPdfLines(file){
 async function tpImageLines(file,onProgress){
   await tpLoad(TP_TESS);
   const worker=await Tesseract.createWorker(["deu","eng"],1,{logger:m=>{if(m.status==="recognizing text"&&onProgress)onProgress(Math.round(m.progress*100))}});
-  try{const {data}=await worker.recognize(file);return (data.lines&&data.lines.length?data.lines.map(l=>l.text):data.text.split("\n")).map(s=>s.replace(/\s{3,}/g," | ").replace(/\s+/g," ").trim())}
+  try{const {data}=await worker.recognize(file);return (data.lines&&data.lines.length?data.lines.map(l=>l.text):data.text.split("\n")).map(tpCleanOcr)}
   finally{worker.terminate()}
 }
+/* typische Lesefehler der Texterkennung glätten: Tabellenstriche, „November2026“, „1.November“, Anführungszeichen am Zeilenanfang */
+function tpCleanOcr(s){
+  return String(s||"").replace(/\s{3,}/g," | ")
+    .replace(/^[^\p{L}\d]+/u,"")
+    .replace(/\s*[\[\]_|{}]+\s*/g," | ")
+    .replace(/(\p{L})((?:19|20)\d\d)\b/gu,"$1 $2")
+    .replace(/(\d)\.(\p{L})/gu,"$1. $2")
+    .replace(/\s+/g," ").replace(/(\s*\|\s*)+/g," | ").replace(/^\s*\|\s*|\s*\|\s*$/g,"").trim();
+}
+/* Excel / CSV → Zeilen: jede Tabellenzeile wird „Datum | Spalte | Spalte“ */
+async function tpSheetLines(file){
+  await tpLoad(TP_XLSX);
+  const wb=XLSX.read(await file.arrayBuffer(),{type:"array",cellDates:true});const out=[];
+  const p2=n=>String(n).padStart(2,"0");
+  for(const name of wb.SheetNames.slice(0,5)){
+    const rows=XLSX.utils.sheet_to_json(wb.Sheets[name],{header:1,raw:true,defval:""});
+    for(const r of rows){
+      const cells=r.map(c=>c instanceof Date&&!isNaN(c)?`${p2(c.getDate())}.${p2(c.getMonth()+1)}.${c.getFullYear()}`:String(c??"").trim()).filter(Boolean);
+      // Datum nach vorne holen, falls es nicht in der ersten Spalte steht
+      const di=cells.findIndex(c=>/^\d{1,2}\.\d{1,2}\.\d{2,4}$/.test(c));if(di>0)cells.unshift(...cells.splice(di,1));
+      if(di>=0)out.push(cells.join(" | "))}                                        // nur Zeilen mit Datum (keine Summen, Abschläge …)
+  }
+  return out;
+}
 /* nur Show-Tage behalten, Arbeitstage ohne Show und freie Tage weglassen */
-const TP_SKIP=/\b(day ?off|off ?day|days? off|freier tag|frei|ruhetag|travel(day)?|reise(tag)?|anreise|abreise|fahrt(tag)?|aufbau|abbau|load ?in|load ?out|loadout|probe|proben|rehearsals?|band reh|reh|prep|pre-?production|production day|produktionstag|crew arrival|arrivals?|departures?|hotel|flug|flight|fly|flies|off)\b/i;
+const TP_SKIP=/\b(day ?off|off ?day|days? off|freier tag|frei|ruhetag|travel(day)?|reise(tag)?|anreise|abreise|rückreise|ruckreise|heimreise|heimfahrt|travel home|abschlag|rechnung|summe|fahrt(tag)?|aufbau|abbau|load ?in|load ?out|loadout|probe|proben|rehearsals?|band reh|reh|prep|pre-?production|production day|produktionstag|crew arrival|arrivals?|departures?|hotel|flug|flight|fly|flies|off)\b/i;
 function tpFilter(lines){
   const keep=[],skipped=[];
   for(const raw of lines){
@@ -42,7 +67,8 @@ function tpFilter(lines){
     const at=raw.indexOf(d.raw);if(at>28)continue;                               // Datum muss vorne stehen („Tourplan … \\ 08.09.2026“ ist kein Termin)
     if(TP_SKIP.test(raw)){skipped.push(raw);continue}
     // Spalte „Show“/„Show Day“/„Konzert“ am Ende entfernen, sie gehört nicht zum Hallennamen
-    let l=raw.replace(/(\|\s*)?\b(show\s*day|show|konzert|concert)\s*$/i,"").replace(/\s*\|\s*$/,"").trim();
+    let l=raw.replace(/(\|\s*)?\b(show\s*day|show|konzert|concert)[.:]?\s*$/i,"").replace(/\s*\|\s*$/,"").trim();
+    l=l.split(/\s*\|\s*/).filter((c,i)=>!i||!/^(show\s*day|show|konzert|concert|[\d.,:\s€%]+)[.:]?$/i.test(c)).filter((c,i,a)=>!i||c.toLowerCase()!==a[i-1].toLowerCase()).join(" | ");   // doppelte Nachbarspalten („Wien | Wien“) einmal; Spalten „Show“ und reine Zahlen (z. B. Tagessatz) weglassen
     l=l.replace(/\s*\|\s*[A-Z]{2,3}\s*$/,"").replace(/[-–]\s*$/,"").trim();                 // Bundesland-Kürzel („| NDS“) und Silbentrennung am Ende
     // Zeilen, in denen nach dem Datum nichts mehr steht (z. B. nur „Travel“-Spalte leer), weglassen
     if(l.replace(/[\d.\/\-\s|,:]/g,"").length<3){skipped.push(raw);continue}
@@ -51,10 +77,11 @@ function tpFilter(lines){
 }
 async function tpRead(file){
   const isPdf=/pdf$/i.test(file.type)||/\.pdf$/i.test(file.name);
+  const isSheet=/\.(xlsx|xlsm|xls|ods|csv)$/i.test(file.name)||/spreadsheet|excel|csv/i.test(file.type);
   const st=document.getElementById("tpStatus");const say=t=>{if(st)st.textContent=t};
-  say(isPdf?tpT("Lese PDF …","Reading PDF …"):tpT("Erkenne Text im Foto … (das dauert einen Moment)","Recognizing text … (this takes a moment)"));
+  say(isSheet?tpT("Lese Tabelle …","Reading spreadsheet …"):isPdf?tpT("Lese PDF …","Reading PDF …"):tpT("Erkenne Text im Foto … (das dauert einen Moment)","Recognizing text … (this takes a moment)"));
   let lines=[];
-  try{lines=isPdf?await tpPdfLines(file):await tpImageLines(file,p=>say(tpT(`Erkenne Text … ${p} %`,`Recognizing … ${p}%`)))}
+  try{lines=isSheet?await tpSheetLines(file):isPdf?await tpPdfLines(file):await tpImageLines(file,p=>say(tpT(`Erkenne Text … ${p} %`,`Recognizing … ${p}%`)))}
   catch(e){console.warn(e);say("");toast(tpT("Datei konnte nicht gelesen werden","Couldn't read the file"));return}
   const {keep,skipped}=tpFilter(lines);
   if(!keep.length){say("");toast(tpT("Keine Show-Termine gefunden – du kannst die Zeilen auch von Hand einfügen","No show dates found – you can paste the lines by hand"));return}
@@ -64,7 +91,7 @@ async function tpRead(file){
   if(typeof parseImport==="function")parseImport();
 }
 function tpButtonHtml(){
-  return `<div class="tpbox"><label class="btn v tpbtn">${typeof ic==="function"?ic("folder"):""} ${tpT("Tourplan einlesen (PDF oder Foto)","Read tour plan (PDF or photo)")}
-    <input type="file" id="tpFile" accept="application/pdf,.pdf,image/*" hidden></label><small id="tpStatus" class="hint"></small></div>`;
+  return `<div class="tpbox"><label class="btn v tpbtn">${typeof ic==="function"?ic("folder"):""} ${tpT("Tourplan einlesen (PDF, Excel oder Foto)","Read tour plan (PDF, Excel or photo)")}
+    <input type="file" id="tpFile" accept="application/pdf,.pdf,image/*,.xlsx,.xls,.xlsm,.ods,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv" hidden></label><small id="tpStatus" class="hint"></small></div>`;
 }
 document.addEventListener("change",e=>{if(e.target&&e.target.id==="tpFile"&&e.target.files&&e.target.files[0]){const f=e.target.files[0];e.target.value="";tpRead(f)}});
