@@ -131,7 +131,8 @@ function openRecap(year){
       ${d.prods[0]?`<div class="rc-li"><span class="rc-t">${en?"Most shows":"Meiste Shows"}<small>${esc(d.prods[0].p)}</small></span></div>`:""}
       ${d.crew[0]?`<div class="rc-li"><span class="rc-t">${en?"Top crew":"Top-Kollege"}<small>${esc(d.crew[0].name)}</small></span></div>`:""}
     </div>
-    <button class="btn v rc-share" data-rc="share">${ic("camera")} ${en?"Share as image":"Als Bild teilen"}</button>
+    <button class="btn v rc-share" data-rc="story">${ic("camera")} ${en?"Share to story":"Für Story teilen"}</button>
+    <button class="btn rc-share rc-share2" data-rc="share">${en?"Share as post (4:5)":"Als Post teilen (4:5)"}</button>
     ${recapYears().length>1?`<div class="rc-years">${recapYears().map(y=>`<button class="${y===year?"on":""}" data-rcy="${y}">${y}</button>`).join("")}</div>`:""}`);
   rcState={year,d,slides,i:0};
   let el=document.getElementById("recap");if(!el){el=document.createElement("div");el.id="recap";el.setAttribute("data-noi18n","");document.body.appendChild(el)}
@@ -150,44 +151,63 @@ document.addEventListener("click",e=>{
   if(!rcState)return;const y=e.target.closest("[data-rcy]");if(y){openRecap(y.dataset.rcy);rcShow(rcState.slides.length-1);return}
   const b=e.target.closest("[data-rc]");if(!b)return;const a=b.dataset.rc;
   if(a==="close")closeRecap();else if(a==="next"){if(rcState.i<rcState.slides.length-1)rcShow(rcState.i+1)}else if(a==="prev")rcShow(rcState.i-1);
-  else if(a==="share")rcShare(b);
+  else if(a==="share"||a==="story")rcShare(b,a==="story");
 });
 document.addEventListener("keydown",e=>{if(!rcState)return;if(e.key==="Escape")closeRecap();else if(e.key==="ArrowRight")rcShow(rcState.i+1);else if(e.key==="ArrowLeft")rcShow(rcState.i-1)});
 
-/* ---------- Teilbares Bild (1080×1350, Instagram-Hochformat) ---------- */
-function rcCanvas(d){
-  const en=RC_EN();const W=1080,H=1350;const c=document.createElement("canvas");c.width=W;c.height=H;const x=c.getContext("2d");
+/* ---------- Teilbares Bild: Story 1080×1920 (füllt den ganzen Bildschirm) oder Post 1080×1350 ---------- */
+function rcCanvas(d,story){
+  const en=RC_EN();const W=1080,H=story?1920:1350;const c=document.createElement("canvas");c.width=W;c.height=H;const x=c.getContext("2d");
   const g=x.createLinearGradient(0,0,W,H);g.addColorStop(0,"#1a0f2e");g.addColorStop(.55,"#2a1250");g.addColorStop(1,"#0d1824");x.fillStyle=g;x.fillRect(0,0,W,H);
-  // Glow
-  const rg=x.createRadialGradient(W*.8,H*.2,10,W*.8,H*.2,600);rg.addColorStop(0,"rgba(180,140,255,.35)");rg.addColorStop(1,"rgba(180,140,255,0)");x.fillStyle=rg;x.fillRect(0,0,W,H);
+  const rg=x.createRadialGradient(W*.8,H*.18,10,W*.8,H*.18,story?800:600);rg.addColorStop(0,"rgba(180,140,255,.35)");rg.addColorStop(1,"rgba(180,140,255,0)");x.fillStyle=rg;x.fillRect(0,0,W,H);
   const F="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
   const txt=(s,X,Y,size,color,weight,align)=>{x.font=`${weight||600} ${size}px ${F}`;x.fillStyle=color||"#fff";x.textAlign=align||"left";x.fillText(s,X,Y)};
-  const fit=(s,max,size,weight)=>{x.font=`${weight||700} ${size}px ${F}`;while(x.measureText(s).width>max&&s.length>3)s=s.slice(0,-2);return s===s.trim()&&x.measureText(s).width<=max?s:s+"…"};
-  // Pin-Logo
-  x.save();x.translate(90,110);x.fillStyle="#b48cff";x.beginPath();x.arc(0,-8,22,Math.PI,0);x.lineTo(0,34);x.closePath();x.fill();x.fillStyle="#1a0f2e";x.beginPath();x.arc(0,-8,8,0,Math.PI*2);x.fill();x.restore();
-  txt("Venue Tracker",130,122,40,"#e9ddff",700);
-  txt(en?"My year":"Mein Jahr",80,260,56,"#cdb3ff",600);
-  txt(d.year,74,420,190,"#fff",800);
+  const fit=(s,max,size,weight)=>{x.font=`${weight||700} ${size}px ${F}`;if(x.measureText(s).width<=max)return s;while(x.measureText(s+"…").width>max&&s.length>3)s=s.slice(0,-1);return s.trim()+"…"};
+  const box=(X,Y,w,h,r)=>{x.beginPath();x.roundRect?x.roundRect(X,Y,w,h,r):x.rect(X,Y,w,h)};
+  // Story: oben und unten bleibt Platz für Instagrams Profilzeile und das Antwortfeld
+  const top=story?170:0;
+  x.save();x.translate(90,top+110);x.fillStyle="#b48cff";x.beginPath();x.arc(0,-8,22,Math.PI,0);x.lineTo(0,34);x.closePath();x.fill();x.fillStyle="#1a0f2e";x.beginPath();x.arc(0,-8,8,0,Math.PI*2);x.fill();x.restore();
+  txt("Venue Tracker",130,top+122,40,"#e9ddff",700);
+  txt(en?"My year":"Mein Jahr",80,top+250,56,"#cdb3ff",600);
+  txt(String(d.year),74,top+(story?440:420),story?200:190,"#fff",800);
+  let Y=top+(story?490:470);
+  // Story: Karte mit der Route des Jahres
+  if(story&&d.route&&d.route.length){const mX=60,mW=W-120,mH=360;
+    x.fillStyle="rgba(255,255,255,.05)";box(mX,Y,mW,mH,32);x.fill();
+    const pts=d.route.map(p=>[p.lng,Math.log(Math.tan(Math.PI/4+p.lat*Math.PI/360))*180/Math.PI]);
+    let x0=Math.min(...pts.map(p=>p[0])),x1=Math.max(...pts.map(p=>p[0])),y0=Math.min(...pts.map(p=>p[1])),y1=Math.max(...pts.map(p=>p[1]));
+    const ms=4;if(x1-x0<ms){const m=(x0+x1)/2;x0=m-ms/2;x1=m+ms/2}if(y1-y0<ms){const m=(y0+y1)/2;y0=m-ms/2;y1=m+ms/2}
+    const pad=46,sc=Math.min((mW-2*pad)/(x1-x0),(mH-2*pad)/(y1-y0));const ox=mX+(mW-(x1-x0)*sc)/2,oy=Y+(mH-(y1-y0)*sc)/2;
+    const P=pts.map(([a,b])=>[ox+(a-x0)*sc,oy+(y1-b)*sc]);
+    x.save();x.strokeStyle="rgba(180,140,255,.6)";x.lineWidth=4;x.lineJoin=x.lineCap="round";x.shadowColor="rgba(180,140,255,.8)";x.shadowBlur=14;
+    x.beginPath();P.forEach((p,i)=>i?x.lineTo(p[0],p[1]):x.moveTo(p[0],p[1]));x.stroke();x.restore();
+    const seen=[];for(const p of P){if(seen.some(q=>Math.hypot(q[0]-p[0],q[1]-p[1])<6))continue;seen.push(p);
+      x.beginPath();x.arc(p[0],p[1],9,0,Math.PI*2);x.fillStyle="#fff";x.fill();x.lineWidth=5;x.strokeStyle="#7b3fd1";x.stroke()}
+    Y+=mH+50}
+  else if(story)Y+=40;
   // Kennzahlen 2×2
   const stats=[[rcNum(d.gigs.length),"Shows"],[String(d.venues.length),"Venues"],[String(d.countries.length),en?"Countries":"Länder"],[rcNum(d.km),en?"km on the road":"km unterwegs"]];
-  stats.forEach(([n,l],i)=>{const X=80+(i%2)*470,Y=600+Math.floor(i/2)*185;
-    x.fillStyle="rgba(255,255,255,.07)";x.beginPath();x.roundRect?x.roundRect(X,Y-110,440,160,28):x.rect(X,Y-110,440,160);x.fill();
-    txt(n,X+34,Y,84,"#fff",800);txt(l,X+36,Y+34,30,"#b9a6dc",600)});
+  const sh=story?170:160,gap=story?24:25;
+  stats.forEach(([n,l],i)=>{const X=80+(i%2)*470,T=Y+Math.floor(i/2)*(sh+gap);
+    x.fillStyle="rgba(255,255,255,.07)";box(X,T,440,sh,28);x.fill();
+    txt(n,X+34,T+(story?102:110),story?84:84,"#fff",800);txt(l,X+36,T+(story?142:144),30,"#b9a6dc",600)});
+  Y+=2*sh+gap+(story?70:80);
   // Highlights
-  let Y=920;const hl=[];const tv=d.venues[0];
+  const hl=[];const tv=d.venues[0];
   if(tv&&tv.v)hl.push([en?"Venue of the year":"Halle des Jahres",`${tv.v.name} · ${tv.n}×`]);
   if(d.prods[0])hl.push([en?"Most shows":"Meiste Shows",`${d.prods[0].p} · ${d.prods[0].n}×`]);
   if(d.crew[0])hl.push([en?"Top crew":"Top-Kollege",`${d.crew[0].name} · ${d.crew[0].n}×`]);
   const mx=Math.max(...d.months);hl.push([en?"Busiest month":"Stärkster Monat",`${(en?RC_MONTHS_LONG_EN:RC_MONTHS_LONG_DE)[d.months.indexOf(mx)]} · ${mx} Shows`]);
-  for(const [k,v] of hl.slice(0,4)){txt(k.toUpperCase(),80,Y,26,"#b48cff",700);txt(fit(v,920,44,700),80,Y+52,44,"#fff",700);Y+=96}
-  txt("venuetracker.github.io/venue-tracker",W/2,H-48,28,"rgba(255,255,255,.55)",600,"center");
+  const maxY=story?H-140:H-100;
+  for(const [k,v] of hl){if(Y+52>maxY)break;txt(k.toUpperCase(),80,Y,26,"#b48cff",700);txt(fit(v,920,44,700),80,Y+52,44,"#fff",700);Y+=story?98:96}
+  txt(en?"Tracked with Venue Tracker":"Getrackt mit Venue Tracker",W/2,H-(story?70:48),30,"rgba(255,255,255,.55)",600,"center");
   return c;
 }
-async function rcShare(btn){
+async function rcShare(btn,story){
   const d=rcState&&rcState.d;if(!d)return;const en=RC_EN();
-  const c=rcCanvas(d);const blob=await new Promise(r=>c.toBlob(r,"image/png"));
-  const name=`venue-tracker-${d.year}.png`;const file=new File([blob],name,{type:"image/png"});
-  try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:en?`My year ${d.year}`:`Mein Jahr ${d.year}`,text:"Venue Tracker"});return}}
+  const c=rcCanvas(d,story);const blob=await new Promise(r=>c.toBlob(r,"image/png"));
+  const name=`venue-tracker-${d.year}${story?"-story":""}.png`;const file=new File([blob],name,{type:"image/png"});
+  try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:en?`My year ${d.year}`:`Mein Jahr ${d.year}`});return}}
   catch(e){if(e&&e.name==="AbortError")return}
   const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500);
   toast(en?"Image saved":"Bild gespeichert");

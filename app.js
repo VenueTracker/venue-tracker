@@ -2129,8 +2129,9 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if
 document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle("on",b.dataset.lang===LANG));
 
 /* ---------- Version & Neuigkeiten ---------- */
-const APP_VERSION="0.9.39";
+const APP_VERSION="0.9.40";
 const CHANGELOG=[
+ {v:"0.9.40",d:"12.12.2026",items:["Jahresrückblick im Story-Format: füllt bei Instagram den ganzen Bildschirm – mit der Karte deiner Route","Als Post (4:5) kannst du ihn weiterhin teilen"]},
  {v:"0.9.39",d:"11.12.2026",items:["Tourplan einlesen: auch eingescannte PDFs und Excel-/CSV-Listen","Übersprungene Tage (frei, Reise, Aufbau …) kannst du ansehen und mit einem Tipp doch übernehmen","Englische Städtenamen (Munich, Vienna …), „Frankfurt“ ohne „am Main“ und Lesefehler im Foto werden erkannt","Halle einmal ausgewählt – gilt automatisch für weitere Tage in derselben Stadt","Tour über Silvester ohne Jahreszahl: Januar-Termine landen im neuen Jahr"]},
  {v:"0.9.38",d:"11.12.2026",items:["Tourplan als PDF, Excel-Liste oder Foto einlesen: „Vergangene Tour hinzufügen“ → „Tourplan einlesen“ – Show-Termine werden erkannt, freie Tage, Reise und Aufbau weggelassen","Versehentlich gelöscht? Nach dem Löschen eines Einsatzes oder einer Venue gibt es 6 Sekunden lang „Rückgängig“","Bessere Suche: zuletzt gesucht, Treffer hervorgehoben, eigene Touren findbar, Hilfe, wenn nichts gefunden wird"]},
  {v:"0.9.37",d:"08.12.2026",items:["Neue Venues kannst du sofort nutzen – für alle anderen erscheinen sie, sobald sie geprüft sind. So bleibt die gemeinsame Karte sauber","Vorschläge finden Hallen jetzt auch in anderer Wortreihenfolge („Stadthalle Wien“ → „Wiener Stadthalle“)"]},

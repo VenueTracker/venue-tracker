@@ -879,3 +879,4 @@ details.more>summary{cursor:pointer;color:var(--muted);font-size:13.5px;font-wei
 .impskiprow{display:flex;align-items:center;gap:10px;justify-content:space-between;padding:7px 0;border-top:1px solid rgba(255,255,255,.06);font-size:13px}
 .impskiprow span{flex:1;min-width:0;overflow-wrap:anywhere}
 .tpbtn.busy{opacity:.6;pointer-events:none}
+.rc-share2{margin-top:8px;background:rgba(255,255,255,.1);color:#fff;font-size:15px;padding:12px}
