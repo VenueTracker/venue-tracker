@@ -18,7 +18,7 @@ function openVenuePicker(){
   openSheet(stT("Welche Halle?","Which venue?"),`<div data-noi18n><input class="in" id="vpQ" placeholder="${stT("Venue oder Stadt suchen …","Search venue or city …")}" autocomplete="off"><div id="vpList" class="vplist"></div></div>`,"form");
   const draw=()=>{const raw=$("#vpQ").value.trim(),q=norm(raw);
     // auch „Stadthalle Wien“ findet „Wiener Stadthalle“: jedes Wort muss als Wortanfang vorkommen
-    const hit=x=>!q||fzScore(raw,[x.name,x.city,...(typeof venueAliases==="function"?venueAliases(x.name,x.city):[])])<Infinity;
+    const hit=x=>!q||fzScore(raw,[x.name,x.city,...(typeof venueAliases==="function"?venueAliases(x.name,x.city):[]),...(typeof altOf==="function"?altOf(x):[])])<Infinity;
     const sc=x=>q?fzScore(raw,[x.name,x.city]):0;
     const l=[...state.venues].filter(hit).sort((a,b)=>sc(a)-sc(b)||(b.gigs||[]).length-(a.gigs||[]).length).slice(0,40);
     // alle anderen (geprüften) Venues der App – ab 2 Buchstaben

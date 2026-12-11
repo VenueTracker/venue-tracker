@@ -133,6 +133,8 @@ const LABEL_ZOOM=8; // ab dieser Zoomstufe stehen die Städtenamen dauerhaft da 
 // Venues anderer, in denen ich selbst noch nicht war (doppelte zusammengefasst)
 // (zwischengespeichert + Rasterindex statt jeder-gegen-jeden – das war beim Zoomen der teuerste Teil)
 let _ovMemo={key:null,out:[]};
+let altNames=new Map(); // Objekt → weitere Namen am selben Ort (nur für die Suche, wird nie gespeichert)
+const altOf=o=>altNames.get(o)||[];
 function otherVenues(){
   const vs=state.venues;let sig=vs.length+"|";for(const v of vs)sig+=(v.lat||0).toFixed(4)+(v.name||"").length;
   const key=[sig,state.catalog,state.directory];
@@ -140,13 +142,14 @@ function otherVenues(){
   const cell=p=>Math.floor(p.lat*50)+":"+Math.floor(p.lng*50); // ~2 km Raster
   const idx=new Map(),names=new Set();
   const addIdx=p=>{if(p.lat==null||!isFinite(p.lat))return;const k=cell(p);if(!idx.has(k))idx.set(k,[]);idx.get(k).push(p);names.add(norm(p.name)+"|"+norm(p.city))};
-  const near=p=>{if(p.lat==null||!isFinite(p.lat))return false;const r=Math.floor(p.lat*50),c=Math.floor(p.lng*50);
-    for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){const l=idx.get((r+i)+":"+(c+j));if(l&&l.some(q=>distKm(q,p)<0.15))return true}return false};
+  const near=p=>{if(p.lat==null||!isFinite(p.lat))return null;const r=Math.floor(p.lat*50),c=Math.floor(p.lng*50);
+    for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){const l=idx.get((r+i)+":"+(c+j));const q=l&&l.find(q=>distKm(q,p)<0.15);if(q)return q}return null};
+  altNames=new Map();const addAlt=(o,n)=>{if(!o||!n||norm(n)===norm(o.name))return;const a=altNames.get(o)||[];if(!a.some(x=>norm(x)===norm(n))){a.push(n);altNames.set(o,a)}};
   vs.forEach(addIdx);
   const out=[];
   // zuerst Venues der Kollegen, dann das Verzeichnis großer Veranstaltungsorte
   for(const c of [...state.catalog,...state.directory.map(d=>({...d,src:"dir"}))]){
-    if(names.has(norm(c.name)+"|"+norm(c.city))||near(c))continue;out.push(c);addIdx(c)}
+    if(names.has(norm(c.name)+"|"+norm(c.city)))continue;const q=near(c);if(q){addAlt(q,c.name);continue}out.push(c);addIdx(c)}
   _ovMemo={key,out};return out;
 }
 // graue Punkte auf einer gemeinsamen Canvas statt je ein DOM-Element – bei hunderten Kollegen-Venues deutlich schneller
@@ -420,35 +423,53 @@ function fzScore(query,texts){
   return 2+sum+(qt.every(w=>name.some(t=>fzTokHit(w,t)<9))?0:1);
 }
 function msugLocal(q){
-  const scoreV=(name,city,al)=>{const a=fzScore(q,[name,city,...al]);return a};
-  const was=(name,city,al)=>fzScore(q,[name,city])===Infinity?al.find(x=>fzScore(q,[x])<Infinity):null;
-  const mine=state.venues.filter(v=>v.lat!=null&&isFinite(v.lat)).map(v=>{const al=venueAliases(v.name,v.city);return {k:"mine",name:v.name,sub:v.city,lat:v.lat,lng:v.lng,id:v.id,r:scoreV(v.name,v.city,al),was:was(v.name,v.city,al)}})
+  otherVenues(); // füllt auch altNames
+  const scoreV=(o,al)=>fzScore(q,[o.name,o.city,...al,...altOf(o)]);
+  const was=(o,al)=>fzScore(q,[o.name,o.city])===Infinity?[...al,...altOf(o)].find(x=>fzScore(q,[x])<Infinity):null;
+  const mine=state.venues.filter(v=>v.lat!=null&&isFinite(v.lat)).map(v=>{const al=venueAliases(v.name,v.city);return {k:"mine",name:v.name,sub:v.city,lat:v.lat,lng:v.lng,id:v.id,r:scoreV(v,al),was:was(v,al)}})
     .filter(x=>x.r<Infinity).sort((a,b)=>a.r-b.r).slice(0,4);
-  const oth=otherVenues().map(c=>{const al=venueAliases(c.name,c.city);return {k:"other",name:c.name,sub:c.city,lat:c.lat,lng:c.lng,c,r:scoreV(c.name,c.city,al),was:was(c.name,c.city,al)}})
+  const oth=otherVenues().map(c=>{const al=venueAliases(c.name,c.city);return {k:"other",name:c.name,sub:c.city,lat:c.lat,lng:c.lng,c,r:scoreV(c,al),was:was(c,al)}})
     .filter(x=>x.r<Infinity).sort((a,b)=>a.r-b.r).slice(0,4);
   const seen=new Set(),cities=[];
   for(const g of [...state.venues.filter(v=>v.lat!=null&&isFinite(v.lat)),...GAZ,...otherVenues()]){const k=norm(g.city);if(!g.city||seen.has(k))continue;const r=fzScore(q,[g.city]);if(r===Infinity)continue;seen.add(k);cities.push({k:"city",name:g.city,sub:g.country,lat:g.lat,lng:g.lng,r})}
   cities.sort((a,b)=>a.r-b.r||a.name.length-b.name.length);
-  return [...countryMatches(q).slice(0,2),...cities.slice(0,3),...mine,...oth];
+  // eigene Produktionen/Touren: „lets dance“ → Tour öffnen
+  const prods=q.length>=3?allProductions().map(p=>({k:"prod",name:p.name,sub:`${p.isTour?"Tour":"Produktion"} · ${p.gigs.length} Einsätze`,r:fzScore(q,[p.name])})).filter(x=>x.r<Infinity).sort((a,b)=>a.r-b.r).slice(0,2):[];
+  return [...countryMatches(q).slice(0,2),...cities.slice(0,3),...mine,...prods,...oth];
 }
+/* zuletzt gesucht (bei leerem Suchfeld) */
+const msugRecentKey=()=>"vt-msrecent-"+(state.user?state.user.id:"");
+function msugRemember(x){if(!x||x.k==="load")return;const it={k:x.k,name:x.name,sub:x.sub||"",lat:x.lat,lng:x.lng,id:x.id||null,cid:x.c?x.c.id:null};
+  const l=lsGet(msugRecentKey(),[]).filter(y=>!(y.k===it.k&&y.name===it.name&&y.sub===it.sub));l.unshift(it);lsSet(msugRecentKey(),l.slice(0,6))}
+function msugRecent(){return lsGet(msugRecentKey(),[]).map(x=>x.k==="other"?{...x,c:otherVenues().find(c=>c.id===x.cid)||state.catalog.find(c=>c.id===x.cid)}:x)
+  .filter(x=>x.k!=="other"||x.c).filter(x=>x.k!=="mine"||state.venues.some(v=>v.id===x.id)).map(x=>({...x,recent:true}))}
+let msugSel=-1;
+/* gefundene Buchstaben fett markieren */
+function msugMark(name,q){const qt=fzToks(q).filter(w=>w.length>=2);if(!qt.length)return esc(name);
+  const parts=String(name).split(/(\s+|-)/);return parts.map(p=>{const k=fzKey(p).replace(/[^a-z0-9]/g,"");const w=qt.find(w=>k.startsWith(w));
+    if(!w||!k)return esc(p);let n=0,i=0;while(i<p.length&&n<w.length){if(/[a-z0-9äöüß]/i.test(p[i]))n++;i++}return `<mark>${esc(p.slice(0,i))}</mark>${esc(p.slice(i))}`}).join("")}
 function msugRender(){
   const box=$("#qMapSug");if(!msugItems.length){box.hidden=true;box.innerHTML="";return}
-  const lab={mine:"Meine Venue",other:"Venue",city:"Stadt",addr:"Adresse",country:"Land",load:""};
-  const ico={mine:"arena",other:"pin",city:"map",addr:"route",country:"globe",load:"route"};
-  box.innerHTML=msugItems.map((x,i)=>x.k==="load"?`<div class="msugrow load">Suche weitere Treffer …</div>`
-    :`<button type="button" class="msugrow ${x.k}" data-i="${i}">${ic(ico[x.k])}<span class="msn"><b>${esc(x.name)}</b><small>${esc([x.sub,x.was?`früher: ${x.was}`:""].filter(Boolean).join(" · "))}</small></span><em>${lab[x.k]}</em></button>`).join("");
+  const lab={mine:"Meine Venue",other:"Venue",city:"Stadt",addr:"Adresse",country:"Land",prod:"Produktion",load:""};
+  const ico={mine:"arena",other:"pin",city:"map",addr:"route",country:"globe",prod:"ticket",load:"route"};
+  const q=$("#qMap").value.trim();
+  box.innerHTML=(msugItems[0]&&msugItems[0].recent?`<div class="msughead">Zuletzt gesucht</div>`:"")+msugItems.map((x,i)=>x.k==="load"?`<div class="msugrow load">Suche weitere Treffer …</div>`
+    :x.k==="none"?`<div class="msugnone">Nichts gefunden für „${esc(q)}“.<div class="formbtns"><button type="button" class="btn sm" data-msn="addr">${ic("search")} Als Adresse suchen</button><button type="button" class="btn sm v" data-msn="new">+ Venue anlegen</button></div></div>`
+    :`<button type="button" class="msugrow ${x.k} ${i===msugSel?"sel":""}" data-i="${i}">${ic(ico[x.k]||"pin")}<span class="msn"><b>${x.recent?esc(x.name):msugMark(x.name,q)}</b><small>${esc([x.sub,x.was?`auch: ${x.was}`:""].filter(Boolean).join(" · "))}</small></span><em>${lab[x.k]||""}</em></button>`).join("");
   box.hidden=false;
 }
 function msugPick(x){
-  if(!x)return;const inp=$("#qMap");inp.value="";inp.blur();msugItems=[];msugRender();
+  if(!x)return;msugRemember(x);const inp=$("#qMap");inp.value="";inp.blur();msugItems=[];msugSel=-1;msugRender();
   if(x.k==="country"){openCountry(x.name);return}
+  if(x.k==="prod"){openTour(x.name);return}
   if(x.k==="city")flyTo(x,12);else flyTo(x,15);
   if(x.k==="mine")setTimeout(()=>openVenueDetail(x.id),850);
   else if(x.k==="other")setTimeout(()=>openOtherVenue(x.c),850);
 }
 $("#qMap").addEventListener("input",()=>{
   const q=$("#qMap").value.trim();const tok=++msugTok;clearTimeout(msugTimer);
-  if(q.length<2){msugItems=[];msugRender();return}
+  msugSel=-1;
+  if(q.length<2){msugItems=q.length?[]:msugRecent();msugRender();return}
   msugItems=msugLocal(q);if(q.length>=3)msugItems.push({k:"load"});msugRender();
   if(q.length<3)return;
   msugTimer=setTimeout(async()=>{
@@ -461,23 +482,31 @@ $("#qMap").addEventListener("input",()=>{
     const loc=msugItems.filter(x=>x.k!=="load");
     const seenA=new Set();const add=r.filter(g=>!loc.some(l=>distKm(l,g)<0.3)).filter(g=>{const k=norm((g.name||"")+(g.city||""));if(seenA.has(k))return false;seenA.add(k);return true}).slice(0,loc.length>=3?2:4).map(g=>({k:"addr",name:(g.name&&!/^\d+\w?$/.test(g.name)?g.name:"")||g.address||g.label.split(",").slice(0,2).join(","),sub:[g.address&&g.address!==g.name?g.address:"",g.city,g.country].filter(Boolean).filter((v,i,a)=>a.indexOf(v)===i).join(", "),lat:g.lat,lng:g.lng}));
     msugItems=[...loc,...add];
-    if(!msugItems.length)msugItems=[];msugRender();
-    if(!msugItems.length)toast("Nichts gefunden");
+    if(!msugItems.length)msugItems=[{k:"none"}];msugRender();
   },450);
 });
 $("#qMapSug").addEventListener("pointerdown",e=>e.preventDefault());
 $("#qMapSug").addEventListener("click",e=>{const b=e.target.closest("[data-i]");if(b)msugPick(msugItems[+b.dataset.i])});
 $("#qMap").addEventListener("keydown",async e=>{
   if(e.key==="Escape"){msugItems=[];msugRender();$("#qMap").blur();return}
+  // Pfeiltasten durch die Vorschläge
+  if(e.key==="ArrowDown"||e.key==="ArrowUp"){const sel=msugItems.map((x,i)=>i).filter(i=>!["load","none"].includes(msugItems[i].k));if(!sel.length)return;e.preventDefault();
+    const pos=sel.indexOf(msugSel);msugSel=e.key==="ArrowDown"?sel[(pos+1)%sel.length]:sel[(pos<=0?sel.length:pos)-1];msugRender();
+    const b=document.querySelector(`#qMapSug [data-i="${msugSel}"]`);if(b)b.scrollIntoView({block:"nearest"});return}
   if(e.key!=="Enter")return;e.preventDefault();
-  const first=msugItems.find(x=>x.k!=="load");if(first){msugPick(first);return}
+  if(msugSel>=0&&msugItems[msugSel]){msugPick(msugItems[msugSel]);return}
+  const first=msugItems.find(x=>x.k!=="load"&&x.k!=="none");if(first){msugPick(first);return}
   const q=$("#qMap").value.trim();if(!q)return;
   const m=findCity(q);if(m){msugPick({k:"city",...m});return}
   try{const r=await geocode(q);if(r.length)msugPick({k:"addr",lat:r[0].lat,lng:r[0].lng});else toast("Nichts gefunden")}
   catch(_){toast("Suche gerade nicht möglich")}
 });
 $("#qMap").addEventListener("blur",()=>setTimeout(()=>{msugItems=[];msugRender()},150));
-$("#qMap").addEventListener("focus",()=>{fillCityLists();if($("#qMap").value.trim().length>=2)$("#qMap").dispatchEvent(new Event("input"))});
+$("#qMap").addEventListener("focus",()=>{fillCityLists();$("#qMap").dispatchEvent(new Event("input"))});
+$("#qMapSug").addEventListener("mousedown",e=>{if(e.target.closest("[data-msn]"))e.preventDefault()}); // Feld nicht schließen
+$("#qMapSug").addEventListener("click",async e=>{const b=e.target.closest("[data-msn]");if(!b)return;const q=$("#qMap").value.trim();
+  if(b.dataset.msn==="new"){$("#qMap").value="";msugItems=[];msugRender();openVenueForm(null,null,{name:q});return}
+  try{const r=await geocode(q);if(r.length)msugPick({k:"addr",name:q,lat:r[0].lat,lng:r[0].lng});else toast("Auch als Adresse nichts gefunden")}catch(_){toast("Suche gerade nicht möglich")}});
 
 /* ---------- Geocoding (OpenStreetMap Nominatim) ---------- */
 const NOMI="https://nominatim.openstreetmap.org";
@@ -1109,9 +1138,9 @@ function wireNameSuggest(form,f){
     if(q.length<3){box.innerHTML="";return}
     const hay=c=>norm([c.name,c.city,...venueAliases(c.name,c.city)].join(" "));
     // auch „Stadthalle Wien“ → „Wiener Stadthalle“: jedes eingegebene Wort muss (als Wortanfang) vorkommen
-    const hit=c=>fzScore(q,[c.name,c.city,...venueAliases(c.name,c.city)])<Infinity;
+    const hit=c=>fzScore(q,[c.name,c.city,...venueAliases(c.name,c.city),...altOf(c)])<Infinity;
     const was=c=>{if(norm(c.name+" "+c.city).includes(q))return "";const a=venueAliases(c.name,c.city).find(x=>norm(x).includes(q));return a?`früher: ${a}`:""};
-    const sc=c=>fzScore(q,[c.name,c.city,...venueAliases(c.name,c.city)]);
+    const sc=c=>fzScore(q,[c.name,c.city,...venueAliases(c.name,c.city),...altOf(c)]);
     const own=state.venues.filter(hit).sort((a,b)=>sc(a)-sc(b)).slice(0,4).map(v=>({...v,_own:true,_was:was(v)}));
     const hits=[...own,...otherVenues().filter(hit).sort((a,b)=>sc(a)-sc(b)).slice(0,5-Math.min(own.length,3)).map(c=>({...c,_was:was(c)}))];
     const online=q.length>=4&&hits.length<4;draw(hits,online);if(!online)return;
