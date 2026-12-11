@@ -117,7 +117,7 @@ async function dupDelete(aId,bId){
     en?"The venue is removed together with its shows. To keep the shows, use „Merge“ instead.":"Die Venue wird mit ihren Einsätzen gelöscht. Willst du die Einsätze behalten, nimm lieber „Zusammenführen“.",
     [a,b],c=>`${(c.gigs||[]).length}×`,en?"Cancel":"Abbrechen",en?"Delete":"Löschen");
   if(!gone)return;
-  try{await remove("venues",gone.id);toast(en?"Venue deleted":"Venue gelöscht")}catch(_){}
+  removeVenueUndoable(gone)
 }
 document.addEventListener("click",e=>{const b=e.target.closest("[data-dup]");if(!b)return;
   if(b.dataset.dup==="ok"){const k="vt-dupok-"+state.user.id;const l=lsGet(k,[]);l.push([b.dataset.a,b.dataset.b].sort().join("|"));lsSet(k,l);

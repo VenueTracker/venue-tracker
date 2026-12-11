@@ -21,7 +21,30 @@ const norm = s=>String(s??"").trim().toLowerCase().normalize("NFD").replace(/[̀
 const uid = ()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 const fmtDate = d=>{if(!d)return"";const p=d.split("-");return p.length===3?`${p[2]}.${p[1]}.${p[0]}`:d};
 const today = ()=>new Date().toISOString().slice(0,10);
-function toast(msg){const t=$("#toast");t.textContent=msg;t.classList.add("on");clearTimeout(toast._t);toast._t=setTimeout(()=>t.classList.remove("on"),2200)}
+function toast(msg){const t=$("#toast");t.textContent=msg;t.classList.remove("undo");t.classList.add("on");clearTimeout(toast._t);toast._t=setTimeout(()=>t.classList.remove("on"),2200)}
+/* Meldung mit „Rückgängig“ (6 Sekunden) */
+function toastUndo(msg,onUndo,ms=6000){const t=$("#toast");t.innerHTML=`<span>${esc(msg)}</span><button type="button" class="toastundo">${LANG==="en"?"Undo":"Rückgängig"}</button>`;t.classList.add("on","undo");
+  clearTimeout(toast._t);let used=false;t.querySelector(".toastundo").onclick=()=>{if(used)return;used=true;t.classList.remove("on","undo");try{onUndo()}catch(_){}};
+  toast._t=setTimeout(()=>t.classList.remove("on","undo"),ms)}
+/* Venue löschen mit Rückgängig: erst nach 6 s wirklich an den Server (oder wenn die App geschlossen wird) */
+const pendingDel=new Map();
+function commitDel(id){const p=pendingDel.get(id);if(!p)return;clearTimeout(p.t);pendingDel.delete(id);
+  const ob=lsGet(outboxKey(),[]);ob.push({kind:"venues",op:"del",id});lsSet(outboxKey(),ob);flushOutbox()}
+function removeVenueUndoable(v,msg){
+  applyLocal("venues","del",{id:v.id});if(typeof openVenues!=="undefined")openVenues.delete(v.id);
+  pendingDel.set(v.id,{v,t:setTimeout(()=>commitDel(v.id),6500)});
+  toastUndo(msg||`„${v.name}“ gelöscht`,()=>{const p=pendingDel.get(v.id);if(!p)return;clearTimeout(p.t);pendingDel.delete(v.id);applyLocal("venues","put",p.v);toast("Wiederhergestellt")});
+}
+const flushPendingDel=()=>[...pendingDel.keys()].forEach(commitDel);
+window.addEventListener("pagehide",flushPendingDel);
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")flushPendingDel()});
+/* Einsatz löschen mit Rückgängig */
+async function removeGigUndoable(v,gid){
+  const g=(v.gigs||[]).find(x=>x.id===gid);const before={...v,gigs:[...(v.gigs||[])]};
+  await save("venues",{...v,gigs:v.gigs.filter(x=>x.id!==gid)});
+  toastUndo(`Einsatz${g&&g.production?` „${g.production}“`:""} gelöscht`,async()=>{const cur=state.venues.find(x=>x.id===v.id)||before;
+    if((cur.gigs||[]).some(x=>x.id===gid))return;await save("venues",{...cur,gigs:[...(cur.gigs||[]),g].sort((a,b)=>(a.date||"").localeCompare(b.date||""))});toast("Wiederhergestellt")});
+}
 function confirmDlg(text,yes){return new Promise(res=>{$("#dialogText").textContent=text;$("#dlgYes").textContent=yes||"Löschen";$("#dlgYes").className="btn "+(yes?"v":"danger");$("#dialog").classList.add("on");$("#scrim").classList.add("on");
   const done=v=>{$("#dialog").classList.remove("on");if(!$("#sheet").classList.contains("on"))$("#scrim").classList.remove("on");$("#dlgYes").onclick=$("#dlgNo").onclick=null;res(v)};
   $("#dlgYes").onclick=()=>done(true);$("#dlgNo").onclick=()=>done(false);})}
@@ -1006,7 +1029,7 @@ document.addEventListener("click",async e=>{
   else if(act==="delVenue"){const v=state.venues.find(x=>x.id===id);if(!v)return; // nur eigene Venues stehen in der Liste
     const n=(v.gigs||[]).length;const dups=typeof dupOwnCandidates==="function"?dupOwnCandidates(v):[];
     if(!await confirmDlg(`Venue „${v.name}“ löschen?${n?` Damit verschwinden auch ${n===1?"der Einsatz":"alle "+n+" Einsätze"} dort.`:""}${n&&dups.length?` Tipp: Ist es eine doppelte Venue, nimm lieber „Zusammenführen“ oben im Venues-Tab – dann bleiben die Einsätze erhalten.`:""}`))return;
-    try{await remove("venues",v.id);openVenues.delete(v.id);toast("Venue gelöscht")}catch(_){}}
+    removeVenueUndoable(v)}
   else if(act==="visit"){const p=state.places.find(x=>x.id===id);if(!p)return;const n={...p,visits:(+p.visits||1)+1,lastVisit:today()};try{await save("places",n);toast(`${p.name}: ${n.visits}× dort`)}catch(_){}}
   else if(act==="newPlaceIn"&&currentCity){const g=currentCity;openPlaceForm(null,g)}
   else if(act==="newVenueIn"&&currentCity){const g=currentCity;openVenueForm(null,g)}
@@ -1059,9 +1082,8 @@ document.addEventListener("click",async e=>{
     try{await save("venues",n);notifyCrew(n,add[0]);toast(`${v.name}: ${add.length>1?add.length+" Tage eingetragen · ":""}jetzt ${n.gigs.length}×`)}catch(_){}
   }
   else if(act==="delGig"){
-    const v=state.venues.find(x=>x.id===id);if(!v)return;const g=(v.gigs||[]).find(x=>x.id===b.dataset.gid);
-    if(!await confirmDlg(`Einsatz „${g&&g.production||""}“ (${fmtDate(g&&g.date)}) löschen?`))return;
-    try{await save("venues",{...v,gigs:v.gigs.filter(x=>x.id!==b.dataset.gid)})}catch(_){}
+    const v=state.venues.find(x=>x.id===id);if(!v)return;
+    try{await removeGigUndoable(v,b.dataset.gid)}catch(_){}
   }
 });
 
@@ -1226,7 +1248,7 @@ function openVenueForm(v,cityPreset,carry,pre){
     const bk=form.querySelector("[data-back]");if(bk)bk.onclick=()=>{const v=readForm(form);openPlaceForm(null,v.city.trim()?{city:v.city.trim(),country:v.country.trim()}:null,{name:v.name,address:v.address,notes:v.notes,lat:f.lat,lng:f.lng})};
     wireCityFields(form,f);
     if(isNew)wireNameSuggest(form,f);
-    const del=form.querySelector("[data-del]");if(del)del.onclick=async()=>{if(!await confirmDlg(`Venue „${f.name}“ mit allen ${(f.gigs||[]).length} Einsätzen löschen?`))return;try{await remove("venues",f.id);closeSheet();toast("Gelöscht")}catch(_){}};
+    const del=form.querySelector("[data-del]");if(del)del.onclick=async()=>{if(!await confirmDlg(`Venue „${f.name}“ mit allen ${(f.gigs||[]).length} Einsätzen löschen?`))return;closeSheet();removeVenueUndoable(state.venues.find(x=>x.id===f.id)||f)};
     let goNext=false;const nb=form.querySelector("[data-next]");if(nb)nb.onclick=()=>{goNext=true};
     form.onsubmit=async ev=>{ev.preventDefault();const val=readForm(form);const next=goNext;goNext=false;
       const days=gigDays(val._gdate,val._gdate2);if(days===null){toast("„bis“ muss nach dem Startdatum liegen (max. 31 Tage)");return}
@@ -1345,8 +1367,7 @@ function openGigEdit(vid,gid){
   $("#geKind").onclick=e=>{const b=e.target.closest("[data-k]");if(!b)return;$("#geKind").querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b))};
   const done=()=>{if(back&&allProductions().some(p=>p.name===back))openTour(back);else closeSheet()};
   form.querySelector("[data-cancel]").onclick=done;
-  form.querySelector("[data-del]").onclick=async()=>{if(!await confirmDlg(`Einsatz „${g.production||""}“ (${fmtDate(g.date)}) löschen?`))return;
-    try{await save("venues",{...v,gigs:v.gigs.filter(x=>x.id!==gid)});toast("Gelöscht");done()}catch(_){}};
+  form.querySelector("[data-del]").onclick=async()=>{done();try{await removeGigUndoable(v,gid)}catch(_){}};
   form.onsubmit=async e=>{e.preventDefault();const val=readForm(form);
     const date=val.date,production=(val.production||"").trim();if(!date||!production){toast("Datum und Produktion sind Pflicht");return}
     const kind=($("#geKind .on")||{dataset:{k:"tour"}}).dataset.k;
@@ -1534,6 +1555,7 @@ let importRows=[];
 let impText="",impFmt="auto";
 function openImport(){
   openSheet("Vergangene Tour hinzufügen",`<p class="hint">Kopiere Tourdaten (z. B. von der Tour-Webseite, aus einer Mail oder dem Tourplan) hier hinein – <b>eine Zeile pro Termin</b>, mit Datum, Stadt und Halle in beliebiger Reihenfolge.</p>
+    ${typeof tpButtonHtml==="function"?tpButtonHtml():""}
     <textarea class="in" id="impLines" style="min-height:150px;font-size:13.5px" placeholder="15.03.2025 Hamburg – Barclays Arena&#10;16.03.2025 Berlin, Uber Arena&#10;Sa 18. März 2025 München Olympiahalle&#10;03/21/26 Glasgow – OVO Hydro&#10;Mar 22, 2026 Cardiff Utilita Arena">${esc(impText)}</textarea>
     <div class="row" style="margin-top:8px"><div><label class="f">Jahr, falls nicht angegeben</label><input class="in" id="impYear" type="number" value="${new Date().getFullYear()}"></div>
       <div><label class="f">Datumsformat</label><select class="in" id="impFmt"><option value="auto" ${impFmt==="auto"?"selected":""}>Automatisch</option><option value="dmy" ${impFmt==="dmy"?"selected":""}>TT.MM. / TT/MM (DE)</option><option value="mdy" ${impFmt==="mdy"?"selected":""}>MM/TT/JJ (US)</option></select></div></div>
@@ -2055,8 +2077,9 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if
 document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle("on",b.dataset.lang===LANG));
 
 /* ---------- Version & Neuigkeiten ---------- */
-const APP_VERSION="0.9.37";
+const APP_VERSION="0.9.38";
 const CHANGELOG=[
+ {v:"0.9.38",d:"11.12.2026",items:["Tourplan als PDF oder Foto einlesen: „Vergangene Tour hinzufügen“ → „Tourplan einlesen“ – Show-Termine werden erkannt, freie Tage, Reise und Aufbau weggelassen","Versehentlich gelöscht? Nach dem Löschen eines Einsatzes oder einer Venue gibt es 6 Sekunden lang „Rückgängig“","Bessere Suche: zuletzt gesucht, Treffer hervorgehoben, eigene Touren findbar, Hilfe, wenn nichts gefunden wird"]},
  {v:"0.9.37",d:"08.12.2026",items:["Neue Venues kannst du sofort nutzen – für alle anderen erscheinen sie, sobald sie geprüft sind. So bleibt die gemeinsame Karte sauber","Vorschläge finden Hallen jetzt auch in anderer Wortreihenfolge („Stadthalle Wien“ → „Wiener Stadthalle“)"]},
  {v:"0.9.36",d:"08.12.2026",items:["Neue Venues brauchen jetzt eine Adresse mit Straße und einen genauen Kartenpunkt – damit alle Hallen an der richtigen Stelle sitzen","Adresssuche funktioniert auch, wenn der Kartendienst mal ausfällt","Venue löschen direkt in der Venue"]},
  {v:"0.9.35",d:"07.12.2026",items:["Doppelte Venues: beim Anlegen fragt die App, ob du eine schon vorhandene Venue (andere Schreibweise) meinst","Doppelt angelegte Venues im Venues-Tab zusammenführen","Gewerk: Props und Kinetik (Automation), Qualifikationen: SQQ2 Level 1–3, Fachkundige für Veranstaltungsrigging","Freund-Profil schließen führt zurück zur Freundesliste"]},
@@ -2146,13 +2169,14 @@ function openFeedback(){
 async function openFeedbackInbox(){
   const {data,error}=await sb.from("feedback").select("*").order("created_at",{ascending:false}).limit(100);
   if(error){toast("Feedback konnte nicht geladen werden");return}
-  const open=data.filter(f=>f.status!=="done").length;
-  const item=f=>`<div class="note fbitem ${f.status==="done"?"done":""}" data-fbid="${f.id}"><div class="nbody"><b>${esc(f.username||"?")}</b> <small class="nt">${new Date(f.created_at).toLocaleString("de-DE")}</small>
+  const open=data.filter(f=>f.status!=="done"&&!String(f.message||"").startsWith("[Fehler]")).length,errs=data.filter(f=>String(f.message||"").startsWith("[Fehler]")).length;
+  const isErr=f=>String(f.message||"").startsWith("[Fehler]");
+  const item=f=>`<div class="note fbitem ${f.status==="done"?"done":""} ${isErr(f)?"fberr":""}" data-fbid="${f.id}"><div class="nbody"><b>${esc(f.username||"?")}</b> <small class="nt">${new Date(f.created_at).toLocaleString("de-DE")}</small>
     <div style="white-space:pre-wrap;margin-top:4px">${esc(f.message)}</div>${f.screenshot_url?`<a href="${esc(f.screenshot_url)}" target="_blank" rel="noopener"><img src="${esc(f.screenshot_url)}" style="max-width:100%;max-height:200px;border-radius:10px;margin-top:8px"></a>`:""}
     ${f.status==="done"?`<div class="fbdone">${ic("check")} Erledigt gemeldet${f.resolved_at?` · ${new Date(f.resolved_at).toLocaleDateString("de-DE")}`:""}${f.reply?`<span>„${esc(f.reply)}“</span>`:""}</div>`
-      :`<div class="fbreply"><button class="btn sm v" data-fbres="${f.id}">${ic("check")} Als erledigt melden</button></div>`}</div>
+      :isErr(f)?`<pre class="fbinfo">${esc(f.info||"")}</pre>`:`<div class="fbreply"><button class="btn sm v" data-fbres="${f.id}">${ic("check")} Als erledigt melden</button></div>`}</div>
     <button class="ndel" data-fbdel="${f.id}" aria-label="Löschen">✕</button></div>`;
-  openSheet(`Feedback (${open} offen)`,data.length?data.map(item).join(""):`<div class="empty">Noch kein Feedback.</div>`,"form");
+  openSheet(`Feedback (${open} offen${errs?` · ${errs} Fehler`:""})`,data.length?data.map(item).join(""):`<div class="empty">Noch kein Feedback.</div>`,"form");
 }
 document.addEventListener("click",async e=>{const d=e.target.closest("[data-fbdel]");if(!d)return;
   if(!await confirmDlg("Feedback löschen?","Löschen"))return;await sb.from("feedback").delete().eq("id",+d.dataset.fbdel);d.closest(".note").remove()});
@@ -2175,7 +2199,7 @@ const HELP=[
  {i:"plus",t:"Das lila +",d:"Unten rechts ist das lila <b>+</b> – dort findest du <b>alle Wege zum Eintragen</b>: <b>Ich bin gerade hier</b>, <b>Einzelnen Einsatz nachtragen</b> (auch mehrtägig), <b>Ganze Tour einfügen</b> und <b>Viele Termine in einer Halle</b>."},
  {i:"arena",t:"Ich bin gerade hier",d:"Lila <b>+</b> → <b>Ich bin gerade hier</b>: Die App sucht über deinen Standort die Halle, in der du gerade bist, und fragt: „Venue tracken: Olympiahalle“. Mit <b>Track</b> landest du auf der Eintragsseite – Datum ist schon heute, du bestätigst nur noch die Produktion. Erlaube dafür einmal den Standortzugriff."},
  {i:"ticket",t:"Tour oder Einzeljob",d:"Beim Eintragen wählst du <b>Einzeljob</b> (gilt nur für diesen Termin) oder <b>Tour starten</b>. Eine laufende Tour steht bei jedem weiteren Eintrag automatisch drin – bis du <b>Tour vorbei</b> drückst. Deine laufende Tour siehst du auch im Profil."},
- {i:"inbox",t:"Alte Termine nachtragen",d:"Lila <b>+</b> → <b>Ganze Tour einfügen</b> – Tourdaten von Webseite, Mail oder Tourplan als Text hineinkopieren, die App erkennt Datum, Stadt und Halle (auch unter alten Hallennamen). Für einzelne Jobs: <b>Einsatz nachtragen</b> und <b>Speichern &amp; nächster</b>. Viele einzelne Termine in derselben Halle (z. B. Theater oder Hausjob): <b>Viele Termine in einer Halle</b> (oder Venue aufklappen → <b>Mehrere Termine</b>) – jede Zeile mit eigenem Datum und eigener Produktion, oder eine Liste einfügen. Neue Venues kannst du sofort nutzen; für alle anderen erscheinen sie erst, wenn sie geprüft sind (Schutz vor falschen Einträgen). Neue Venues brauchen eine Adresse mit Straße und einen genauen Kartenpunkt („Genau finden“ oder „Auf Karte“). Legst du eine Venue an, die es (in anderer Schreibweise) schon gibt, fragt die App nach; doppelte Venues in deiner Liste kannst du im Venues-Tab zusammenführen. Datumsformate wie 15.03.2026, 03/15/26 oder „Mar 15“ werden erkannt; fehlt eine Halle, legst du sie beim Prüfen direkt an."},
+ {i:"inbox",t:"Alte Termine nachtragen",d:"Lila <b>+</b> → <b>Ganze Tour einfügen</b> – Tourdaten von Webseite, Mail oder Tourplan als Text hineinkopieren, die App erkennt Datum, Stadt und Halle (auch unter alten Hallennamen). Für einzelne Jobs: <b>Einsatz nachtragen</b> und <b>Speichern &amp; nächster</b>. Viele einzelne Termine in derselben Halle (z. B. Theater oder Hausjob): <b>Viele Termine in einer Halle</b> (oder Venue aufklappen → <b>Mehrere Termine</b>) – jede Zeile mit eigenem Datum und eigener Produktion, oder eine Liste einfügen. Neue Venues kannst du sofort nutzen; für alle anderen erscheinen sie erst, wenn sie geprüft sind (Schutz vor falschen Einträgen). Neue Venues brauchen eine Adresse mit Straße und einen genauen Kartenpunkt („Genau finden“ oder „Auf Karte“). Hast du den Tourplan als PDF oder Foto, tippe auf <b>Tourplan einlesen</b> – freie Tage, Reise- und Aufbautage werden automatisch weggelassen. Legst du eine Venue an, die es (in anderer Schreibweise) schon gibt, fragt die App nach; doppelte Venues in deiner Liste kannst du im Venues-Tab zusammenführen. Datumsformate wie 15.03.2026, 03/15/26 oder „Mar 15“ werden erkannt; fehlt eine Halle, legst du sie beim Prüfen direkt an."},
  {i:"map",t:"Karte",d:"Lila Punkte sind deine Venues, die Zahl zeigt wie viele es in der Stadt sind. <b>Graue Punkte</b> sind Hallen, in denen du noch nicht warst – von Kollegen oder aus dem Verzeichnis großer Hallen. Beim Reinzoomen siehst du Straßen und die genaue Lage. Oben: Suche (Stadt, Venue oder ein ganzes Land – zeigt alle Venues des Landes A–Z), Kartenstil und „In der Nähe“."},
  {i:"arena",t:"Venues-Liste",d:"Alle deine Venues nach Land, sortierbar nach <b>meiste Einsätze</b> oder <b>A–Z</b>. Aufklappen zeigt jeden Einsatz; über das Personen-Symbol trägst du Kollegen auch nachträglich ein – für eine Show oder die ganze Tour. Unter <b>Produktionen</b> siehst du jede Tour und kannst sie auf der Karte anzeigen."},
  {i:"users",t:"Freunde & Mit dabei",d:"Tippe oben auf deinen Namen → <b>Freunde einladen</b> schickt deinen persönlichen Link (oder zeig den <b>QR-Code</b>), z. B. per WhatsApp. Beim Eintragen wählst du unter <b>Mit dabei</b>, wer dabei war – dein Kollege bekommt einen Hinweis und kann den Einsatz mit einem Tipp übernehmen. Jeder trägt in seiner eigenen Liste ein."},
@@ -2564,3 +2588,25 @@ initMap();
 renderAll();
 sb.auth.getSession().then(({data})=>onSession(data.session));
 if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}))}
+
+/* ---------- Fehler automatisch an den Admin melden (Feedback-Postfach) ----------
+   gedrosselt: höchstens 3 pro Sitzung, jede Meldung höchstens einmal am Tag; Netzwerk- und Fremdfehler werden ignoriert */
+(function(){
+  let sent=0;
+  const ignore=/ResizeObserver|Script error|Failed to fetch|Load failed|NetworkError|network|AbortError|The user aborted|cancell?ed|chrome-extension|moz-extension|safari-extension|Non-Error promise rejection|QuotaExceeded|play\(\) request/i;
+  async function report(msg,stack,src){
+    try{
+      if(typeof sb==="undefined"||typeof state==="undefined"||!state.user||sent>=3)return;
+      msg=String(msg||"").slice(0,300);if(!msg||ignore.test(msg)||ignore.test(String(src||"")))return;
+      if(src&&!String(src).includes(location.host)&&!/^\s*$/.test(src))return;   // nur Fehler aus unserer App
+      const day=new Date().toISOString().slice(0,10),key="vt-err-"+day+"-"+msg.slice(0,80);
+      if(lsGet(key,null))return;lsSet(key,1);sent++;
+      const info=[`Version ${typeof APP_VERSION!=="undefined"?APP_VERSION:"?"}`,`Ansicht: ${typeof tab!=="undefined"?tab:"?"}${typeof sheetMode!=="undefined"&&sheetMode?" / "+sheetMode:""}`,
+        navigator.userAgent,String(stack||"").split("\n").slice(0,6).join("\n")].join("\n").slice(0,1500);
+      await sb.from("feedback").insert({username:getUsername(),message:"[Fehler] "+msg,info});
+    }catch(_){}
+  }
+  window.addEventListener("error",e=>report(e.message,e.error&&e.error.stack,e.filename));
+  window.addEventListener("unhandledrejection",e=>{const r=e.reason;report(r&&r.message?r.message:String(r),r&&r.stack,"")});
+  window.reportAppError=report;
+})();
