@@ -434,7 +434,7 @@ function msugLocal(q){
   for(const g of [...state.venues.filter(v=>v.lat!=null&&isFinite(v.lat)),...GAZ,...otherVenues()]){const k=norm(g.city);if(!g.city||seen.has(k))continue;const r=fzScore(q,[g.city]);if(r===Infinity)continue;seen.add(k);cities.push({k:"city",name:g.city,sub:g.country,lat:g.lat,lng:g.lng,r})}
   cities.sort((a,b)=>a.r-b.r||a.name.length-b.name.length);
   // eigene Produktionen/Touren: „lets dance“ → Tour öffnen
-  const prods=q.length>=3?allProductions().map(p=>({k:"prod",name:p.name,sub:`${p.isTour?"Tour":"Produktion"} · ${p.gigs.length} Einsätze`,r:fzScore(q,[p.name])})).filter(x=>x.r<Infinity).sort((a,b)=>a.r-b.r).slice(0,2):[];
+  const prods=q.length>=3?allProductions().map(p=>({k:"prod",name:p.name,sub:`${p.isTour?"Tour":"Produktion"} · ${p.gigs.length} ${p.gigs.length===1?"Einsatz":"Einsätze"}`,r:fzScore(q,[p.name])})).filter(x=>x.r<Infinity).sort((a,b)=>a.r-b.r).slice(0,2):[];
   return [...countryMatches(q).slice(0,2),...cities.slice(0,3),...mine,...prods,...oth];
 }
 /* zuletzt gesucht (bei leerem Suchfeld) */
