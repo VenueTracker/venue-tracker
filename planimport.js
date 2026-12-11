@@ -43,12 +43,16 @@ function tpCleanOcr(s){
 /* Excel / CSV → Zeilen: jede Tabellenzeile wird „Datum | Spalte | Spalte“ */
 async function tpSheetLines(file){
   await tpLoad(TP_XLSX);
-  const wb=XLSX.read(await file.arrayBuffer(),{type:"array",cellDates:true});const out=[];
+  const wb=XLSX.read(await file.arrayBuffer(),{type:"array",cellDates:false,cellNF:true});const out=[];
   const p2=n=>String(n).padStart(2,"0");
+  const cellText=c=>{if(!c)return "";
+    if(c.t==="n"&&(c.z&&XLSX.SSF.is_date(c.z))){const d=XLSX.SSF.parse_date_code(c.v);if(d)return `${p2(d.d)}.${p2(d.m)}.${d.y}`}  // Datumszellen ohne Zeitzonen-Verschiebung
+    if(c.t==="d"&&c.v instanceof Date)return `${p2(c.v.getDate())}.${p2(c.v.getMonth()+1)}.${c.v.getFullYear()}`;
+    return String(c.w!=null?c.w:c.v!=null?c.v:"").trim()};
   for(const name of wb.SheetNames.slice(0,5)){
-    const rows=XLSX.utils.sheet_to_json(wb.Sheets[name],{header:1,raw:true,defval:""});
-    for(const r of rows){
-      const cells=r.map(c=>c instanceof Date&&!isNaN(c)?`${p2(c.getDate())}.${p2(c.getMonth()+1)}.${c.getFullYear()}`:String(c??"").trim()).filter(Boolean);
+    const ws=wb.Sheets[name];if(!ws||!ws["!ref"])continue;const R=XLSX.utils.decode_range(ws["!ref"]);
+    for(let r=R.s.r;r<=Math.min(R.e.r,R.s.r+600);r++){
+      const cells=[];for(let c=R.s.c;c<=Math.min(R.e.c,R.s.c+15);c++){const t=cellText(ws[XLSX.utils.encode_cell({r,c})]);if(t)cells.push(t)}
       // Datum nach vorne holen, falls es nicht in der ersten Spalte steht
       const di=cells.findIndex(c=>/^\d{1,2}\.\d{1,2}\.\d{2,4}$/.test(c));if(di>0)cells.unshift(...cells.splice(di,1));
       if(di>=0)out.push(cells.join(" | "))}                                        // nur Zeilen mit Datum (keine Summen, Abschläge …)
