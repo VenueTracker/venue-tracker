@@ -2129,8 +2129,9 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if
 document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle("on",b.dataset.lang===LANG));
 
 /* ---------- Version & Neuigkeiten ---------- */
-const APP_VERSION="0.9.44";
+const APP_VERSION="0.9.45";
 const CHANGELOG=[
+ {v:"0.9.45",d:"12.12.2026",items:["Gewerke neu sortiert und genauer: z. B. Licht Operator, Audio FOH, UHF, Playback Operator, Bildmischer, Medienserver & Zuspielung, Technischer Leiter, Veranstalter"]},
  {v:"0.9.43",d:"12.12.2026",items:["Gewerke im Profil nach Bereichen sortiert (Licht, Audio, Video, Rigging & Bühne …) – antippen zum Aufklappen"]},
  {v:"0.9.42",d:"12.12.2026",items:["Neue Gewerke: Licht Systemer und Audio Systemer"]},
  {v:"0.9.41",d:"12.12.2026",items:["Tourplan einlesen: auch Kalender-Ansichten (Monat als Überschrift, „1 THU …“, mehrere Monate nebeneinander) und dunkle Screenshots","„STADT | HALLE #1“ wird aus Notizen herausgelesen, Load In, Production, Rehearsal, Pre Rigging und Feiertage werden übersprungen"]},
@@ -2310,17 +2311,20 @@ function maybeOnboard(){if(!state.user)return;const m=state.user.user_metadata||
 
 /* ---------- Profile ---------- */
 const TRADE_GROUPS=[
-  ["Licht",["Licht","Licht Systemer","Laser"]],
-  ["Audio",["Audio Systemer","FOH","Monitor","Fly Tech","Backline"]],
-  ["Video",["Video","LED","Kamera"]],
-  ["Rigging & Bühne",["Rigging","Kinetik (Automation)","Bühnenbau","Props","Pyro / SFX","Strom / Elektrik"]],
-  ["Produktion & Management",["Stage Management","Produktionsleitung","Tourmanagement"]],
+  ["Licht & Pyro",["Licht Techniker","Licht Systemer","Laser Techniker","Licht Operator","Pyro/SFX Techniker","Pyro/SFX Operator"]],
+  ["Audio",["Audio Techniker","Audio Systemer","Audio FOH","Audio Fly Tech","Audio Monitor","UHF","Playback Operator"]],
+  ["Video",["LED Techniker","Kamera Operator","Bildmischer","Medienserver & Zuspielung","Streaming Operator"]],
+  ["Rigging & Bühne",["Rigging","Kinetik (Automation)","Bühnenbau","Props","Backline","Strom / Elektrik"]],
+  ["Produktion & Management",["Stage Management","Produktionsleitung","Tourmanagement","Technischer Leiter","Veranstalter"]],
   ["Transport & Crew-Service",["Transport / Trucking","Nightliner-Fahrer/in","Catering","Feelgood Management","Physio","Security","Merch"]],
   ["Sonstiges",["Sonstiges"]]];
+/* alte Gewerk-Namen → neue (bestehende Profile behalten ihre Auswahl) */
+const TRADE_RENAME={"Licht":"Licht Techniker","Laser":"Laser Techniker","Pyro / SFX":"Pyro/SFX Techniker","Audio":"Audio Techniker","FOH":"Audio FOH","Monitor":"Audio Monitor","Fly Tech":"Audio Fly Tech","LED":"LED Techniker","Video / LED":"LED Techniker","Kamera":"Kamera Operator"};
+const normTrades=a=>[...new Set((a||[]).map(t=>TRADE_RENAME[t]||t))];
 const TRADES=TRADE_GROUPS.flatMap(g=>g[1]);
 /* Gewerke nach Bereichen: Bereich antippen → klappt auf; Bereiche mit Auswahl sind offen und zeigen die Anzahl */
-function tradeGroupsHtml(sel){sel=sel||[];const extra=sel.filter(t=>!TRADES.includes(t));
-  const OLD={"Audio":"Audio"};
+function tradeGroupsHtml(sel){sel=normTrades(sel);const extra=sel.filter(t=>!TRADES.includes(t));
+  const OLD={"Video":"Video"};
   return `<div class="tradecats">${TRADE_GROUPS.map(([name,list])=>{const old=extra.filter(t=>OLD[t]===name);
     const items=name==="Sonstiges"?[...list,...extra.filter(t=>!OLD[t])]:[...old,...list];const n=items.filter(t=>sel.includes(t)).length;
     return `<details class="tradecat"${n?" open":""}><summary><span>${esc(name)}</span><b class="tcount"${n?"":" hidden"}>${n}</b></summary>
@@ -2370,7 +2374,7 @@ async function openProfile(uid){
   if(mine&&typeof profileProgressHtml==="function")h+=profileProgressHtml(p);
   if(full&&typeof achSectionHtml==="function")h+=achSectionHtml(mine,{...p,...st});
   if(full){
-    h+=`<div class="secttl">Gewerk</div>${chipsHtml(p.trades)||`<div class="fempty">${mine?"Noch nichts eingetragen.":"–"}</div>`}`;
+    h+=`<div class="secttl">Gewerk</div>${chipsHtml(normTrades(p.trades))||`<div class="fempty">${mine?"Noch nichts eingetragen.":"–"}</div>`}`;
     h+=`<div class="secttl">Qualifikationen</div>${chipsHtml(p.quals)||`<div class="fempty">${mine?"Noch nichts eingetragen.":"–"}</div>`}`;
     if(p.bio)h+=`<div class="secttl">Über mich</div><div class="pbio">${esc(p.bio)}</div>`;
   }else h+=`<div class="fempty" style="text-align:center">Nur Freunde sehen das ganze Profil.</div>`;

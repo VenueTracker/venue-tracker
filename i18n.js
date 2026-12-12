@@ -96,7 +96,7 @@ const I18N_EN={
 "3–20 Zeichen: Buchstaben, Zahlen, Punkt, Binde- und Unterstrich.":"3–20 characters: letters, numbers, dot, hyphen and underscore.","z. B. max.licht":"e.g. max.lights",
 "Benutzernamen sind in der Datenbank noch nicht eingerichtet.":"Usernames aren't set up in the database yet.",
 /* Gewerke & Qualifikationen */
-"Licht":"Lighting","Rigging & Bühne":"Rigging & stage","Produktion & Management":"Production & management","Transport & Crew-Service":"Transport & crew services","Licht Systemer":"Lighting systems tech","Audio Systemer":"Audio systems tech","Audio":"Audio","Video":"Video","LED":"LED","Rigging":"Rigging","Fly Tech":"Fly Tech","Bühnenbau":"Stage building","Backline":"Backline","FOH":"FOH","Monitor":"Monitor",
+"Licht":"Lighting","Licht & Pyro":"Lighting & pyro","Licht Techniker":"Lighting tech","Laser Techniker":"Laser tech","Licht Operator":"Lighting operator","Pyro/SFX Techniker":"Pyro/SFX tech","Pyro/SFX Operator":"Pyro/SFX operator","Audio Techniker":"Audio tech","Audio Fly Tech":"Audio fly tech","Audio Monitor":"Audio monitor","Playback Operator":"Playback operator","LED Techniker":"LED tech","Kamera Operator":"Camera operator","Bildmischer":"Vision mixer","Medienserver & Zuspielung":"Media server & playback","Streaming Operator":"Streaming operator","Technischer Leiter":"Technical director","Veranstalter":"Promoter","Rigging & Bühne":"Rigging & stage","Produktion & Management":"Production & management","Transport & Crew-Service":"Transport & crew services","Licht Systemer":"Lighting systems tech","Audio Systemer":"Audio systems tech","Audio":"Audio","Video":"Video","LED":"LED","Rigging":"Rigging","Fly Tech":"Fly Tech","Bühnenbau":"Stage building","Backline":"Backline","FOH":"FOH","Monitor":"Monitor",
 "Stage Management":"Stage management","Produktionsleitung":"Production management","Tourmanagement":"Tour management","Strom / Elektrik":"Power / electrics","Pyro / SFX":"Pyro / SFX",
 "Laser":"Laser","Kamera":"Camera","Transport / Trucking":"Transport / trucking","Catering":"Catering","Security":"Security","Merch":"Merch","Sonstiges":"Other",
 "Fachkraft für Veranstaltungstechnik":"Event technician (certified)","Meister für Veranstaltungstechnik":"Master event technician","Elektrofachkraft":"Qualified electrician",
@@ -239,6 +239,7 @@ const ONBOARD_EN=[
  {i:"camera",t:"Almost done!",d:"Quickly fill in your <b>profile</b> – picture, trade and qualifications. The full guide is always available in the settings."}
 ];
 const CHANGELOG_EN={
+ "0.9.45":["Trades reorganised and more specific: e.g. lighting operator, audio FOH, UHF, playback operator, vision mixer, media server & playback, technical director, promoter"],
  "0.9.43":["Trades in your profile are grouped (lighting, audio, video, rigging & stage …) – tap to expand"],
  "0.9.42":["New trades: lighting systems tech and audio systems tech"],
  "0.9.41":["Read tour plan: calendar views too (month as heading, “1 THU …”, several months side by side) and dark screenshots","“CITY | VENUE #1” is picked out of notes; load-in, production, rehearsal, pre-rigging days and holidays are skipped"],
