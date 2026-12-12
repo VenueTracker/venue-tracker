@@ -2129,8 +2129,9 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if
 document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle("on",b.dataset.lang===LANG));
 
 /* ---------- Version & Neuigkeiten ---------- */
-const APP_VERSION="0.9.45";
+const APP_VERSION="0.9.46";
 const CHANGELOG=[
+ {v:"0.9.46",d:"12.12.2026",items:["Neue Gewerke: Kostüm & Styling (Kostüm, Make Up Artist, Hairstyle), Setbau, Stagehand, Steadicam Operator, Regie Techniker, Projektleitung, Örtlicher Technischer Leiter, Producer, Regisseur, Regieassistent, Choreograph, Künstlerbetreuung"]},
  {v:"0.9.45",d:"12.12.2026",items:["Gewerke neu sortiert und genauer: z. B. Licht Operator, Audio FOH, UHF, Playback Operator, Bildmischer, Medienserver & Zuspielung, Technischer Leiter, Veranstalter"]},
  {v:"0.9.43",d:"12.12.2026",items:["Gewerke im Profil nach Bereichen sortiert (Licht, Audio, Video, Rigging & Bühne …) – antippen zum Aufklappen"]},
  {v:"0.9.42",d:"12.12.2026",items:["Neue Gewerke: Licht Systemer und Audio Systemer"]},
@@ -2313,11 +2314,11 @@ function maybeOnboard(){if(!state.user)return;const m=state.user.user_metadata||
 const TRADE_GROUPS=[
   ["Licht & Pyro",["Licht Techniker","Licht Systemer","Laser Techniker","Licht Operator","Pyro/SFX Techniker","Pyro/SFX Operator"]],
   ["Audio",["Audio Techniker","Audio Systemer","Audio FOH","Audio Fly Tech","Audio Monitor","UHF","Playback Operator"]],
-  ["Video",["LED Techniker","Kamera Operator","Bildmischer","Medienserver & Zuspielung","Streaming Operator"]],
-  ["Rigging & Bühne",["Rigging","Kinetik (Automation)","Bühnenbau","Props","Backline","Strom / Elektrik"]],
-  ["Produktion & Management",["Stage Management","Produktionsleitung","Tourmanagement","Technischer Leiter","Veranstalter"]],
-  ["Transport & Crew-Service",["Transport / Trucking","Nightliner-Fahrer/in","Catering","Feelgood Management","Physio","Security","Merch"]],
-  ["Sonstiges",["Sonstiges"]]];
+  ["Video",["LED Techniker","Kamera Operator","Steadicam Operator","Bildmischer","Regie Techniker","Medienserver & Zuspielung","Streaming Operator"]],
+  ["Rigging & Bühne",["Rigging","Kinetik (Automation)","Bühnenbau","Setbau","Stagehand","Props","Backline","Strom / Elektrik"]],
+  ["Produktion & Management",["Stage Management","Produktionsleitung","Projektleitung","Tourmanagement","Technischer Leiter","Örtlicher Technischer Leiter","Producer","Regisseur","Regieassistent","Choreograph","Künstlerbetreuung","Veranstalter"]],
+  ["Kostüm & Styling",["Kostüm","Make Up Artist","Hairstyle"]],
+  ["Transport & Crew-Service",["Transport / Trucking","Nightliner-Fahrer/in","Catering","Feelgood Management","Physio","Security","Merch"]]];
 /* alte Gewerk-Namen → neue (bestehende Profile behalten ihre Auswahl) */
 const TRADE_RENAME={"Licht":"Licht Techniker","Laser":"Laser Techniker","Pyro / SFX":"Pyro/SFX Techniker","Audio":"Audio Techniker","FOH":"Audio FOH","Monitor":"Audio Monitor","Fly Tech":"Audio Fly Tech","LED":"LED Techniker","Video / LED":"LED Techniker","Kamera":"Kamera Operator"};
 const normTrades=a=>[...new Set((a||[]).map(t=>TRADE_RENAME[t]||t))];
@@ -2325,8 +2326,10 @@ const TRADES=TRADE_GROUPS.flatMap(g=>g[1]);
 /* Gewerke nach Bereichen: Bereich antippen → klappt auf; Bereiche mit Auswahl sind offen und zeigen die Anzahl */
 function tradeGroupsHtml(sel){sel=normTrades(sel);const extra=sel.filter(t=>!TRADES.includes(t));
   const OLD={"Video":"Video"};
-  return `<div class="tradecats">${TRADE_GROUPS.map(([name,list])=>{const old=extra.filter(t=>OLD[t]===name);
-    const items=name==="Sonstiges"?[...list,...extra.filter(t=>!OLD[t])]:[...old,...list];const n=items.filter(t=>sel.includes(t)).length;
+  // „Sonstiges“ gibt es nicht mehr zur Auswahl – nur wer schon etwas Eigenes/Altes hat, sieht es noch (zum Abwählen)
+  const rest=extra.filter(t=>!OLD[t]);const groups=rest.length?[...TRADE_GROUPS,["Sonstiges",[]]]:TRADE_GROUPS;
+  return `<div class="tradecats">${groups.map(([name,list])=>{const old=extra.filter(t=>OLD[t]===name);
+    const items=name==="Sonstiges"?rest:[...old,...list];const n=items.filter(t=>sel.includes(t)).length;
     return `<details class="tradecat"${n?" open":""}><summary><span>${esc(name)}</span><b class="tcount"${n?"":" hidden"}>${n}</b></summary>
       <div class="crew-field" data-multi="trades">${items.map(t=>`<button type="button" class="cchip ${sel.includes(t)?"on":""}" data-v="${esc(t)}">${esc(t)}</button>`).join("")}</div></details>`}).join("")}</div>`}
 document.addEventListener("click",e=>{const c=e.target.closest(".tradecat .cchip");if(!c)return;
