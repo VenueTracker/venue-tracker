@@ -2129,7 +2129,7 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if
 document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle("on",b.dataset.lang===LANG));
 
 /* ---------- Version & Neuigkeiten ---------- */
-const APP_VERSION="0.9.43";
+const APP_VERSION="0.9.44";
 const CHANGELOG=[
  {v:"0.9.43",d:"12.12.2026",items:["Gewerke im Profil nach Bereichen sortiert (Licht, Audio, Video, Rigging & Bühne …) – antippen zum Aufklappen"]},
  {v:"0.9.42",d:"12.12.2026",items:["Neue Gewerke: Licht Systemer und Audio Systemer"]},
@@ -2311,16 +2311,18 @@ function maybeOnboard(){if(!state.user)return;const m=state.user.user_metadata||
 /* ---------- Profile ---------- */
 const TRADE_GROUPS=[
   ["Licht",["Licht","Licht Systemer","Laser"]],
-  ["Audio",["Audio","Audio Systemer","FOH","Monitor","Backline"]],
+  ["Audio",["Audio Systemer","FOH","Monitor","Fly Tech","Backline"]],
   ["Video",["Video","LED","Kamera"]],
-  ["Rigging & Bühne",["Rigging","Fly Tech","Kinetik (Automation)","Bühnenbau","Props","Pyro / SFX","Strom / Elektrik"]],
+  ["Rigging & Bühne",["Rigging","Kinetik (Automation)","Bühnenbau","Props","Pyro / SFX","Strom / Elektrik"]],
   ["Produktion & Management",["Stage Management","Produktionsleitung","Tourmanagement"]],
   ["Transport & Crew-Service",["Transport / Trucking","Nightliner-Fahrer/in","Catering","Feelgood Management","Physio","Security","Merch"]],
   ["Sonstiges",["Sonstiges"]]];
 const TRADES=TRADE_GROUPS.flatMap(g=>g[1]);
 /* Gewerke nach Bereichen: Bereich antippen → klappt auf; Bereiche mit Auswahl sind offen und zeigen die Anzahl */
 function tradeGroupsHtml(sel){sel=sel||[];const extra=sel.filter(t=>!TRADES.includes(t));
-  return `<div class="tradecats">${TRADE_GROUPS.map(([name,list])=>{const items=name==="Sonstiges"?[...list,...extra]:list;const n=items.filter(t=>sel.includes(t)).length;
+  const OLD={"Audio":"Audio"};
+  return `<div class="tradecats">${TRADE_GROUPS.map(([name,list])=>{const old=extra.filter(t=>OLD[t]===name);
+    const items=name==="Sonstiges"?[...list,...extra.filter(t=>!OLD[t])]:[...old,...list];const n=items.filter(t=>sel.includes(t)).length;
     return `<details class="tradecat"${n?" open":""}><summary><span>${esc(name)}</span><b class="tcount"${n?"":" hidden"}>${n}</b></summary>
       <div class="crew-field" data-multi="trades">${items.map(t=>`<button type="button" class="cchip ${sel.includes(t)?"on":""}" data-v="${esc(t)}">${esc(t)}</button>`).join("")}</div></details>`}).join("")}</div>`}
 document.addEventListener("click",e=>{const c=e.target.closest(".tradecat .cchip");if(!c)return;
