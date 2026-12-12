@@ -96,7 +96,7 @@ const I18N_EN={
 "3–20 Zeichen: Buchstaben, Zahlen, Punkt, Binde- und Unterstrich.":"3–20 characters: letters, numbers, dot, hyphen and underscore.","z. B. max.licht":"e.g. max.lights",
 "Benutzernamen sind in der Datenbank noch nicht eingerichtet.":"Usernames aren't set up in the database yet.",
 /* Gewerke & Qualifikationen */
-"Licht":"Lighting","Audio":"Audio","Video":"Video","LED":"LED","Rigging":"Rigging","Fly Tech":"Fly Tech","Bühnenbau":"Stage building","Backline":"Backline","FOH":"FOH","Monitor":"Monitor",
+"Licht":"Lighting","Licht Systemer":"Lighting systems tech","Audio Systemer":"Audio systems tech","Audio":"Audio","Video":"Video","LED":"LED","Rigging":"Rigging","Fly Tech":"Fly Tech","Bühnenbau":"Stage building","Backline":"Backline","FOH":"FOH","Monitor":"Monitor",
 "Stage Management":"Stage management","Produktionsleitung":"Production management","Tourmanagement":"Tour management","Strom / Elektrik":"Power / electrics","Pyro / SFX":"Pyro / SFX",
 "Laser":"Laser","Kamera":"Camera","Transport / Trucking":"Transport / trucking","Catering":"Catering","Security":"Security","Merch":"Merch","Sonstiges":"Other",
 "Fachkraft für Veranstaltungstechnik":"Event technician (certified)","Meister für Veranstaltungstechnik":"Master event technician","Elektrofachkraft":"Qualified electrician",
@@ -239,6 +239,7 @@ const ONBOARD_EN=[
  {i:"camera",t:"Almost done!",d:"Quickly fill in your <b>profile</b> – picture, trade and qualifications. The full guide is always available in the settings."}
 ];
 const CHANGELOG_EN={
+ "0.9.42":["New trades: lighting systems tech and audio systems tech"],
  "0.9.41":["Read tour plan: calendar views too (month as heading, “1 THU …”, several months side by side) and dark screenshots","“CITY | VENUE #1” is picked out of notes; load-in, production, rehearsal, pre-rigging days and holidays are skipped"],
  "0.9.40":["Year in review in story format: fills the whole screen on Instagram – with a map of your route","Sharing as a post (4:5) still works"],
  "0.9.39":["Read tour plan: scanned PDFs and Excel/CSV lists too","Skipped days (off, travel, setup …) can be viewed and added with one tap","English city names, “Frankfurt” without “am Main” and photo reading errors are recognized","Pick a venue once – it's used for the other days in the same city","Tours over New Year without a year: January dates go into the new year"],

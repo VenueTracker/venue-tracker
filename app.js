@@ -2129,8 +2129,9 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if
 document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle("on",b.dataset.lang===LANG));
 
 /* ---------- Version & Neuigkeiten ---------- */
-const APP_VERSION="0.9.41";
+const APP_VERSION="0.9.42";
 const CHANGELOG=[
+ {v:"0.9.42",d:"12.12.2026",items:["Neue Gewerke: Licht Systemer und Audio Systemer"]},
  {v:"0.9.41",d:"12.12.2026",items:["Tourplan einlesen: auch Kalender-Ansichten (Monat als Überschrift, „1 THU …“, mehrere Monate nebeneinander) und dunkle Screenshots","„STADT | HALLE #1“ wird aus Notizen herausgelesen, Load In, Production, Rehearsal, Pre Rigging und Feiertage werden übersprungen"]},
  {v:"0.9.40",d:"12.12.2026",items:["Jahresrückblick im Story-Format: füllt bei Instagram den ganzen Bildschirm – mit der Karte deiner Route","Als Post (4:5) kannst du ihn weiterhin teilen"]},
  {v:"0.9.39",d:"11.12.2026",items:["Tourplan einlesen: auch eingescannte PDFs und Excel-/CSV-Listen","Übersprungene Tage (frei, Reise, Aufbau …) kannst du ansehen und mit einem Tipp doch übernehmen","Englische Städtenamen (Munich, Vienna …), „Frankfurt“ ohne „am Main“ und Lesefehler im Foto werden erkannt","Halle einmal ausgewählt – gilt automatisch für weitere Tage in derselben Stadt","Tour über Silvester ohne Jahreszahl: Januar-Termine landen im neuen Jahr"]},
@@ -2307,7 +2308,7 @@ function maybeOnboard(){if(!state.user)return;const m=state.user.user_metadata||
   setTimeout(()=>{if(state.venues.length>20){finishOnboarding();return}if(!lsGet("vt-invite",null))showOnboarding()},1500)}
 
 /* ---------- Profile ---------- */
-const TRADES=["Licht","Audio","Video","LED","Rigging","Fly Tech","Kinetik (Automation)","Bühnenbau","Props","Backline","FOH","Monitor","Stage Management","Produktionsleitung","Tourmanagement","Strom / Elektrik","Pyro / SFX","Laser","Kamera","Transport / Trucking","Nightliner-Fahrer/in","Catering","Feelgood Management","Physio","Security","Merch","Sonstiges"];
+const TRADES=["Licht","Licht Systemer","Audio","Audio Systemer","Video","LED","Rigging","Fly Tech","Kinetik (Automation)","Bühnenbau","Props","Backline","FOH","Monitor","Stage Management","Produktionsleitung","Tourmanagement","Strom / Elektrik","Pyro / SFX","Laser","Kamera","Transport / Trucking","Nightliner-Fahrer/in","Catering","Feelgood Management","Physio","Security","Merch","Sonstiges"];
 const QUALS=["Fachkraft für Veranstaltungstechnik","Meister für Veranstaltungstechnik","Elektrofachkraft","EFKffT","Sachkundiger Traversen","SQQ2 Level 1","SQQ2 Level 2","SQQ2 Level 3","Fachkundige für Veranstaltungsrigging","Höhenrettung","Hubarbeitsbühne / IPAF","PASMA","Staplerschein","Erste Hilfe","Brandschutzhelfer","Führerschein C/CE","Pyrotechnik (Befähigungsschein)","Laserschutzbeauftragter"];
 let myProfile=null;
 function avatarHtml(url,name,cls){return url?`<img class="fav${cls?" "+cls:""}" src="${esc(url)}" alt="">`:`<span class="fav${cls?" "+cls:""}">${esc((name||"?").slice(0,1).toUpperCase())}</span>`}
