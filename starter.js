@@ -47,6 +47,7 @@ function starterSteps(){
   return [
     {k:"gig",done:state.venues.some(v=>(v.gigs||[]).length),t:stT("Ersten Einsatz eintragen","Add your first show")},
     {k:"profile",done:!!(p.avatar_url&&(p.trades||[]).length),t:stT("Profilbild & Gewerk","Profile picture & trade")},
+    {k:"crew",done:typeof acceptedFriends==="function"&&acceptedFriends().length>=3,t:stT(`Finde 3 Kollegen (${Math.min(3,typeof acceptedFriends==="function"?acceptedFriends().length:0)}/3)`,`Find 3 colleagues (${Math.min(3,typeof acceptedFriends==="function"?acceptedFriends().length:0)}/3)`)},
     {k:"help",done:!!lsGet("vt-help-"+state.user.id,null),t:stT("Anleitung ansehen (Einstellungen)","Read the guide (settings)")}
   ];
 }
@@ -76,6 +77,7 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-st]");if(!
   else if(a==="tour"){impText="";impOpts={...impOpts,prod:"",crew:[]};openImport()}
   else if(a==="profile"){openProfile(state.user.id);setTimeout(()=>{if(typeof openProfileEdit==="function"&&myProfile)openProfileEdit()},900)}
   else if(a==="friend")showInviteQR();
+  else if(a==="crew")openFriends();
   else if(a==="help"){document.getElementById("settingsBtn").click();setTimeout(()=>{const h=document.querySelector('[data-act="openHelp"]');if(h){h.scrollIntoView({block:"center"});h.classList.add("sthl")}},350)}
 });
 

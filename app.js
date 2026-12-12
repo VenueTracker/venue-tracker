@@ -933,7 +933,7 @@ function afterGigSaved(kind,production,crew,date){
 }
 /* ---------- Mit dabei (Freunde beim Einsatz) ---------- */
 function getTourCrew(){const m=state.user&&state.user.user_metadata;return getCurrentTour()&&m&&Array.isArray(m.tourCrew)?m.tourCrew:[]}
-function setTourCrew(ids){ids=ids.map(c=>c.id||c);const cur=getTourCrew();if(cur.length===ids.length&&cur.every(x=>ids.includes(x)))return;
+function setTourCrew(ids){ids=ids.map(c=>typeof c==="string"?c:c&&c.id).filter(Boolean);const cur=getTourCrew();if(cur.length===ids.length&&cur.every(x=>ids.includes(x)))return;
   state.user={...state.user,user_metadata:{...(state.user.user_metadata||{}),tourCrew:ids}};sb.auth.updateUser({data:{tourCrew:ids}}).catch(()=>{})}
 function acceptedFriends(){return friends.filter(f=>f.status==="accepted")}
 function crewFieldHtml(preIds){
@@ -1816,6 +1816,8 @@ async function saveImportInner(production){
   const btn=document.querySelector('[data-act="impSave"]');if(btn)btn.textContent="Speichere …";
   for(const v of changed.values()){try{await save("venues",v)}catch(_){}}
   closeSheet();setTab("venues");toast(`${added} Einsätze eingetragen${dup?` · ${dup} gab es schon`:""}`);
+  // „Wer war noch dabei?“ – nur wenn beim Import niemand markiert wurde
+  if(added&&!crew.length&&typeof cwAfterImport==="function")setTimeout(()=>cwAfterImport(production),1200);
 }
 
 /* ---------- Produktionen / Touren ---------- */
@@ -2129,8 +2131,9 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if
 document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle("on",b.dataset.lang===LANG));
 
 /* ---------- Version & Neuigkeiten ---------- */
-const APP_VERSION="0.9.46";
+const APP_VERSION="0.9.47";
 const CHANGELOG=[
+ {v:"0.9.47",d:"12.12.2026",items:["Mit dabei: Kollegen, die noch nicht in der App sind, als Namen eintragen und direkt einladen – treten sie bei, verknüpfst du eure Shows mit einem Tipp","Freunde: Vorschläge für Kollegen, die du kennen könntest (gemeinsame Freunde, gleiche Firma, gleiches Gewerk)","Nach dem Tourplan-Import: „Wer war noch dabei?“","Erste Schritte: „Finde 3 Kollegen“ · neuer Erfolg „Talentscout“ für eingeladene Kollegen"]},
  {v:"0.9.46",d:"12.12.2026",items:["Neue Gewerke: Kostüm & Styling (Kostüm, Make Up Artist, Hairstyle), Setbau, Stagehand, Steadicam Operator, Regie Techniker, Projektleitung, Örtlicher Technischer Leiter, Producer, Regisseur, Regieassistent, Choreograph, Künstlerbetreuung"]},
  {v:"0.9.45",d:"12.12.2026",items:["Gewerke neu sortiert und genauer: z. B. Licht Operator, Audio FOH, UHF, Playback Operator, Bildmischer, Medienserver & Zuspielung, Technischer Leiter, Veranstalter"]},
  {v:"0.9.43",d:"12.12.2026",items:["Gewerke im Profil nach Bereichen sortiert (Licht, Audio, Video, Rigging & Bühne …) – antippen zum Aufklappen"]},
@@ -2261,7 +2264,7 @@ const HELP=[
  {i:"inbox",t:"Alte Termine nachtragen",d:"Lila <b>+</b> → <b>Ganze Tour einfügen</b> – Tourdaten von Webseite, Mail oder Tourplan als Text hineinkopieren, die App erkennt Datum, Stadt und Halle (auch unter alten Hallennamen). Für einzelne Jobs: <b>Einsatz nachtragen</b> und <b>Speichern &amp; nächster</b>. Viele einzelne Termine in derselben Halle (z. B. Theater oder Hausjob): <b>Viele Termine in einer Halle</b> (oder Venue aufklappen → <b>Mehrere Termine</b>) – jede Zeile mit eigenem Datum und eigener Produktion, oder eine Liste einfügen. Neue Venues kannst du sofort nutzen; für alle anderen erscheinen sie erst, wenn sie geprüft sind (Schutz vor falschen Einträgen). Neue Venues brauchen eine Adresse mit Straße und einen genauen Kartenpunkt („Genau finden“ oder „Auf Karte“). Hast du den Tourplan als PDF, Excel-Liste oder Foto, tippe auf <b>Tourplan einlesen</b> – freie Tage, Reise- und Aufbautage werden automatisch weggelassen. Legst du eine Venue an, die es (in anderer Schreibweise) schon gibt, fragt die App nach; doppelte Venues in deiner Liste kannst du im Venues-Tab zusammenführen. Datumsformate wie 15.03.2026, 03/15/26 oder „Mar 15“ werden erkannt; fehlt eine Halle, legst du sie beim Prüfen direkt an."},
  {i:"map",t:"Karte",d:"Lila Punkte sind deine Venues, die Zahl zeigt wie viele es in der Stadt sind. <b>Graue Punkte</b> sind Hallen, in denen du noch nicht warst – von Kollegen oder aus dem Verzeichnis großer Hallen. Beim Reinzoomen siehst du Straßen und die genaue Lage. Oben: Suche (Stadt, Venue oder ein ganzes Land – zeigt alle Venues des Landes A–Z), Kartenstil und „In der Nähe“."},
  {i:"arena",t:"Venues-Liste",d:"Alle deine Venues nach Land, sortierbar nach <b>meiste Einsätze</b> oder <b>A–Z</b>. Aufklappen zeigt jeden Einsatz; über das Personen-Symbol trägst du Kollegen auch nachträglich ein – für eine Show oder die ganze Tour. Unter <b>Produktionen</b> siehst du jede Tour und kannst sie auf der Karte anzeigen."},
- {i:"users",t:"Freunde & Mit dabei",d:"Tippe oben auf deinen Namen → <b>Freunde einladen</b> schickt deinen persönlichen Link (oder zeig den <b>QR-Code</b>), z. B. per WhatsApp. Beim Eintragen wählst du unter <b>Mit dabei</b>, wer dabei war – dein Kollege bekommt einen Hinweis und kann den Einsatz mit einem Tipp übernehmen. Jeder trägt in seiner eigenen Liste ein."},
+ {i:"users",t:"Freunde & Mit dabei",d:"Ist ein Kollege noch nicht in der App, tippe unter <b>Mit dabei</b> auf <b>Kollege ist noch nicht in der App</b> und lade ihn direkt ein – tritt er bei, verknüpfst du eure Shows mit einem Tipp. Unter <b>Freunde</b> findest du Vorschläge für Kollegen, die du kennen könntest. Tippe oben auf deinen Namen → <b>Freunde einladen</b> schickt deinen persönlichen Link (oder zeig den <b>QR-Code</b>), z. B. per WhatsApp. Beim Eintragen wählst du unter <b>Mit dabei</b>, wer dabei war – dein Kollege bekommt einen Hinweis und kann den Einsatz mit einem Tipp übernehmen. Jeder trägt in seiner eigenen Liste ein."},
  {i:"users",t:"Freunde unterwegs",d:"Der dritte Tab zeigt, wo deine Freunde in den letzten 10 Tagen gearbeitet haben. Antippen springt auf der Karte zur Halle."},
  {i:"edit",t:"Einsätze bearbeiten",d:"Jede Show hat einen <b>Stift</b>: Datum, Halle, Produktion oder Notiz ändern oder löschen. In einer Tour fügt <b>+ Show</b> weitere Termine hinzu – auch wenn die Tour schon vorbei ist. Mehrtägige Einsätze wie Festivals trägst du mit dem <b>bis</b>-Datum auf einmal ein."},
  {i:"route",t:"Tourroute & Kilometer",d:"Die laufende Tour erscheint als Linie auf der Karte (gespielt durchgezogen, kommend gestrichelt) – über das Auge ein- und ausblendbar. Bei jeder Produktion stehen die gefahrenen Straßenkilometer. Produktionen lassen sich nach <b>Touren</b> und <b>Einzeljobs</b> filtern. Ist eine Tour vorbei, kannst du sie mit Route und Zahlen <b>als Bild teilen</b> (Post oder Story) – direkt nach „Tour vorbei“ oder später in der Tour unter Produktionen."},

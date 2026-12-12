@@ -29,7 +29,7 @@ function achStats(){
   const profileDone=!!(p.avatar_url&&(p.trades||[]).length&&p.hometown&&p.bio);
   return {venues:vs.length,gigs:gigs.length,tours:typeof tourCount==="function"?tourCount():0,countries,cities,
     friends:typeof acceptedFriends==="function"?acceptedFriends().length:0,maxSame,streak,km:Math.round(km),crewShows,bigArenas,
-    outsideEurope,years,profileDone:profileDone?1:0};
+    outsideEurope,years,profileDone:profileDone?1:0,invites:window._invCount||0};
 }
 
 /* Definitionen: key, Kennzahl, Stufen, Symbol, Name/Beschreibung DE+EN */
@@ -40,6 +40,7 @@ const ACH_DEFS=[
   {k:"countries",stat:"countries",steps:[2,5,10,20,30],ic:"globe",de:["Grenzgänger","Länder"],en:["Border crosser","countries"]},
   {k:"cities",stat:"cities",steps:[10,25,50,100,200],ic:"map",de:["Städtetrip","Städte"],en:["City hopper","cities"]},
   {k:"friends",stat:"friends",steps:[1,10,25,50,100],ic:"users",de:["Crew-Netzwerk","Freunde in der App"],en:["Crew network","friends in the app"]},
+  {k:"invites",stat:"invites",steps:[1,5,10,25,50],ic:"users",de:["Talentscout","Kollegen eingeladen, die mitmachen"],en:["Talent scout","colleagues invited who joined"]},
   {k:"km",stat:"km",steps:[1000,30000,60000,150000,400000],ic:"route",de:["Kilometerfresser","km auf Tour (Luftlinie von Show zu Show)"],en:["Mile muncher","km on tour (show to show, as the crow flies)"],fmt:true},
   {k:"streak",stat:"streak",steps:[3,7,14,30],ic:"clock",de:["Durchzieher","Show-Tage am Stück"],en:["Non-stop","show days in a row"]},
   {k:"same",stat:"maxSame",steps:[5,25,50,100],ic:"star",de:["Stammgast","Einsätze in derselben Halle"],en:["Regular","shows at the same venue"]},
