@@ -15,17 +15,23 @@ function tpLoad(src){
 /* PDF → Zeilen: Textstücke nach Höhe gruppieren, Spalten mit „ | “ trennen */
 async function tpPdfLines(file){
   await tpLoad(TP_PDFJS);const lib=window.pdfjsLib;lib.GlobalWorkerOptions.workerSrc=TP_PDFJS_WORKER;
-  const pdf=await lib.getDocument({data:await file.arrayBuffer()}).promise;const out=[];
+  const pdf=await lib.getDocument({data:await file.arrayBuffer()}).promise;const out=[];const words=[];let yOff=0;
   tpPdfLines.pages=pdf.numPages;
   for(let p=1;p<=Math.min(pdf.numPages,30);p++){
     const page=await pdf.getPage(p);const tc=await page.getTextContent();
     const items=tc.items.filter(it=>it.str&&it.str.trim()).map(it=>({s:it.str,x:it.transform[4],y:it.transform[5],w:it.width||0,h:Math.abs(it.transform[3])||10}));
     items.sort((a,b)=>b.y-a.y||a.x-b.x);
+    // Wörter mit Position sammeln (für Kalender-Layouts: Monat als Überschrift, „1 THU …“)
+    const ph=page.getViewport({scale:1}).height;
+    for(const it of items){const parts=it.s.split(/(\s+)/);let cx=it.x;const cw=it.w/Math.max(1,it.s.length);
+      for(const pt of parts){if(pt.trim())words.push({t:pt.trim(),x0:cx,x1:cx+pt.length*cw,y0:yOff+ph-it.y-it.h,y1:yOff+ph-it.y});cx+=pt.length*cw}}
+    yOff+=ph+20;
     const rows=[];for(const it of items){const r=rows.find(r=>Math.abs(r.y-it.y)<=Math.max(2.5,it.h*.35));if(r)r.items.push(it);else rows.push({y:it.y,items:[it]})}
     for(const r of rows){r.items.sort((a,b)=>a.x-b.x);let line="",end=null;
       for(const it of r.items){if(end!=null){const gap=it.x-end;line+=gap>Math.max(12,it.h*1.2)?" | ":(gap>1?" ":"")}line+=it.s;end=it.x+it.w}
       out.push(line.replace(/\s+/g," ").trim())}
   }
+  try{const cal=await tpCalendarLines(words,null);if(cal)return cal}catch(e){console.warn(e)}
   // kaum Text gefunden → eingescanntes PDF: Seiten als Bild rendern und Text erkennen
   if(out.join("").replace(/\s/g,"").length<40){tpPdfLines.scanned=true;out.length=0;
     for(let p=1;p<=Math.min(pdf.numPages,6);p++){
@@ -42,7 +48,15 @@ async function tpImageLines(file,onProgress){
     if(m.status==="recognizing text")onProgress(Math.round(m.progress*100),"rec");else if(/load|init/i.test(m.status||""))onProgress(Math.round((m.progress||0)*100),"load")}});
   try{const {data}=await worker.recognize(img,{},{text:true,blocks:true});
     // Kalender-Layout (Monat als Überschrift, Zeilen „1 TUE …“, oft zwei Monate nebeneinander)
-    const words=tpWords(data);const cal=tpCalendarLines(words);if(cal)return cal;
+    const words=tpWords(data);
+    // Wochentag-Spalte nochmal einzeln lesen (als ein Block): die kleinen „1 THU“ werden so viel zuverlässiger erkannt
+    const ocrCol=async r=>{const c=document.createElement("canvas");c.width=Math.max(1,Math.round(r.w));c.height=Math.max(1,Math.round(r.h));
+      c.getContext("2d").drawImage(img,r.x,r.y,r.w,r.h,0,0,c.width,c.height);
+      try{await worker.setParameters({tessedit_pageseg_mode:"6"})}catch(_){}
+      const {data:d2}=await worker.recognize(c,{},{text:true,blocks:true});
+      return tpWords(d2).map(w=>({...w,x0:w.x0+r.x,x1:w.x1+r.x,y0:w.y0+r.y,y1:w.y1+r.y}))};
+    let cal=null;try{cal=await tpCalendarLines(words,ocrCol)}catch(e){console.warn(e)}
+    if(cal)return cal;
     const lines=data.lines&&data.lines.length?data.lines.map(l=>l.text):tpLinesFromWords(words)||String(data.text||"").split("\n");
     return lines.map(tpCleanOcr)}
   finally{worker.terminate()}
@@ -90,7 +104,7 @@ function tpWdOf(t){const k=tpKey(t);if(!k||k.length>10||/\d/.test(k))return -1;
   if(k.length===3)for(let d=0;d<7;d++)if(tpLev(k,TP_WD[d][0])<=1)return d;            // „rue“ → tue, „sar“ → sat
   return -1}
 /* Kalender: Monatsüberschriften finden, jede Zeile „Tag Wochentag Text“ einem Datum zuordnen */
-function tpCalendarLines(W){
+async function tpCalendarLines(W,ocrCol){
   if(!W||W.length<20)return null;
   const hs=W.filter(w=>tpMonthOf(w.t)>=0&&!/\d/.test(w.t)).map(w=>({...w,m:tpMonthOf(w.t)}));
   if(!hs.length)return null;
@@ -115,6 +129,17 @@ function tpCalendarLines(W){
     const anchors=[];for(const w of G.filter(w=>Math.abs(w.x0-xMed)<Math.max(25,(w.y1-w.y0)*1.5)&&tpKey(w.t).length<=9).sort((a,b)=>a.y0-b.y0)){
       const l=anchors[anchors.length-1];if(l&&Math.abs((l.y0+l.y1)/2-(w.y0+w.y1)/2)<(w.y1-w.y0)*.6){if(tpWdOf(w.t)>=0&&tpWdOf(l.t)<0)anchors[anchors.length-1]=w;continue}anchors.push(w)}
     if(anchors.length<5)continue;
+    // zweiter Durchgang nur über die Spalte „Tag + Wochentag“
+    if(ocrCol){const aw=[...anchors].map(a=>a.x1-a.x0).sort((a,b)=>a-b)[Math.floor(anchors.length/2)]||40;
+      const textX=Math.min(...G.filter(w=>w.x0>xMed+aw*1.1).map(w=>w.x0).concat([xMed+aw*3]));
+      const r={x:Math.max(0,xMed-1.4*aw-20),y:h.y1+2,w:0,h:0};r.w=Math.min(textX-4,xMed+aw*1.3+15)-r.x;r.h=Math.max(...G.map(w=>w.y1))+10-r.y;
+      try{const cw=await ocrCol(r);const wd2=cw.filter(w=>tpWdOf(w.t)>=0);
+        if(wd2.length>anchors.filter(a=>tpWdOf(a.t)>=0).length){
+          const xs2=wd2.map(w=>w.x0).sort((a,b)=>a-b);const xm2=xs2[Math.floor(xs2.length/2)];
+          const nw=[];for(const w of cw.filter(w=>Math.abs(w.x0-xm2)<Math.max(25,(w.y1-w.y0)*1.5)&&tpKey(w.t).length<=9).sort((a,b)=>a.y0-b.y0)){
+            const l=nw[nw.length-1];if(l&&Math.abs((l.y0+l.y1)/2-(w.y0+w.y1)/2)<(w.y1-w.y0)*.6){if(tpWdOf(w.t)>=0&&tpWdOf(l.t)<0)nw[nw.length-1]=w;continue}nw.push(w)}
+          if(nw.length>=5){anchors.length=0;anchors.push(...nw);G.push(...cw.filter(w=>!G.includes(w)&&w.x1<=xm2+4&&/^\d{1,2}\.?$/.test(w.t)))}}}
+      catch(e){console.warn(e)}}
     const aRight=Math.max(...anchors.map(a=>a.x1));
     const dim=new Date(year,h.m+1,0).getDate();
     // Tageszahl links neben dem Wochentag (oft schlecht lesbar) – mit Wochentag und Reihenfolge abgleichen
@@ -140,15 +165,15 @@ function tpCalendarLines(W){
     const p2=n=>String(n).padStart(2,"0");
     for(const d of days){const ws=per.get(d);if(!ws.length)continue;
       let t=tpRows(ws).map(r=>r.map(w=>w.t).join(" ")).join(" ").replace(/\s+/g," ").trim();
-      t=tpCleanOcr(t.replace(/\s[!Il1]\s/g," | ").replace(/(\p{Lu}{3,})!\s/gu,"$1 | ")
+      t=tpCleanOcr(t.replace(/\s[1Il|]?!\s/g," | ").replace(/\s[!Il1]\s/g," | ").replace(/(\p{Lu}{3,})!\s/gu,"$1 | ")
         .replace(/\b(\p{Lu}{3,})[Il1!](\p{Lu}{3,})\b/gu,(m,a,b)=>typeof findCity==="function"&&findCity(a)?a+" | "+b:m));     // „KÖLNILANXESS“ → „KÖLN | LANXESS“
       if(t.replace(/[^\p{L}]/gu,"").length<3)continue;
       out.push(`${p2(d.day)}.${p2(h.m+1)}.${year} | ${t}`)}
   }
   if(out.length<2)return null;
   // stehen die Termine als „STADT | HALLE“ da, sind Zeilen ohne Trennstrich nur Notizen („Nicht FREI am …“)
-  const piped=out.filter(l=>/\|.*\|/.test(l)).length;
-  return piped>=out.length*.5?out.map(l=>/\|.*\|/.test(l)?l:l.replace(" | "," | Notiz: ")):out;
+  const hasV=l=>/\|.*\|/.test(l)||/#\s?\d/.test(l);const piped=out.filter(hasV).length;
+  return piped>=out.length*.5?out.map(l=>hasV(l)?l:l.replace(" | "," | Notiz: ")):out;
 }
 /* typische Lesefehler der Texterkennung glätten: Tabellenstriche, „November2026“, „1.November“, Anführungszeichen am Zeilenanfang */
 function tpCleanOcr(s){

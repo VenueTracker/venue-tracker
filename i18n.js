@@ -239,6 +239,7 @@ const ONBOARD_EN=[
  {i:"camera",t:"Almost done!",d:"Quickly fill in your <b>profile</b> – picture, trade and qualifications. The full guide is always available in the settings."}
 ];
 const CHANGELOG_EN={
+ "0.9.41":["Read tour plan: calendar views too (month as heading, “1 THU …”, several months side by side) and dark screenshots","“CITY | VENUE #1” is picked out of notes; load-in, production, rehearsal, pre-rigging days and holidays are skipped"],
  "0.9.40":["Year in review in story format: fills the whole screen on Instagram – with a map of your route","Sharing as a post (4:5) still works"],
  "0.9.39":["Read tour plan: scanned PDFs and Excel/CSV lists too","Skipped days (off, travel, setup …) can be viewed and added with one tap","English city names, “Frankfurt” without “am Main” and photo reading errors are recognized","Pick a venue once – it's used for the other days in the same city","Tours over New Year without a year: January dates go into the new year"],
  "0.9.38":["Read a tour plan from PDF, Excel or photo: “Add past tour” → “Read tour plan” – show dates are detected, days off, travel and setup left out","Deleted by mistake? After deleting a show or venue you get “Undo” for 6 seconds","Better search: recent searches, highlighted matches, your own tours, help when nothing is found"],
