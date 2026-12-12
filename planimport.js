@@ -37,10 +37,118 @@ async function tpPdfLines(file){
 /* Foto → Zeilen: Texterkennung */
 async function tpImageLines(file,onProgress){
   await tpLoad(TP_TESS);
+  const img=await tpPrep(file);
   const worker=await Tesseract.createWorker(["deu","eng"],1,{logger:m=>{if(!onProgress)return;
     if(m.status==="recognizing text")onProgress(Math.round(m.progress*100),"rec");else if(/load|init/i.test(m.status||""))onProgress(Math.round((m.progress||0)*100),"load")}});
-  try{const {data}=await worker.recognize(file);return (data.lines&&data.lines.length?data.lines.map(l=>l.text):data.text.split("\n")).map(tpCleanOcr)}
+  try{const {data}=await worker.recognize(img,{},{text:true,blocks:true});
+    // Kalender-Layout (Monat als Überschrift, Zeilen „1 TUE …“, oft zwei Monate nebeneinander)
+    const words=tpWords(data);const cal=tpCalendarLines(words);if(cal)return cal;
+    const lines=data.lines&&data.lines.length?data.lines.map(l=>l.text):tpLinesFromWords(words)||String(data.text||"").split("\n");
+    return lines.map(tpCleanOcr)}
   finally{worker.terminate()}
+}
+/* Bild für die Texterkennung vorbereiten: dunkler Hintergrund → umdrehen (helle Schrift auf Schwarz liest Tesseract schlecht),
+   Graustufen, mehr Kontrast, kleine Bilder vergrößern */
+async function tpPrep(src){
+  let bmp=src,w,h;
+  if(!(src instanceof HTMLCanvasElement)){try{bmp=await createImageBitmap(src)}catch(_){
+    bmp=await new Promise((res,rej)=>{const im=new Image();im.onload=()=>res(im);im.onerror=rej;im.src=URL.createObjectURL(src)})}}
+  w=bmp.width;h=bmp.height;
+  // erst Helligkeit messen (kleine Kopie)
+  const t=document.createElement("canvas");t.width=Math.max(1,Math.round(w/8));t.height=Math.max(1,Math.round(h/8));const tx=t.getContext("2d",{willReadFrequently:true});tx.drawImage(bmp,0,0,t.width,t.height);
+  const td=tx.getImageData(0,0,t.width,t.height).data;let sum=0;for(let i=0;i<td.length;i+=4)sum+=.299*td[i]+.587*td[i+1]+.114*td[i+2];
+  const dark=sum/(td.length/4)<115;
+  // helles Bild: nur Graustufen (Vergrößern/Kontrast verschlechtert hier die Erkennung); dunkles Bild: umdrehen, Kontrast strecken, vergrößern
+  const sc=dark?Math.max(1,Math.min(2,1900/w,Math.sqrt(14e6/(w*h)))):(w<600?2:1);
+  const c=document.createElement("canvas");c.width=Math.round(w*sc);c.height=Math.round(h*sc);const x=c.getContext("2d",{willReadFrequently:true});
+  x.imageSmoothingQuality="high";x.drawImage(bmp,0,0,c.width,c.height);
+  const id=x.getImageData(0,0,c.width,c.height),d=id.data;const L=new Uint8ClampedArray(d.length/4);const hist=new Uint32Array(256);
+  for(let i=0,j=0;i<d.length;i+=4,j++){let l=.299*d[i]+.587*d[i+1]+.114*d[i+2];if(dark)l=255-l;L[j]=l;hist[L[j]]++}
+  let lo=0,hi=255;if(dark){const n=L.length;let acc=0;for(let v=0;v<256;v++){acc+=hist[v];if(acc>n*.02){lo=v;break}}acc=0;for(let v=255;v>=0;v--){acc+=hist[v];if(acc>n*.02){hi=v;break}}if(hi-lo<40){lo=0;hi=255}}
+  const k=255/(hi-lo||1);for(let i=0,j=0;i<d.length;i+=4,j++){const v=dark?(L[j]-lo)*k:L[j];d[i]=d[i+1]=d[i+2]=v<0?0:v>255?255:v}
+  x.putImageData(id,0,0);return c;
+}
+function tpWords(data){
+  let w=data.words&&data.words.length?data.words:[];
+  if(!w.length&&data.blocks)for(const b of data.blocks||[])for(const p of b.paragraphs||[])for(const l of p.lines||[])for(const x of l.words||[])w.push(x);
+  return w.filter(x=>x&&x.text&&x.bbox&&String(x.text).trim()).map(x=>({t:String(x.text).trim(),x0:x.bbox.x0,y0:x.bbox.y0,x1:x.bbox.x1,y1:x.bbox.y1,c:x.confidence}));
+}
+function tpLinesFromWords(W){if(!W.length)return null;const rows=tpRows(W);return rows.map(r=>r.map(w=>w.t).join(" "))}
+function tpRows(W){const ws=[...W].sort((a,b)=>(a.y0+a.y1)-(b.y0+b.y1));const rows=[];
+  for(const w of ws){const cy=(w.y0+w.y1)/2,h=w.y1-w.y0;const r=rows.find(r=>Math.abs(r.cy-cy)<Math.max(6,Math.min(h,r.h)*.55));
+    if(r){r.push(w);r.cy=(r.cy*(r.length-1)+cy)/r.length}else{const n=[w];n.cy=cy;n.h=h;rows.push(n)}}
+  rows.forEach(r=>r.sort((a,b)=>a.x0-b.x0));rows.sort((a,b)=>a.cy-b.cy);return rows}
+const TP_MONTHS=[["januar","january","janvier","enero","gennaio"],["februar","february","fevrier","febrero","febbraio"],["marz","maerz","march","mars","marzo"],["april","avril","abril","aprile"],["mai","may","mayo","maggio"],["juni","june","juin","junio","giugno"],["juli","july","juillet","julio","luglio"],["august","aout","agosto"],["september","septembre","septiembre","settembre"],["oktober","october","octobre","octubre","ottobre"],["november","novembre","noviembre"],["dezember","december","decembre","diciembre","dicembre"]];
+const TP_WD=[["sun","so","sonntag","sunday","su"],["mon","mo","montag","monday"],["tue","di","dienstag","tuesday","tu","tues"],["wed","mi","mittwoch","wednesday","we"],["thu","do","donnerstag","thursday","th","thur","thurs"],["fri","fr","freitag","friday"],["sat","sa","samstag","saturday"]];
+const tpKey=t=>String(t).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[^a-z0-9]/g,"");
+function tpLev(a,b){const m=a.length,n=b.length;if(Math.abs(m-n)>2)return 9;let p=[...Array(n+1).keys()];
+  for(let i=1;i<=m;i++){const q=[i];for(let j=1;j<=n;j++)q[j]=Math.min(p[j]+1,q[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=q}return p[n]}
+function tpMonthOf(t){const k=tpKey(t);if(k.length<3)return -1;
+  for(let m=0;m<12;m++)for(const n of TP_MONTHS[m]){if(k===n)return m;if(k.length>=5&&n.length>=5&&tpLev(k,n)<=1)return m}return -1}
+function tpWdOf(t){const k=tpKey(t);if(!k||k.length>10||/\d/.test(k))return -1;
+  for(let d=0;d<7;d++)if(TP_WD[d].includes(k))return d;
+  if(k.length===3)for(let d=0;d<7;d++)if(tpLev(k,TP_WD[d][0])<=1)return d;            // „rue“ → tue, „sar“ → sat
+  return -1}
+/* Kalender: Monatsüberschriften finden, jede Zeile „Tag Wochentag Text“ einem Datum zuordnen */
+function tpCalendarLines(W){
+  if(!W||W.length<20)return null;
+  const hs=W.filter(w=>tpMonthOf(w.t)>=0&&!/\d/.test(w.t)).map(w=>({...w,m:tpMonthOf(w.t)}));
+  if(!hs.length)return null;
+  // Überschrift = Monatsname ohne direkt danebenstehende Zahl (nicht „15. Oktober 2026“ im Text)
+  const heads=hs.filter(h=>!W.some(w=>w!==h&&/\d/.test(w.t)&&Math.abs((w.y0+w.y1)/2-(h.y0+h.y1)/2)<(h.y1-h.y0)*.7&&Math.abs(w.x0-h.x1)<120));
+  if(!heads.length)return null;
+  const wds=W.filter(w=>tpWdOf(w.t)>=0);
+  if(wds.length<10)return null;                                                   // kein Kalender
+  const y0=tpYear();const out=[];
+  // Spalten: Überschriften nach x sortiert; ein Wort gehört zur Überschrift links darüber
+  const colOf=w=>{let best=null;for(const h of heads){if(h.x0-60>w.x0||h.y0>w.y1+5)continue;
+      if(!best||h.x0>best.x0+40||(Math.abs(h.x0-best.x0)<=40&&h.y0>best.y0))best=h}return best};
+  const groups=new Map();for(const w of W){if(heads.includes(w))continue;const h=colOf(w);if(!h)continue;if(!groups.has(h))groups.set(h,[]);groups.get(h).push(w)}
+  const sortedHeads=[...groups.keys()].sort((a,b)=>a.y0-b.y0||a.x0-b.x0);let year=y0,prevM=null;
+  const hh=Math.max(...heads.map(h=>h.y1-h.y0));const ordered=[...heads].sort((a,b)=>(Math.abs(a.y0-b.y0)<hh*1.5?0:a.y0-b.y0)||a.x0-b.x0);
+  for(const h of ordered){if(!groups.has(h))continue;const G=groups.get(h);
+    if(prevM!=null&&h.m<prevM)year++;prevM=h.m;
+    // Wochentag-Spalte: die Wochentage, die am weitesten links (gleiches x) stehen
+    const wd=G.filter(w=>tpWdOf(w.t)>=0);if(wd.length<5)continue;
+    const xs=wd.map(w=>w.x0).sort((a,b)=>a-b);const xMed=xs[Math.floor(xs.length/2)];
+    // alles, was genau in der Wochentag-Spalte steht, ist eine Tageszeile – auch schlecht gelesene („em“, „tmy“)
+    const anchors=[];for(const w of G.filter(w=>Math.abs(w.x0-xMed)<Math.max(25,(w.y1-w.y0)*1.5)&&tpKey(w.t).length<=9).sort((a,b)=>a.y0-b.y0)){
+      const l=anchors[anchors.length-1];if(l&&Math.abs((l.y0+l.y1)/2-(w.y0+w.y1)/2)<(w.y1-w.y0)*.6){if(tpWdOf(w.t)>=0&&tpWdOf(l.t)<0)anchors[anchors.length-1]=w;continue}anchors.push(w)}
+    if(anchors.length<5)continue;
+    const aRight=Math.max(...anchors.map(a=>a.x1));
+    const dim=new Date(year,h.m+1,0).getDate();
+    // Tageszahl links neben dem Wochentag (oft schlecht lesbar) – mit Wochentag und Reihenfolge abgleichen
+    let prev=0;const days=[];
+    for(const a of anchors){const cy=(a.y0+a.y1)/2;const wdx=tpWdOf(a.t);
+      const num=G.find(w=>w.x1<=a.x0+4&&a.x0-w.x1<140&&Math.abs((w.y0+w.y1)/2-cy)<(a.y1-a.y0)&&/^\d{1,2}\.?$/.test(w.t));
+      const n=num?parseInt(num.t,10):NaN;const wdOf=d=>new Date(year,h.m,d).getDay();
+      let day;
+      if(n>prev&&n<=dim&&wdOf(n)===wdx)day=n;
+      else{day=null;for(let d=prev+1;d<=Math.min(dim,prev+7);d++)if(wdOf(d)===wdx){day=d;break}if(day==null)day=prev+1}
+      if(day>dim)break;prev=day;days.push({day,cy,a,num})}
+    // Tage, die die Texterkennung ganz verpasst hat, zwischen den gefundenen einschieben (Höhe geschätzt)
+    if(days.length>=2){const gaps=[];for(let i=1;i<days.length;i++)gaps.push((days[i].cy-days[i-1].cy)/(days[i].day-days[i-1].day));
+      const step=gaps.sort((a,b)=>a-b)[Math.floor(gaps.length/2)];const add=[];
+      for(let i=1;i<days.length;i++){const A=days[i-1],B=days[i];for(let k=A.day+1;k<B.day;k++)add.push({day:k,cy:A.cy+(B.cy-A.cy)*(k-A.day)/(B.day-A.day),virt:true})}
+      for(let k=days[0].day-1;k>=1;k--)add.push({day:k,cy:days[0].cy-step*(days[0].day-k),virt:true});
+      const last=days[days.length-1];for(let k=last.day+1;k<=dim;k++){const cy=last.cy+step*(k-last.day);if(G.some(w=>w.y0>cy-step/2))add.push({day:k,cy,virt:true})}
+      days.push(...add);days.sort((a,b)=>a.day-b.day)}
+    // Text rechts neben der Wochentag-Spalte dem nächstgelegenen Tag zuordnen (Zahl/Wochentag stehen mittig in hohen Zellen)
+    const texts=G.filter(w=>w.x0>aRight+8&&!anchors.includes(w));
+    const per=new Map(days.map(d=>[d,[]]));
+    for(const w of texts){const cy=(w.y0+w.y1)/2;let best=null,bd=1e9;for(const d of days){const dd=Math.abs(d.cy-cy);if(dd<bd){bd=dd;best=d}}if(best)per.get(best).push(w)}
+    const p2=n=>String(n).padStart(2,"0");
+    for(const d of days){const ws=per.get(d);if(!ws.length)continue;
+      let t=tpRows(ws).map(r=>r.map(w=>w.t).join(" ")).join(" ").replace(/\s+/g," ").trim();
+      t=tpCleanOcr(t.replace(/\s[!Il1]\s/g," | ").replace(/(\p{Lu}{3,})!\s/gu,"$1 | ")
+        .replace(/\b(\p{Lu}{3,})[Il1!](\p{Lu}{3,})\b/gu,(m,a,b)=>typeof findCity==="function"&&findCity(a)?a+" | "+b:m));     // „KÖLNILANXESS“ → „KÖLN | LANXESS“
+      if(t.replace(/[^\p{L}]/gu,"").length<3)continue;
+      out.push(`${p2(d.day)}.${p2(h.m+1)}.${year} | ${t}`)}
+  }
+  if(out.length<2)return null;
+  // stehen die Termine als „STADT | HALLE“ da, sind Zeilen ohne Trennstrich nur Notizen („Nicht FREI am …“)
+  const piped=out.filter(l=>/\|.*\|/.test(l)).length;
+  return piped>=out.length*.5?out.map(l=>/\|.*\|/.test(l)?l:l.replace(" | "," | Notiz: ")):out;
 }
 /* typische Lesefehler der Texterkennung glätten: Tabellenstriche, „November2026“, „1.November“, Anführungszeichen am Zeilenanfang */
 function tpCleanOcr(s){
@@ -85,13 +193,13 @@ async function tpSheetLines(file){
 }
 /* nur Show-Tage behalten, Arbeitstage ohne Show und freie Tage weglassen */
 // klar kein Show-Tag (gilt auch, wenn in der Zeile irgendwo „Show“ steht – oft ist das nur die verrutschte Spalte)
-const TP_SKIP=/\b(day ?off|off ?day|days? off|dark day|freier tag|frei|ruhetag|off|travel(day)?|travel home|reise(tag)?|rückreise|ruckreise|heimreise|heimfahrt|fahrt(tag)?|flug|flight|fly|flies)\b/i;
+const TP_SKIP=/\b(notiz|holiday|bank holiday|feiertag|reformation ?day|reformationstag|day ?off|off ?day|days? off|dark day|freier tag|frei|ruhetag|off|travel(day)?|travel home|reise(tag)?|rückreise|ruckreise|heimreise|heimfahrt|fahrt(tag)?|flug|flight|fly|flies)\b/i;
 // Arbeitstage ohne Show – außer es steht ausdrücklich „Show“ dabei („Anreise + Show“, „Load In 10:00 | Show 20:00“)
-const TP_WORK=/\b(anreise|abreise|aufbau|abbau|load ?in|load ?out|loadout|probe|proben|rehearsals?|band reh|reh|prep|pre-?production|production day|produktionstag|crew arrival|arrivals?|departures?)\b/i;
+const TP_WORK=/\b(production|pre ?rigging|rigging|get-?\s?in|option|anreise|abreise|aufbau|abbau|load ?in|load ?out|loadout|probe|proben|rehearsals?|band reh|reh|prep|pre-?production|production day|produktionstag|crew arrival|arrivals?|departures?)\b/i;
 // Zeilen, die nie Termine sind: Kopf/Fuß der Seite, Rechnungsposten
 const TP_NOISE=/\b(stand|erstellt|gedruckt|printed|updated|as of|seite|page|abschlag|rechnung|summe|gesamt|total|zwischensumme|invoice|iban|ust|tel|fax)\b/i;
 // steht ausdrücklich „Show“/„Konzert“ in der Zeile, ist es ein Show-Tag – auch wenn daneben „Load In 10:00“ oder „Anreise“ steht
-const TP_SHOW=/\b(show(\s*day)?|konzert|concert|gig|vorstellung|auftritt)\b/i;
+const TP_SHOW=/\b(show(\s*day)?|konzert|concert|gig|vorstellung|auftritt)\b|#\s?\d{1,2}\b/i;
 const TP_CANCEL=/\b(cancel+ed|abgesagt|entfällt|verschoben|postponed|tbc|tba)\b/i;
 const tpYear=()=>+(document.getElementById("impYear")||{}).value||new Date().getFullYear();
 function tpFilter(lines){
@@ -105,7 +213,12 @@ function tpFilter(lines){
     const isShow=TP_SHOW.test(raw)&&!/\bno\s*show\b/i.test(raw);
     if(TP_CANCEL.test(raw)||TP_SKIP.test(raw)||(!isShow&&TP_WORK.test(raw))){skipped.push(raw);continue}
     // Spalten „Show“, „Show Day“, Uhrzeiten und reine Zahlen (z. B. Tagessatz) gehören nicht zum Hallennamen
-    let l=raw.replace(/(\|\s*)?\b(show\s*day|show|konzert|concert)[.:]?\s*$/i,"").replace(/\s*\|\s*$/,"").trim();
+    // Notiz vor „STADT | HALLE“ wegschneiden: „Start am 05.10. ab 3:00 Uhr … KÖLN | LANXESS ARENA #1“
+    let r0=raw;{const di=r0.indexOf(d.raw)+d.raw.length;const head=r0.slice(0,di),rest=r0.slice(di);const pi=rest.indexOf("|",rest.search(/[^\s|]/));
+      if(pi>0){const before=rest.slice(0,pi);if(/[.!?:]\s|\b(uhr|ab|am|um)\b/i.test(before)){const m=before.match(/((?:\p{Lu}[\p{Lu}\-.]+\s?){1,3})\s*$/u)||before.match(/((?:\p{Lu}[\p{Lu}\p{Ll}\-.]*\s?){1,2})\s*$/u);
+        if(m)r0=head+" | "+m[1].trim()+" "+rest.slice(pi)}}}
+    r0=r0.replace(/\s*#\s?\d{1,2}\b/g,"");
+    let l=r0.replace(/(\|\s*)?\b(show\s*day|show|konzert|concert)[.:]?\s*$/i,"").replace(/\s*\|\s*$/,"").trim();
     l=l.split(/\s*\|\s*/)
       .filter((c,i)=>!i||!/^(show\s*day|show|konzert|concert|gig|[\d.,:\s€%h-]+|(load ?in|doors|einlass|beginn|start|show)\s*:?\s*\d{1,2}[:.]\d{2}.*)[.:]?$/i.test(c))
       .filter((c,i)=>!i||!/^(hotel|übernachtung|ubernachtung|accommodation|nightliner|bus|crew ?call|catering|notes?|info|kontakt|contact|tel|phone)\b/i.test(c))
