@@ -96,7 +96,7 @@ const I18N_EN={
 "3–20 Zeichen: Buchstaben, Zahlen, Punkt, Binde- und Unterstrich.":"3–20 characters: letters, numbers, dot, hyphen and underscore.","z. B. max.licht":"e.g. max.lights",
 "Benutzernamen sind in der Datenbank noch nicht eingerichtet.":"Usernames aren't set up in the database yet.",
 /* Gewerke & Qualifikationen */
-"Licht":"Lighting","Licht Systemer":"Lighting systems tech","Audio Systemer":"Audio systems tech","Audio":"Audio","Video":"Video","LED":"LED","Rigging":"Rigging","Fly Tech":"Fly Tech","Bühnenbau":"Stage building","Backline":"Backline","FOH":"FOH","Monitor":"Monitor",
+"Licht":"Lighting","Rigging & Bühne":"Rigging & stage","Produktion & Management":"Production & management","Transport & Crew-Service":"Transport & crew services","Licht Systemer":"Lighting systems tech","Audio Systemer":"Audio systems tech","Audio":"Audio","Video":"Video","LED":"LED","Rigging":"Rigging","Fly Tech":"Fly Tech","Bühnenbau":"Stage building","Backline":"Backline","FOH":"FOH","Monitor":"Monitor",
 "Stage Management":"Stage management","Produktionsleitung":"Production management","Tourmanagement":"Tour management","Strom / Elektrik":"Power / electrics","Pyro / SFX":"Pyro / SFX",
 "Laser":"Laser","Kamera":"Camera","Transport / Trucking":"Transport / trucking","Catering":"Catering","Security":"Security","Merch":"Merch","Sonstiges":"Other",
 "Fachkraft für Veranstaltungstechnik":"Event technician (certified)","Meister für Veranstaltungstechnik":"Master event technician","Elektrofachkraft":"Qualified electrician",
@@ -239,6 +239,7 @@ const ONBOARD_EN=[
  {i:"camera",t:"Almost done!",d:"Quickly fill in your <b>profile</b> – picture, trade and qualifications. The full guide is always available in the settings."}
 ];
 const CHANGELOG_EN={
+ "0.9.43":["Trades in your profile are grouped (lighting, audio, video, rigging & stage …) – tap to expand"],
  "0.9.42":["New trades: lighting systems tech and audio systems tech"],
  "0.9.41":["Read tour plan: calendar views too (month as heading, “1 THU …”, several months side by side) and dark screenshots","“CITY | VENUE #1” is picked out of notes; load-in, production, rehearsal, pre-rigging days and holidays are skipped"],
  "0.9.40":["Year in review in story format: fills the whole screen on Instagram – with a map of your route","Sharing as a post (4:5) still works"],

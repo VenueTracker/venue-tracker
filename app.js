@@ -2129,8 +2129,9 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if
 document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle("on",b.dataset.lang===LANG));
 
 /* ---------- Version & Neuigkeiten ---------- */
-const APP_VERSION="0.9.42";
+const APP_VERSION="0.9.43";
 const CHANGELOG=[
+ {v:"0.9.43",d:"12.12.2026",items:["Gewerke im Profil nach Bereichen sortiert (Licht, Audio, Video, Rigging & Bühne …) – antippen zum Aufklappen"]},
  {v:"0.9.42",d:"12.12.2026",items:["Neue Gewerke: Licht Systemer und Audio Systemer"]},
  {v:"0.9.41",d:"12.12.2026",items:["Tourplan einlesen: auch Kalender-Ansichten (Monat als Überschrift, „1 THU …“, mehrere Monate nebeneinander) und dunkle Screenshots","„STADT | HALLE #1“ wird aus Notizen herausgelesen, Load In, Production, Rehearsal, Pre Rigging und Feiertage werden übersprungen"]},
  {v:"0.9.40",d:"12.12.2026",items:["Jahresrückblick im Story-Format: füllt bei Instagram den ganzen Bildschirm – mit der Karte deiner Route","Als Post (4:5) kannst du ihn weiterhin teilen"]},
@@ -2308,7 +2309,22 @@ function maybeOnboard(){if(!state.user)return;const m=state.user.user_metadata||
   setTimeout(()=>{if(state.venues.length>20){finishOnboarding();return}if(!lsGet("vt-invite",null))showOnboarding()},1500)}
 
 /* ---------- Profile ---------- */
-const TRADES=["Licht","Licht Systemer","Audio","Audio Systemer","Video","LED","Rigging","Fly Tech","Kinetik (Automation)","Bühnenbau","Props","Backline","FOH","Monitor","Stage Management","Produktionsleitung","Tourmanagement","Strom / Elektrik","Pyro / SFX","Laser","Kamera","Transport / Trucking","Nightliner-Fahrer/in","Catering","Feelgood Management","Physio","Security","Merch","Sonstiges"];
+const TRADE_GROUPS=[
+  ["Licht",["Licht","Licht Systemer","Laser"]],
+  ["Audio",["Audio","Audio Systemer","FOH","Monitor","Backline"]],
+  ["Video",["Video","LED","Kamera"]],
+  ["Rigging & Bühne",["Rigging","Fly Tech","Kinetik (Automation)","Bühnenbau","Props","Pyro / SFX","Strom / Elektrik"]],
+  ["Produktion & Management",["Stage Management","Produktionsleitung","Tourmanagement"]],
+  ["Transport & Crew-Service",["Transport / Trucking","Nightliner-Fahrer/in","Catering","Feelgood Management","Physio","Security","Merch"]],
+  ["Sonstiges",["Sonstiges"]]];
+const TRADES=TRADE_GROUPS.flatMap(g=>g[1]);
+/* Gewerke nach Bereichen: Bereich antippen → klappt auf; Bereiche mit Auswahl sind offen und zeigen die Anzahl */
+function tradeGroupsHtml(sel){sel=sel||[];const extra=sel.filter(t=>!TRADES.includes(t));
+  return `<div class="tradecats">${TRADE_GROUPS.map(([name,list])=>{const items=name==="Sonstiges"?[...list,...extra]:list;const n=items.filter(t=>sel.includes(t)).length;
+    return `<details class="tradecat"${n?" open":""}><summary><span>${esc(name)}</span><b class="tcount"${n?"":" hidden"}>${n}</b></summary>
+      <div class="crew-field" data-multi="trades">${items.map(t=>`<button type="button" class="cchip ${sel.includes(t)?"on":""}" data-v="${esc(t)}">${esc(t)}</button>`).join("")}</div></details>`}).join("")}</div>`}
+document.addEventListener("click",e=>{const c=e.target.closest(".tradecat .cchip");if(!c)return;
+  setTimeout(()=>{const d=c.closest(".tradecat");const n=d.querySelectorAll(".cchip.on").length;const b=d.querySelector(".tcount");b.textContent=n;b.hidden=!n},0)});
 const QUALS=["Fachkraft für Veranstaltungstechnik","Meister für Veranstaltungstechnik","Elektrofachkraft","EFKffT","Sachkundiger Traversen","SQQ2 Level 1","SQQ2 Level 2","SQQ2 Level 3","Fachkundige für Veranstaltungsrigging","Höhenrettung","Hubarbeitsbühne / IPAF","PASMA","Staplerschein","Erste Hilfe","Brandschutzhelfer","Führerschein C/CE","Pyrotechnik (Befähigungsschein)","Laserschutzbeauftragter"];
 let myProfile=null;
 function avatarHtml(url,name,cls){return url?`<img class="fav${cls?" "+cls:""}" src="${esc(url)}" alt="">`:`<span class="fav${cls?" "+cls:""}">${esc((name||"?").slice(0,1).toUpperCase())}</span>`}
@@ -2400,7 +2416,7 @@ function openProfileEdit(){
     <label class="f">Benutzername</label>
     <div class="row"><input class="in" value="${esc(getUsername())}" disabled style="opacity:.8"><button type="button" class="btn" data-act="changeName" style="flex:none">Ändern</button></div>
     <label class="f">Gewerk <small class="pfhint" style="display:inline">(mehrere möglich)</small></label>
-    <div class="crew-field" data-multi="trades">${TRADES.map(t=>`<button type="button" class="cchip ${(p.trades||[]).includes(t)?"on":""}" data-v="${esc(t)}">${esc(t)}</button>`).join("")}</div>
+    ${tradeGroupsHtml(p.trades)}
     <label class="f">Qualifikationen</label>
     <div class="crew-field" data-multi="quals">${[...QUALS,...extra].map(t=>`<button type="button" class="cchip ${(p.quals||[]).includes(t)?"on":""}" data-v="${esc(t)}">${esc(t)}</button>`).join("")}</div>
     <div class="row" style="margin-top:8px"><input class="in" id="qualNew" placeholder="Andere Qualifikation …" maxlength="40"><button type="button" class="btn" id="qualAdd" style="flex:none">Hinzufügen</button></div>

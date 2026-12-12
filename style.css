@@ -880,3 +880,11 @@ details.more>summary{cursor:pointer;color:var(--muted);font-size:13.5px;font-wei
 .impskiprow span{flex:1;min-width:0;overflow-wrap:anywhere}
 .tpbtn.busy{opacity:.6;pointer-events:none}
 .rc-share2{margin-top:8px;background:rgba(255,255,255,.1);color:#fff;font-size:15px;padding:12px}
+.tradecats{display:flex;flex-direction:column;gap:6px;margin-top:6px}
+.tradecat{border:1px solid rgba(255,255,255,.1);border-radius:12px;background:rgba(255,255,255,.03)}
+.tradecat summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px;padding:11px 14px;font-weight:700;font-size:14.5px}
+.tradecat summary::-webkit-details-marker{display:none}
+.tradecat summary::after{content:"";margin-left:auto;width:8px;height:8px;border-right:2px solid #9fb0c3;border-bottom:2px solid #9fb0c3;transform:rotate(45deg);transition:transform .15s}
+.tradecat[open] summary::after{transform:rotate(-135deg)}
+.tradecat .tcount{background:#7341cc;color:#fff;font-size:12px;border-radius:999px;padding:1px 8px}
+.tradecat .crew-field{padding:0 12px 12px;margin-top:0}
