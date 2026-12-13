@@ -2131,8 +2131,9 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if
 document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle("on",b.dataset.lang===LANG));
 
 /* ---------- Version & Neuigkeiten ---------- */
-const APP_VERSION="0.9.47";
+const APP_VERSION="0.9.48";
 const CHANGELOG=[
+ {v:"0.9.48",d:"13.12.2026",items:["Dein Jahr 2026 ist da: der Jahresrückblick ist jetzt immer ab 1. Dezember verfügbar"]},
  {v:"0.9.47",d:"12.12.2026",items:["Mit dabei: Kollegen, die noch nicht in der App sind, als Namen eintragen und direkt einladen – treten sie bei, verknüpfst du eure Shows mit einem Tipp","Freunde: Vorschläge für Kollegen, die du kennen könntest (gemeinsame Freunde, gleiche Firma, gleiches Gewerk)","Nach dem Tourplan-Import: „Wer war noch dabei?“","Erste Schritte: „Finde 3 Kollegen“ · neuer Erfolg „Talentscout“ für eingeladene Kollegen"]},
  {v:"0.9.46",d:"12.12.2026",items:["Neue Gewerke: Kostüm & Styling (Kostüm, Make Up Artist, Hairstyle), Setbau, Stagehand, Steadicam Operator, Regie Techniker, Projektleitung, Örtlicher Technischer Leiter, Producer, Regisseur, Regieassistent, Choreograph, Künstlerbetreuung"]},
  {v:"0.9.45",d:"12.12.2026",items:["Gewerke neu sortiert und genauer: z. B. Licht Operator, Audio FOH, UHF, Playback Operator, Bildmischer, Medienserver & Zuspielung, Technischer Leiter, Veranstalter"]},
@@ -2269,7 +2270,7 @@ const HELP=[
  {i:"edit",t:"Einsätze bearbeiten",d:"Jede Show hat einen <b>Stift</b>: Datum, Halle, Produktion oder Notiz ändern oder löschen. In einer Tour fügt <b>+ Show</b> weitere Termine hinzu – auch wenn die Tour schon vorbei ist. Mehrtägige Einsätze wie Festivals trägst du mit dem <b>bis</b>-Datum auf einmal ein."},
  {i:"route",t:"Tourroute & Kilometer",d:"Die laufende Tour erscheint als Linie auf der Karte (gespielt durchgezogen, kommend gestrichelt) – über das Auge ein- und ausblendbar. Bei jeder Produktion stehen die gefahrenen Straßenkilometer. Produktionen lassen sich nach <b>Touren</b> und <b>Einzeljobs</b> filtern. Ist eine Tour vorbei, kannst du sie mit Route und Zahlen <b>als Bild teilen</b> (Post oder Story) – direkt nach „Tour vorbei“ oder später in der Tour unter Produktionen."},
  {i:"star",t:"Errungenschaften",d:"Im Profil unter <b>Errungenschaften</b>: Abzeichen für Venues, Shows, Touren, Länder, Städte, Freunde, Kilometer und mehr – in bis zu 6 Stufen. Neue Stufen erscheinen bei deinen Freunden in <b>Freunde unterwegs</b>, dort kann man <b>Daumen hoch</b> geben."},
- {i:"clock",t:"Jahresrückblick",d:"Ab dem 25. Dezember gibt es im Profil <b>Dein Jahr</b>: Shows, Kilometer, Halle des Jahres, Crew und stärkster Monat – auch als Bild zum Teilen. Frühere Jahre jederzeit."},
+ {i:"clock",t:"Jahresrückblick",d:"Ab dem 1. Dezember gibt es im Profil <b>Dein Jahr</b>: Shows, Kilometer, Halle des Jahres, Crew und stärkster Monat – auch als Bild zum Teilen. Frühere Jahre jederzeit."},
  {i:"bell",t:"Benachrichtigungen",d:"Die Glocke oben zeigt Freundschaftsanfragen, wenn dich jemand als „mit dabei“ einträgt, neue Errungenschaften und Antworten auf dein Feedback. Einzelne Hinweise löschst du mit ✕."},
  {i:"inbox",t:"Feedback & Neuigkeiten",d:"Über den <b>Feedback</b>-Knopf auf der Karte schickst du Ideen oder Fehler, gern mit Screenshot – ist es erledigt, bekommst du eine Nachricht. Was neu ist, siehst du über die <b>Versionsnummer</b> oben neben dem Namen."},
  {i:"camera",t:"Profil",d:"Tippe oben auf deinen Namen: Profilbild, Gewerk, Qualifikationen, Beschäftigung (selbstständig, Firma oder beides), Herkunft, Instagram und „Über mich“. Der Balken zeigt, was noch fehlt. Freunde sehen dein Profil, deine Zahlen und eure gemeinsamen Touren – Fremde nur Name und Bild."},

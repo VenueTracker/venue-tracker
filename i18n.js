@@ -220,7 +220,7 @@ const HELP_EN=[
  {i:"edit",t:"Editing shows",d:"Every show has a <b>pencil</b>: change or delete date, venue, production or note. In a tour, <b>+ Show</b> adds more dates – even after the tour has ended. Add multi-day jobs like festivals at once with the <b>to</b> date."},
  {i:"route",t:"Tour route & kilometres",d:"Your current tour appears as a line on the map (played solid, upcoming dashed) – toggle it with the eye. Every production shows the road kilometres driven. Filter productions by <b>tours</b> and <b>one-off jobs</b>. When a tour is over you can <b>share it as an image</b> with route and numbers (post or story) – right after “Tour over” or later in the tour under productions."},
  {i:"star",t:"Achievements",d:"In your profile under <b>Achievements</b>: badges for venues, shows, tours, countries, cities, friends, kilometres and more – up to 6 levels. New levels appear for your friends in <b>Friends on the road</b>, where they can give a <b>thumbs up</b>."},
- {i:"clock",t:"Year in review",d:"From 25 December your profile has <b>Your year</b>: shows, kilometres, venue of the year, crew and busiest month – also as an image to share. Past years any time."},
+ {i:"clock",t:"Year in review",d:"From 1 December your profile has <b>Your year</b>: shows, kilometres, venue of the year, crew and busiest month – also as an image to share. Past years any time."},
  {i:"bell",t:"Notifications",d:"The bell at the top shows friend requests, when someone adds you as crew, new achievements and replies to your feedback. Delete single notifications with ✕."},
  {i:"inbox",t:"Feedback & what's new",d:"Use the <b>Feedback</b> button on the map to send ideas or bugs, screenshot welcome – once it's fixed you get a message. Tap the <b>version number</b> next to the name at the top to see what's new."},
  {i:"camera",t:"Profile",d:"Tap your name at the top: profile picture, trade, qualifications, employment (freelance, company or both), hometown, Instagram and “About me”. The bar shows what's still missing. Friends see your profile, your numbers and your tours together – strangers only name and picture."},
@@ -239,6 +239,7 @@ const ONBOARD_EN=[
  {i:"camera",t:"Almost done!",d:"Quickly fill in your <b>profile</b> – picture, trade and qualifications. The full guide is always available in the settings."}
 ];
 const CHANGELOG_EN={
+ "0.9.48":["Your year 2026 is here: the year in review is now always available from 1 December"],
  "0.9.47":["Crew: add colleagues who aren't in the app yet by name and invite them right away – when they join, link your shows with one tap","Friends: suggestions for colleagues you may know (mutual friends, same company, same trade)","After a tour plan import: “Who else was there?”","First steps: “Find 3 colleagues” · new achievement “Talent scout” for invited colleagues"],
  "0.9.46":["New trades: costume & styling (costume, make-up artist, hair), set construction, stagehand, Steadicam operator, gallery tech, project management, local technical director, producer, director, assistant director, choreographer, artist liaison"],
  "0.9.45":["Trades reorganised and more specific: e.g. lighting operator, audio FOH, UHF, playback operator, vision mixer, media server & playback, technical director, promoter"],

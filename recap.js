@@ -7,9 +7,9 @@ const RC_MONTHS_LONG_EN=["January","February","March","April","May","June","July
 const rcCountry=c=>(RC_EN()&&typeof COUNTRY_EN!=="undefined"&&COUNTRY_EN[c])||c;
 const rcNum=n=>Number(n).toLocaleString(RC_EN()?"en-GB":"de-DE");
 
-/* Freischaltung: das laufende Jahr ab 25. Dezember, abgeschlossene Jahre immer.
-   Die große Karte erscheint vom 25.12. bis Ende Februar. */
-const RC_OPEN_MD="12-25";
+/* Freischaltung: das laufende Jahr ab 1. Dezember, abgeschlossene Jahre immer.
+   Die große Karte erscheint vom 1.12. bis Ende Februar. */
+const RC_OPEN_MD="12-01";
 function rcIsAdmin(){return typeof ADMIN_ID!=="undefined"&&state.user&&state.user.id===ADMIN_ID}
 function recapYearsAll(){const ys=new Set();const t=today();
   for(const v of state.venues)for(const g of (v.gigs||[]))if(g.date&&g.date<=t)ys.add(g.date.slice(0,4));
@@ -26,9 +26,9 @@ function recapEntryHtml(){
   const en=RC_EN();const s=recapSeason();const ys=recapYears();if(!ys.length)return "";
   if(s)return `<button class="rc-entry" data-act="openRecap">${ic("star")}<span><b>${en?"Your year":"Dein Jahr"} ${s}</b><small>${en?"View & share your year in review":"Jahresrückblick ansehen &amp; teilen"}</small></span>›</button>`;
   const cur=today().slice(0,4);const pre=rcIsAdmin()&&ys[0]===cur;
-  return `<button class="rc-entry small" data-act="openRecap">${ic("star")}<span><b>${en?"Years in review":"Jahresrückblicke"}${pre?" (Vorschau)":""}</b><small>${en?`${cur} unlocks on 25 December`:`${cur} gibt's ab 25. Dezember`}</small></span>›</button>`;
+  return `<button class="rc-entry small" data-act="openRecap">${ic("star")}<span><b>${en?"Years in review":"Jahresrückblicke"}${pre?" (Vorschau)":""}</b><small>${en?`${cur} unlocks on 1 December`:`${cur} gibt's ab 1. Dezember`}</small></span>›</button>`;
 }
-/* Einmaliger Hinweis beim ersten Öffnen ab dem 25.12. */
+/* Einmaliger Hinweis beim ersten Öffnen ab dem 1.12. */
 function maybeRecapPopup(){
   if(!state.user)return;const s=recapSeason();if(!s)return;const k=`vt-recap-seen-${state.user.id}-${s}`;
   try{if(localStorage.getItem(k))return}catch(_){return}

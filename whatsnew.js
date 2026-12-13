@@ -19,8 +19,8 @@ const WN_ITEMS=[
              en:["Better search","Type a country to list its venues. Unknown venues (e.g. abroad) are found online, US dates are recognised on import."]},
   {ic:"qr",de:["QR-Code zum Einladen","Kollege scannt – und ihr seid Freunde. Im Profil neben „Freunde einladen“."],
              en:["QR code invites","A colleague scans it – and you're friends. In your profile next to “Invite friends”."]},
-  {ic:"globe",de:["Jahresrückblick & Englisch","Ab 25. Dezember wartet dein Jahr 2026 als Rückblick zum Teilen. Die App gibt's jetzt auch auf Englisch."],
-             en:["Year in review & English","From 25 December your 2026 is waiting as a shareable review. The app is now available in English too."]}
+  {ic:"globe",de:["Jahresrückblick & Englisch","Ab 1. Dezember wartet dein Jahr 2026 als Rückblick zum Teilen. Die App gibt's jetzt auch auf Englisch."],
+             en:["Year in review & English","From 1 December your 2026 is waiting as a shareable review. The app is now available in English too."]}
 ];
 function maybeWhatsNew(){
   if(!state.user)return;const m=state.user.user_metadata||{},uid=state.user.id;
