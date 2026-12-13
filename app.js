@@ -871,13 +871,14 @@ async function openTrackForm(opt,me,pre){
   openSheet("Einsatz tracken",`<form id="tf" autocomplete="off">
     <div class="trk-head"><div class="ico" style="background:#7b3fd11f">${ic("arena")}</div><div><b>${esc(v.name)}</b><small>${esc([v.address,v.city,v.country].filter(Boolean).join(", "))}${v._new?" · neue Venue":` · bisher ${(v.gigs||[]).length}×`}</small></div></div>
     ${v._new&&(!v.city||!v.country)?`<div class="row"><div><label class="f">Stadt *</label><input class="in" name="city" value="${esc(v.city)}" required></div><div><label class="f">Land *</label><input class="in" name="country" value="${esc(v.country)}" required></div></div>`:""}
-    <label class="f">Datum</label><input class="in" type="date" name="date" value="${t}">
+    <div class="row"><div><label class="f">Datum</label><input class="in" type="date" name="date" value="${t}"></div><div><label class="f">bis <small>(optional)</small></label><input class="in" type="date" name="date2" title="bis (mehrere Tage, optional)"></div></div><div class="dinfo" id="tfDinfo"></div>
     ${dup?`<div class="trk-warn">Für ${pre.date?"diesen Tag":"heute"} ist hier schon ein Einsatz eingetragen.</div>`:""}
     <label class="f">Produktion / Tour</label>${pre.production&&pre.production!==getCurrentTour()?prodFieldHtml('name="production"',"single",pre.production):prodFieldHtml('name="production"')}<label class="f">${ic("users")} Mit dabei</label>${crewFieldHtml(pre.crew)}
     <label class="f">Notiz (optional)</label><input class="in" name="note" placeholder="z. B. Aufbau, Probe, Show">
     <div class="formbtns"><button type="button" class="btn" data-edit>Venue bearbeiten</button><button type="submit" class="btn v">✓ Einsatz speichern</button></div>
   </form>`,"form");
   const form=$("#tf");
+  wireDateRange(form,'[name="date"]','[name="date2"]',"#tfDinfo");
   form.querySelector("[data-edit]").onclick=()=>{openVenueForm(v._new?null:v,v._new&&v.city?{city:v.city,country:v.country}:null,v._new?{name:v.name,address:v.address,lat:v.lat,lng:v.lng,coordSrc:"geo"}:null)};
   form.onsubmit=async e=>{e.preventDefault();const val=readForm(form);const production=(val.production||"").trim();
     if(!production){toast("Bitte die Produktion eintragen");return}
@@ -885,9 +886,12 @@ async function openTrackForm(opt,me,pre){
     if(!out.city||!out.country){toast("Stadt und Land sind Pflicht");return}
     const kind=prodKind(form);
     const crew=readCrew(form);
-    out.gigs=[...(v.gigs||[]),{id:uid(),date:val.date||t,production,note:(val.note||"").trim(),kind,with:crew}];
-    afterGigSaved(kind,production,crew);
-    try{await save("venues",out);notifyCrew(out,out.gigs[out.gigs.length-1]);openVenues.add(out.id);openCountries.add(out.country);closeSheet();toast(`✓ ${out.name}: jetzt ${out.gigs.length}×`)}catch(_){}
+    const days=gigDays(val.date||t,val.date2||"");if(days===null){toast("„bis“ muss nach dem Startdatum liegen (max. 31 Tage)");return}
+    const add=days.filter(d=>!(v.gigs||[]).some(g=>g.date===d&&g.production===production)).map(d=>({id:uid(),date:d,production,note:(val.note||"").trim(),kind,with:crew}));
+    if(!add.length){toast("Diesen Einsatz gibt es schon");return}
+    out.gigs=[...(v.gigs||[]),...add];
+    afterGigSaved(kind,production,crew,add[add.length-1].date);
+    try{await save("venues",out);notifyCrew(out,add[0]);openVenues.add(out.id);openCountries.add(out.country);closeSheet();toast(`✓ ${out.name}: ${add.length>1?add.length+" Tage eingetragen · ":""}jetzt ${out.gigs.length}×`)}catch(_){}
   };
 }
 
@@ -2131,8 +2135,9 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if
 document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle("on",b.dataset.lang===LANG));
 
 /* ---------- Version & Neuigkeiten ---------- */
-const APP_VERSION="0.9.48";
+const APP_VERSION="0.9.49";
 const CHANGELOG=[
+ {v:"0.9.49",d:"13.12.2026",items:["„Einsatz hier eintragen“ auf der Karte: jetzt auch von–bis für mehrere Tage"]},
  {v:"0.9.48",d:"13.12.2026",items:["Dein Jahr 2026 ist da: der Jahresrückblick ist jetzt immer ab 1. Dezember verfügbar"]},
  {v:"0.9.47",d:"12.12.2026",items:["Mit dabei: Kollegen, die noch nicht in der App sind, als Namen eintragen und direkt einladen – treten sie bei, verknüpfst du eure Shows mit einem Tipp","Freunde: Vorschläge für Kollegen, die du kennen könntest (gemeinsame Freunde, gleiche Firma, gleiches Gewerk)","Nach dem Tourplan-Import: „Wer war noch dabei?“","Erste Schritte: „Finde 3 Kollegen“ · neuer Erfolg „Talentscout“ für eingeladene Kollegen"]},
  {v:"0.9.46",d:"12.12.2026",items:["Neue Gewerke: Kostüm & Styling (Kostüm, Make Up Artist, Hairstyle), Setbau, Stagehand, Steadicam Operator, Regie Techniker, Projektleitung, Örtlicher Technischer Leiter, Producer, Regisseur, Regieassistent, Choreograph, Künstlerbetreuung"]},
