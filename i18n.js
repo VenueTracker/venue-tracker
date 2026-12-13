@@ -44,7 +44,7 @@ const I18N_EN={
 "Einsätze gelöscht":"Gigs deleted","Zusammenlegen":"Merge",
 "Heißt die Produktion schon anders? Gib den Namen einer bestehenden Produktion ein, dann werden beide zusammengelegt.":"Does the production already exist under another name? Enter that name and both will be merged.",
 /* Tour / Einzeljob */
-"Einzeljob":"Single gig","Einzeljobs":"Single gigs","Tour":"Tour","Tour starten":"Start tour","Laufende Tour":"Current tour","Tour vorbei":"Tour over","Tour beenden":"End tour",
+"Eine Produktion, mehrere Tage":"One production, several days","Mehrere Produktionen":"Several productions","Einzeljob":"Single gig","Einzeljobs":"Single gigs","Tour":"Tour","Tour starten":"Start tour","Laufende Tour":"Current tour","Tour vorbei":"Tour over","Tour beenden":"End tour",
 "Name der Tour":"Tour name","Produktion / Veranstaltung":"Production / event","Wird nur für diesen Eintrag gespeichert.":"Only saved for this entry.",
 "Die Tour bleibt bei den nächsten Einträgen drin, bis du „Tour vorbei“ drückst.":"The tour stays in for the next entries until you tap “Tour over”.",
 "Nur dieser Eintrag ist ein Einzeljob, die Tour läuft weiter":"Only this entry is a single gig, the tour continues","Tour beendet":"Tour ended",
@@ -239,6 +239,7 @@ const ONBOARD_EN=[
  {i:"camera",t:"Almost done!",d:"Quickly fill in your <b>profile</b> – picture, trade and qualifications. The full guide is always available in the settings."}
 ];
 const CHANGELOG_EN={
+ "0.9.51":["“Many dates at one venue” now looks like normal logging – choose: one production over several days or several productions"],
  "0.9.50":["Fewer duplicate venues: when tracking on site, venues already in the app come before map results, and the app asks before creating a venue that may already exist"],
  "0.9.49":["“Log a show here” on the map: now with from–to for several days"],
  "0.9.48":["Your year 2026 is here: the year in review is now always available from 1 December"],

@@ -906,3 +906,5 @@ details.more>summary{cursor:pointer;color:var(--muted);font-size:13.5px;font-wei
 .cwintro{font-size:14px;color:#b8c4d0;line-height:1.45;margin:6px 0 14px}
 .cwbig{width:100%;justify-content:center;margin-bottom:14px}
 .cwnewbox{border:1px solid rgba(255,255,255,.08);border-radius:14px;padding:10px 12px 12px;margin-bottom:8px}
+.seg.mgmode{margin:12px 0 4px}
+.seg.mgmode button{font-size:13px;white-space:normal;line-height:1.2}
