@@ -812,7 +812,12 @@ async function osmVenuesNear(me,radiusM){
 }
 let trackBusy=false, trackState=null;
 function mergeTrackOpts(known,osm){
+  // Venues, die es in der App schon gibt (eigene + Kollegen), gehen vor – ein OSM-Name an (fast) derselben Stelle
+  // würde sonst eine zweite Venue mit anderem Namen anlegen („Festhalle Frankfurt“ neben „Festhalle“)
+  const app=[...known.map(k=>k.v),...osm.filter(o=>o.cat)];
+  const sameSpot=o=>app.some(a=>a!==o&&a.lat!=null&&isFinite(a.lat)&&(distKm(a,o)<0.15||(distKm(a,o)<0.6&&typeof isDupVenue==="function"&&isDupVenue(a,o))));
   osm=osm.filter((o,i,a)=>a.findIndex(y=>norm(y.name)===norm(o.name))===i)
+    .filter(o=>o.cat||!sameSpot(o))
     .filter(o=>!known.some(k=>norm(k.v.name)===norm(o.name)||norm(k.v.name+" "+k.v.city)===norm(o.name)||distKm(k.v,o)<0.08));
   return [...known.map(k=>({kind:"known",v:k.v,d:k.d})),...osm.map(o=>({kind:"osm",o,d:o.d}))].sort((a,b)=>a.d-b.d).slice(0,5);
 }
@@ -822,7 +827,7 @@ async function trackHere(){
   try{
     let me;try{me=await getPos(10000)}catch(_){openVenueForm();return}
     const known=state.venues.filter(v=>v.lat!=null&&isFinite(v.lat)).map(v=>({v,d:distKm(me,v)})).filter(x=>x.d<=TRACK_RADIUS_KM).sort((a,b)=>a.d-b.d);
-    const coll=otherVenues().map(c=>({name:c.name,lat:c.lat,lng:c.lng,address:c.address||"",city:c.city||"",country:c.country||"",d:distKm(me,c)})).filter(c=>c.d<=TRACK_RADIUS_KM);
+    const coll=otherVenues().filter(c=>!c.mine).map(c=>({name:c.name,lat:c.lat,lng:c.lng,address:c.address||"",city:c.city||"",country:c.country||"",cat:true,d:distKm(me,c)})).filter(c=>c.d<=TRACK_RADIUS_KM);
     const st=trackState={me,known,osm:[],shown:false,myCity:""};
     const add=list=>{if(trackState!==st)return;st.osm=[...st.osm,...list];const opts=mergeTrackOpts(st.known,st.osm);
       if(opts.length){if(!st.shown){st.shown=true;showTrackPop(opts,me)}else if($("#trackPop").classList.contains("on"))updateTrackAlts(opts)}};
@@ -866,7 +871,7 @@ async function openTrackForm(opt,me,pre){
   if(opt.kind==="known")v=opt.v;
   else{const o=opt.o;let city=o.city,country=o.country||"",address=o.address;
     try{const rg=await reverseGeocode(o.lat,o.lng);city=city||rg.city;country=country||rg.country;address=hasStreet(address)?address:(rg.address||address)}catch(_){}
-    v={id:uid(),name:o.name,city:city||"",country:country||"",address:address||"",notes:"",gigs:[],lat:o.lat,lng:o.lng,coordSrc:"geo",createdAt:Date.now(),_new:true}}
+    v={id:uid(),name:o.name,city:city||"",country:country||"",address:address||"",notes:"",gigs:[],lat:o.lat,lng:o.lng,coordSrc:"geo",createdAt:Date.now(),_new:true,_cat:!!o.cat}}
   const t=pre.date||today();const dup=(v.gigs||[]).some(g=>g.date===t);
   openSheet("Einsatz tracken",`<form id="tf" autocomplete="off">
     <div class="trk-head"><div class="ico" style="background:#7b3fd11f">${ic("arena")}</div><div><b>${esc(v.name)}</b><small>${esc([v.address,v.city,v.country].filter(Boolean).join(", "))}${v._new?" · neue Venue":` · bisher ${(v.gigs||[]).length}×`}</small></div></div>
@@ -882,14 +887,28 @@ async function openTrackForm(opt,me,pre){
   form.querySelector("[data-edit]").onclick=()=>{openVenueForm(v._new?null:v,v._new&&v.city?{city:v.city,country:v.country}:null,v._new?{name:v.name,address:v.address,lat:v.lat,lng:v.lng,coordSrc:"geo"}:null)};
   form.onsubmit=async e=>{e.preventDefault();const val=readForm(form);const production=(val.production||"").trim();
     if(!production){toast("Bitte die Produktion eintragen");return}
-    const out={...v,city:(val.city??v.city).trim(),country:(val.country??v.country).trim()};delete out._new;
+    let out={...v,city:(val.city??v.city).trim(),country:(val.country??v.country).trim()};delete out._new;delete out._cat;
     if(!out.city||!out.country){toast("Stadt und Land sind Pflicht");return}
+    if(v._new){
+      // gleiche Venue schon in meiner Liste (z. B. anders geschrieben)? → dort eintragen
+      const mineSame=state.venues.find(x=>x.lat!=null&&isFinite(x.lat)&&distKm(x,out)<0.15&&(norm(x.name)===norm(out.name)||(typeof isDupVenue==="function"&&isDupVenue(x,out))));
+      if(mineSame)out={...mineSame};
+      else{
+        // gleicher Name wie bei Kollegen: deren Adresse und Kartenpunkt übernehmen (eine Venue auf der Karte)
+        const catSame=v._cat?null:otherVenues().find(x=>!x.mine&&norm(x.name)===norm(out.name)&&typeof dupSamePlace==="function"&&dupSamePlace(x,out));
+        if(catSame)out={...out,name:catSame.name,address:catSame.address||out.address,lat:catSame.lat,lng:catSame.lng,city:catSame.city||out.city,country:catSame.country||out.country};
+        else if(!v._cat&&typeof dupCheckNew==="function"){const r=await dupCheckNew({id:out.id,name:out.name,city:out.city,country:out.country,lat:out.lat,lng:out.lng});
+          if(r===undefined)return;
+          if(r&&r.own)out={...r.own};
+          else if(r&&r.other){const c=r.other;out={...out,name:c.name,address:c.address||out.address,lat:c.lat,lng:c.lng,city:c.city||out.city,country:c.country||out.country}}}}
+    }
+    const existingGigs=out.gigs||[];
     const kind=prodKind(form);
     const crew=readCrew(form);
     const days=gigDays(val.date||t,val.date2||"");if(days===null){toast("„bis“ muss nach dem Startdatum liegen (max. 31 Tage)");return}
-    const add=days.filter(d=>!(v.gigs||[]).some(g=>g.date===d&&g.production===production)).map(d=>({id:uid(),date:d,production,note:(val.note||"").trim(),kind,with:crew}));
+    const add=days.filter(d=>!existingGigs.some(g=>g.date===d&&g.production===production)).map(d=>({id:uid(),date:d,production,note:(val.note||"").trim(),kind,with:crew}));
     if(!add.length){toast("Diesen Einsatz gibt es schon");return}
-    out.gigs=[...(v.gigs||[]),...add];
+    out.gigs=[...existingGigs,...add];
     afterGigSaved(kind,production,crew,add[add.length-1].date);
     try{await save("venues",out);notifyCrew(out,add[0]);openVenues.add(out.id);openCountries.add(out.country);closeSheet();toast(`✓ ${out.name}: ${add.length>1?add.length+" Tage eingetragen · ":""}jetzt ${out.gigs.length}×`)}catch(_){}
   };
@@ -1093,7 +1112,7 @@ document.addEventListener("click",async e=>{
   else if(act==="impSave"){saveImport()}
   else if(act==="editProfile"){openProfileEdit()}
   else if(act==="backProfile"){openProfile(state.user.id)}
-  else if(act==="trackOther"){const c=state.catalog.find(x=>x.id===id);if(c)openTrackForm({kind:"osm",o:{name:c.name,lat:c.lat,lng:c.lng,address:c.address||"",city:c.city||"",country:c.country||""},d:0},null)}
+  else if(act==="trackOther"){const c=state.catalog.find(x=>x.id===id);if(c)openTrackForm({kind:"osm",o:{name:c.name,lat:c.lat,lng:c.lng,address:c.address||"",city:c.city||"",country:c.country||"",cat:true},d:0},null)}
   else if(act==="addGig"){
     const box=b.closest(".addgig");const v=state.venues.find(x=>x.id===id);if(!v)return;
     const date=box.querySelector('[data-f="date"]').value,production=box.querySelector('[data-f="production"]').value.trim(),note=box.querySelector('[data-f="note"]').value.trim();
@@ -2135,8 +2154,9 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if
 document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle("on",b.dataset.lang===LANG));
 
 /* ---------- Version & Neuigkeiten ---------- */
-const APP_VERSION="0.9.49";
+const APP_VERSION="0.9.50";
 const CHANGELOG=[
+ {v:"0.9.50",d:"13.12.2026",items:["Weniger doppelte Venues: beim Tracken vor Ort stehen Venues aus der App vor Kartentreffern, und vor dem Anlegen fragt die App, ob es die Halle schon gibt"]},
  {v:"0.9.49",d:"13.12.2026",items:["„Einsatz hier eintragen“ auf der Karte: jetzt auch von–bis für mehrere Tage"]},
  {v:"0.9.48",d:"13.12.2026",items:["Dein Jahr 2026 ist da: der Jahresrückblick ist jetzt immer ab 1. Dezember verfügbar"]},
  {v:"0.9.47",d:"12.12.2026",items:["Mit dabei: Kollegen, die noch nicht in der App sind, als Namen eintragen und direkt einladen – treten sie bei, verknüpfst du eure Shows mit einem Tipp","Freunde: Vorschläge für Kollegen, die du kennen könntest (gemeinsame Freunde, gleiche Firma, gleiches Gewerk)","Nach dem Tourplan-Import: „Wer war noch dabei?“","Erste Schritte: „Finde 3 Kollegen“ · neuer Erfolg „Talentscout“ für eingeladene Kollegen"]},

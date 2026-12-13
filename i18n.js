@@ -239,6 +239,7 @@ const ONBOARD_EN=[
  {i:"camera",t:"Almost done!",d:"Quickly fill in your <b>profile</b> – picture, trade and qualifications. The full guide is always available in the settings."}
 ];
 const CHANGELOG_EN={
+ "0.9.50":["Fewer duplicate venues: when tracking on site, venues already in the app come before map results, and the app asks before creating a venue that may already exist"],
  "0.9.49":["“Log a show here” on the map: now with from–to for several days"],
  "0.9.48":["Your year 2026 is here: the year in review is now always available from 1 December"],
  "0.9.47":["Crew: add colleagues who aren't in the app yet by name and invite them right away – when they join, link your shows with one tap","Friends: suggestions for colleagues you may know (mutual friends, same company, same trade)","After a tour plan import: “Who else was there?”","First steps: “Find 3 colleagues” · new achievement “Talent scout” for invited colleagues"],
