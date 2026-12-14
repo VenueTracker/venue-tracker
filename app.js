@@ -775,7 +775,9 @@ function venueBodyInner(v){
   const s=venueStats(v);
   const gigs=[...(v.gigs||[])].sort((a,b)=>(b.date||"").localeCompare(a.date||""));
   const prodChips=Object.entries(s.prods).sort((a,b)=>b[1]-a[1]).map(([p,n])=>`<span class="prod">${esc(p)}${n>1?` · ${n}×`:""}</span>`).join("");
-  return `      ${prodChips?`<div class="prods">${prodChips}</div>`:""}
+  const np=Object.keys(s.prods).length;
+  // Produktionen zugeklappt – bei vielen Shows in einer Halle sonst eine lange Chip-Wand
+  return `      ${prodChips?`<details class="vprods"><summary>${ic("ticket")}<span>Vergangene Produktionen</span><b>${np}</b></summary><div class="prods">${prodChips}</div></details>`:""}
       ${venueNoteHtml(v)}
       ${gigs.length?`<ul class="gigs">${gigs.map(g=>`<li><span class="d">${g.date?fmtDate(g.date):"–"}</span><span class="p">${esc(g.production||"–")}${g.note?`<small>${esc(g.note)}</small>`:""}${crewText(g)?`<small class="crew">${ic("users")} ${esc(crewText(g))}</small>`:""}</span><button data-act="gigEdit" data-id="${v.id}" data-gid="${g.id}" aria-label="Einsatz bearbeiten" title="Datum, Halle oder Produktion ändern">${ic("edit")}</button><button data-act="editCrew" data-id="${v.id}" data-gid="${g.id}" aria-label="Kollegen bearbeiten" title="Kollegen hinzufügen">${ic("users")}</button><button data-act="delGig" data-id="${v.id}" data-gid="${g.id}" aria-label="Einsatz löschen">✕</button></li>`).join("")}</ul>`:`<div class="meta" style="color:var(--muted);font-size:13px">Noch keine Einsätze eingetragen.</div>`}
       <div class="addgig" data-vid="${v.id}">
@@ -2229,8 +2231,9 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if
 document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle("on",b.dataset.lang===LANG));
 
 /* ---------- Version & Neuigkeiten ---------- */
-const APP_VERSION="0.9.55";
+const APP_VERSION="0.9.56";
 const CHANGELOG=[
+ {v:"0.9.56",d:"14.12.2026",items:["Venues übersichtlicher: die Produktionen einer Halle sind unter „Vergangene Produktionen“ zugeklappt"]},
  {v:"0.9.55",d:"14.12.2026",items:["Notiz zur Venue: direkt in der Venue unter „Notiz zur Venue“ schreiben – Ladezone, Parken, Catering … Zugeklappt nur eine Zeile"]},
  {v:"0.9.54",d:"14.12.2026",items:["Neue Venues von Kollegen erscheinen jetzt auch ohne Neuladen – beim Zurückkehren in die App und alle 10 Minuten"]},
  {v:"0.9.53",d:"14.12.2026",items:["Impressum ergänzt","Schriften werden jetzt direkt mit der App geladen (nicht mehr von Google) – besser für den Datenschutz"]},
