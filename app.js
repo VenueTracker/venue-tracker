@@ -1112,6 +1112,7 @@ document.addEventListener("click",async e=>{
   else if(act==="impSave"){saveImport()}
   else if(act==="editProfile"){openProfileEdit()}
   else if(act==="backProfile"){openProfile(state.user.id)}
+  else if(act==="deleteAccount")openDeleteAccount();
   else if(act==="trackOther"){const c=state.catalog.find(x=>x.id===id);if(c)openTrackForm({kind:"osm",o:{name:c.name,lat:c.lat,lng:c.lng,address:c.address||"",city:c.city||"",country:c.country||"",cat:true},d:0},null)}
   else if(act==="addGig"){
     const box=b.closest(".addgig");const v=state.venues.find(x=>x.id===id);if(!v)return;
@@ -2015,7 +2016,8 @@ $("#settingsBtn").onclick=()=>{
     <div class="secttl">App installieren</div>
     <p class="hint">iPhone: In Safari auf „Teilen“ → „Zum Home-Bildschirm“. Android: Im Chrome-Menü „App installieren“.</p>
     </details>
-    <div class="formbtns" style="margin-top:14px"><button class="btn danger" id="logoutGo">Abmelden</button></div>`,"settings");
+    <div class="formbtns" style="margin-top:14px"><button class="btn danger" id="logoutGo">Abmelden</button></div>
+    <div class="legalrow"><a href="privacy.html" target="_blank" rel="noopener">Datenschutz</a><button type="button" class="linkbtn" data-act="deleteAccount">Konto löschen</button></div>`,"settings");
   $("#impFile").onchange=async ev=>{const f=ev.target.files[0];if(f)$("#impText").value=await f.text()};
   $("#impGo").onclick=async()=>{let obj;const raw=$("#impText").value.trim();
     try{obj=JSON.parse(raw)}catch(err){$("#impErr").textContent="Der Text ist unvollständig oder kein Daten-Text ("+raw.length+" Zeichen). Bitte nochmal komplett kopieren.";return}
@@ -2025,6 +2027,34 @@ $("#settingsBtn").onclick=()=>{
   $("#expGo").onclick=exportData;
   $("#logoutGo").onclick=async()=>{await sb.auth.signOut();location.reload()};
 };
+
+/* ---------- Konto löschen (Recht auf Löschung, Pflicht im App Store) ---------- */
+function openDeleteAccount(){
+  const name=getUsername()||"";
+  openSheet("Konto löschen",`<div id="delAcc">
+    <p class="hint" style="font-size:14.5px">Damit werden <b>alle deine Daten endgültig gelöscht</b>: Venues, Einsätze, Touren, Profil und Profilbild, Freundschaften, Benachrichtigungen, Erfolge und dein Feedback. Das kann nicht rückgängig gemacht werden.</p>
+    <p class="hint">Tipp: Lade vorher ein Backup herunter – dann kannst du deine Daten später wieder einspielen.</p>
+    <div class="formbtns" style="margin:0 0 12px"><button type="button" class="btn" id="delBackup">${ic("download")} Backup herunterladen</button></div>
+    <label class="f">Zur Bestätigung deinen Benutzernamen eingeben: <b>${esc(name)}</b></label>
+    <input class="in" id="delName" autocomplete="off" autocapitalize="off" placeholder="${esc(name)}">
+    <div class="authmsg" id="delMsg"></div>
+    <div class="formbtns" style="margin-top:12px"><button type="button" class="btn" id="delCancel">Abbrechen</button><button type="button" class="btn danger" id="delGo" disabled>Konto endgültig löschen</button></div></div>`,"form");
+  const go=$("#delGo"),inp=$("#delName");
+  inp.oninput=()=>{go.disabled=inp.value.trim().toLowerCase()!==name.toLowerCase()};
+  $("#delBackup").onclick=exportData;$("#delCancel").onclick=closeSheet;
+  go.onclick=async()=>{if(!navigator.onLine){$("#delMsg").textContent="Dafür brauchst du Internet.";return}
+    go.disabled=true;go.textContent="Lösche …";
+    try{
+      try{const {data}=await sb.storage.from("avatars").list(state.user.id);if(data&&data.length)await sb.storage.from("avatars").remove(data.map(f=>`${state.user.id}/${f.name}`))}catch(_){}
+      const {error}=await sb.rpc("delete_my_account");if(error)throw error;
+      try{for(const k of Object.keys(localStorage))if(/^vt-|^sb-/.test(k)||k.includes(state.user.id))localStorage.removeItem(k)}catch(_){}
+      try{await sb.auth.signOut({scope:"local"})}catch(_){}
+      try{if("caches" in window)for(const k of await caches.keys())if(/data|api/i.test(k))await caches.delete(k)}catch(_){}
+      lsSet("vt-deleted","1");location.replace(location.pathname+"?deleted=1");
+    }catch(e){go.disabled=false;go.textContent="Konto endgültig löschen";
+      $("#delMsg").textContent=/function|not find|does not exist/i.test(String(e&&e.message))?"Das Löschen ist auf dem Server noch nicht eingerichtet – bitte melde dich beim Support.":"Löschen fehlgeschlagen: "+((e&&e.message)||e)}};
+}
+if(/[?&]deleted=1/.test(location.search)){history.replaceState(null,"",location.pathname);setTimeout(()=>toast(typeof LANG!=="undefined"&&LANG==="en"?"Your account and all your data have been deleted.":"Dein Konto und alle deine Daten wurden gelöscht."),600)}
 
 /* ---------- Login ---------- */
 /* ---------- Einladungslinks ---------- */
@@ -2173,8 +2203,9 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if
 document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle("on",b.dataset.lang===LANG));
 
 /* ---------- Version & Neuigkeiten ---------- */
-const APP_VERSION="0.9.51";
+const APP_VERSION="0.9.52";
 const CHANGELOG=[
+ {v:"0.9.52",d:"14.12.2026",items:["Datenschutzerklärung in den Einstellungen und beim Anmelden","Konto löschen: Einstellungen → ganz unten – entfernt alle deine Daten (vorher Backup möglich)"]},
  {v:"0.9.51",d:"13.12.2026",items:["„Viele Termine in einer Halle“ sieht jetzt aus wie das normale Eintragen – du wählst: eine Produktion über mehrere Tage oder mehrere Produktionen"]},
  {v:"0.9.50",d:"13.12.2026",items:["Weniger doppelte Venues: beim Tracken vor Ort stehen Venues aus der App vor Kartentreffern, und vor dem Anlegen fragt die App, ob es die Halle schon gibt"]},
  {v:"0.9.49",d:"13.12.2026",items:["„Einsatz hier eintragen“ auf der Karte: jetzt auch von–bis für mehrere Tage"]},
