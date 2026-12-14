@@ -126,8 +126,12 @@ const VENUE_ALIASES=[
  {c:"Herning",n:"Jyske Bank Boxen",a:["Boxen"]}
 ];
 // frühere Namen zu einer Halle (Name + Stadt, egal ob heutiger oder alter Name gespeichert ist)
+// (Index statt Durchsuchen der ganzen Liste – wird bei jeder Sucheingabe für hunderte Venues aufgerufen)
+let _vaIdx=null;const _vaMemo=new Map();
 function venueAliases(name,city){
-  const nn=norm(name),nc=norm(city);
-  const e=VENUE_ALIASES.find(x=>norm(x.c)===nc&&(norm(x.n)===nn||x.a.some(a=>norm(a)===nn)));
-  return e?[e.n,...e.a].filter(a=>norm(a)!==nn):[];
+  const nn=norm(name),nc=norm(city),k=nc+"|"+nn;
+  const hit=_vaMemo.get(k);if(hit)return hit;
+  if(!_vaIdx){_vaIdx=new Map();for(const x of VENUE_ALIASES)for(const n of [x.n,...x.a]){const kk=norm(x.c)+"|"+norm(n);if(!_vaIdx.has(kk))_vaIdx.set(kk,x)}}
+  const e=_vaIdx.get(k);const r=e?[e.n,...e.a].filter(a=>norm(a)!==nn):[];
+  if(_vaMemo.size>5000)_vaMemo.clear();_vaMemo.set(k,r);return r;
 }
