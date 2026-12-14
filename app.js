@@ -2017,7 +2017,7 @@ $("#settingsBtn").onclick=()=>{
     <p class="hint">iPhone: In Safari auf „Teilen“ → „Zum Home-Bildschirm“. Android: Im Chrome-Menü „App installieren“.</p>
     </details>
     <div class="formbtns" style="margin-top:14px"><button class="btn danger" id="logoutGo">Abmelden</button></div>
-    <div class="legalrow"><a href="privacy.html" target="_blank" rel="noopener">Datenschutz</a><button type="button" class="linkbtn" data-act="deleteAccount">Konto löschen</button></div>`,"settings");
+    <div class="legalrow"><a href="impressum.html" target="_blank" rel="noopener">Impressum</a><a href="privacy.html" target="_blank" rel="noopener">Datenschutz</a><button type="button" class="linkbtn" data-act="deleteAccount">Konto löschen</button></div>`,"settings");
   $("#impFile").onchange=async ev=>{const f=ev.target.files[0];if(f)$("#impText").value=await f.text()};
   $("#impGo").onclick=async()=>{let obj;const raw=$("#impText").value.trim();
     try{obj=JSON.parse(raw)}catch(err){$("#impErr").textContent="Der Text ist unvollständig oder kein Daten-Text ("+raw.length+" Zeichen). Bitte nochmal komplett kopieren.";return}
@@ -2203,8 +2203,9 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if
 document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle("on",b.dataset.lang===LANG));
 
 /* ---------- Version & Neuigkeiten ---------- */
-const APP_VERSION="0.9.52";
+const APP_VERSION="0.9.53";
 const CHANGELOG=[
+ {v:"0.9.53",d:"14.12.2026",items:["Impressum ergänzt","Schriften werden jetzt direkt mit der App geladen (nicht mehr von Google) – besser für den Datenschutz"]},
  {v:"0.9.52",d:"14.12.2026",items:["Datenschutzerklärung in den Einstellungen und beim Anmelden","Konto löschen: Einstellungen → ganz unten – entfernt alle deine Daten (vorher Backup möglich)"]},
  {v:"0.9.51",d:"13.12.2026",items:["„Viele Termine in einer Halle“ sieht jetzt aus wie das normale Eintragen – du wählst: eine Produktion über mehrere Tage oder mehrere Produktionen"]},
  {v:"0.9.50",d:"13.12.2026",items:["Weniger doppelte Venues: beim Tracken vor Ort stehen Venues aus der App vor Kartentreffern, und vor dem Anlegen fragt die App, ob es die Halle schon gibt"]},

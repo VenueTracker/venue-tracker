@@ -12,9 +12,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="preload" href="fonts/dmsans-var.woff" as="font" type="font/woff" crossorigin>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -94,7 +92,7 @@
     <button class="btn v" id="authGo" type="submit">Anmelden</button>
     <div class="authmsg" id="authMsg"></div>
     <div class="authswitch" id="authSwitch"></div>
-    <div class="legalrow"><a href="privacy.html" target="_blank" rel="noopener">Datenschutz</a></div>
+    <div class="legalrow"><a href="impressum.html" target="_blank" rel="noopener">Impressum</a><a href="privacy.html" target="_blank" rel="noopener">Datenschutz</a></div>
     <div class="authlang"><button type="button" data-lang="de" data-noi18n>Deutsch</button><button type="button" data-lang="en" data-noi18n>English</button></div>
   </form>
 </div>

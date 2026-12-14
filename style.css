@@ -1,3 +1,6 @@
+/* Schriften liegen bei der App (kein Google Fonts → keine IP-Weitergabe an Google). Lizenz: SIL OFL, siehe fonts/ */
+@font-face{font-family:"DM Sans";src:url("fonts/dmsans-var.woff") format("woff");font-weight:100 1000;font-style:normal;font-display:swap}
+@font-face{font-family:Fraunces;src:url("fonts/fraunces-600.woff2") format("woff2");font-weight:500 800;font-style:normal;font-display:swap}
 
 :root{
   color-scheme:dark;
