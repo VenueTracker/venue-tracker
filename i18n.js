@@ -239,6 +239,7 @@ const ONBOARD_EN=[
  {i:"camera",t:"Almost done!",d:"Quickly fill in your <b>profile</b> – picture, trade and qualifications. The full guide is always available in the settings."}
 ];
 const CHANGELOG_EN={
+ "0.9.62":["Admin: new “Spelling” tab for city names with typos"],
  "0.9.61":["Search is much faster (especially on phones)","Half-typed words with c are found again (“münc” → München)","If a city matches exactly, similarly spelled ones are no longer shown next to it"],
  "0.9.60":["Preparing the move to the new address venuetracker.de: notice in the app, automatic forwarding, nothing gets lost"],
  "0.9.59":["Read tour plan: dates like “17-Apr-23”, plans with the weekday before the date, week/show numbers, theatre plans (preview, premiere, one-day load-in) and holidays are now recognised correctly"],

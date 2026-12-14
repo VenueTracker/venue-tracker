@@ -55,6 +55,41 @@ let _vaOk=new Set(lsGet("vt-vaok2",[]));
 function vaOkLoad(){try{((state.user&&state.user.user_metadata&&state.user.user_metadata.va_ok)||[]).forEach(x=>_vaOk.add(x))}catch(_){}}
 function vaApprove(ids){ids.forEach(x=>_vaOk.add(x));const arr=[..._vaOk];lsSet("vt-vaok2",arr);
   sb.auth.updateUser({data:{va_ok:arr}}).then(({data})=>{if(data&&data.user)state.user={...state.user,user_metadata:data.user.user_metadata}}).catch(()=>{})}
+/* ---------- Schreibweise: Städtenamen mit Tippfehlern, falscher Groß-/Kleinschreibung oder Leerzeichen ----------
+   Vergleich nur mit den gepflegten Listen (Ortsverzeichnis + Hallen-Verzeichnis), nicht mit Nutzereinträgen –
+   sonst würde ein mehrfach gemachter Fehler („Wiener Neutsadt“) als richtig gelten. */
+function vaDam(a,b){ // Tippfehler-Abstand; vertauschte Buchstaben zählen als 1 (Neutsadt ↔ Neustadt)
+  const m=a.length,n=b.length;if(Math.abs(m-n)>2)return 3;const d=[];for(let i=0;i<=m;i++){d[i]=[i];for(let j=1;j<=n;j++)d[i][j]=i?0:j}
+  for(let i=1;i<=m;i++)for(let j=1;j<=n;j++){const c=a[i-1]===b[j-1]?0:1;d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+c);
+    if(i>1&&j>1&&a[i-1]===b[j-2]&&a[i-2]===b[j-1])d[i][j]=Math.min(d[i][j],d[i-2][j-2]+1)}return d[m][n]}
+let _vaSpellRef=null;
+function vaSpellRef(){if(_vaSpellRef)return _vaSpellRef;
+  const cities=new Map(),words=new Map(); // normiert → Schreibweise aus der Liste
+  for(const g of [...GAZ,...(state.directory||[])]){const c=String(g.city||"").trim();if(!c)continue;
+    if(!cities.has(norm(c)))cities.set(norm(c),c);
+    for(const w of c.split(/[\s\-\/]+/))if(w.length>=4&&!words.has(norm(w)))words.set(norm(w),w)}
+  return _vaSpellRef={cities,words}}
+const _vaCityOk=new Set(lsGet("vt-vacityok",[]));
+function vaCityOkLoad(){try{((state.user&&state.user.user_metadata&&state.user.user_metadata.va_cityok)||[]).forEach(x=>_vaCityOk.add(x))}catch(_){}}
+function vaCityApprove(city){_vaCityOk.add(city);const arr=[..._vaCityOk];lsSet("vt-vacityok",arr);
+  sb.auth.updateUser({data:{va_cityok:arr}}).then(({data})=>{if(data&&data.user)state.user={...state.user,user_metadata:data.user.user_metadata}}).catch(()=>{})}
+// → {fix, why} oder null
+function vaCityIssue(city,names){
+  const raw=String(city||"");if(!raw.trim())return null;
+  const {cities,words}=vaSpellRef();const t=raw.trim().replace(/\s{2,}/g," ");
+  if(t!==raw)return {fix:t,why:"überflüssige Leerzeichen"};
+  const known=cities.get(norm(t));
+  if(known){if(known!==t)return {fix:known,why:"andere Schreibweise als im Ortsverzeichnis"};return null}
+  if(/^\p{Ll}/u.test(t))return {fix:t.replace(/(^|[\s\-])(\p{Ll})/gu,(m,a,b)=>a+b.toUpperCase()),why:"klein geschrieben"};
+  if(t.length>3&&t===t.toUpperCase()&&/\p{L}{4}/u.test(t))return {fix:t.toLowerCase().replace(/(^|[\s\-])(\p{Ll})/gu,(m,a,b)=>a+b.toUpperCase()),why:"nur Großbuchstaben"};
+  // einzelnes Wort mit Tippfehler gegenüber einem bekannten Ortsnamen-Wort
+  const parts=t.split(/([\s\-\/]+)/);let changed=false;
+  const out=parts.map(p=>{if(p.length<6||/[\s\-\/]/.test(p))return p;const k=norm(p);if(words.has(k))return p;
+    let best=null;for(const [wk,w] of words){if(w.length<6||wk[0]!==k[0])continue;if(vaDam(k,wk)===1){best=w;break}}
+    if(best){changed=true;return best}return p});
+  if(changed&&(names||[]).some(n=>norm(n).includes(norm(t))))changed=false; // steht so auch im Hallennamen → vermutlich richtig
+  if(changed){const fix=out.join("");if(cities.has(norm(fix)))return {fix:cities.get(norm(fix)),why:"vermutlich Tippfehler"};return {fix,why:"vermutlich Tippfehler"}}
+  return null}
 const vaNotPair=(a,b)=>a.ids.some(x=>b.ids.some(y=>_vaNot.has(vaPair(x,y))));
 function vaGroups(rows0){const rows=vaUnits(rows0);
   // nur innerhalb derselben Stadt bzw. derselben ~5-km-Zelle vergleichen
@@ -76,10 +111,10 @@ const vaRow=(r,checked,noBox)=>`<label class="varow">${noBox?"":`<input type="ch
   ${noBox?`<button type="button" class="btn sm" data-va-rej="${esc(r.ids.join(","))}" data-name="${esc(r.name)}">Ablehnen</button>`:""}<button type="button" class="btn sm" data-va-edit="${esc(r.id)}">Bearbeiten</button></label>`;
 
 async function openVenueAdmin(q){
-  if(!isAdmin())return;vaNotLoad();vaOkLoad();
+  if(!isAdmin())return;vaNotLoad();vaOkLoad();vaCityOkLoad();
   _va.q=q||"";_va.sel=new Set();
   openSheet("Admin: Venues",`<div class="vahead"><input class="in" id="vaQ" placeholder="Venue oder Stadt suchen …" value="${esc(_va.q)}"><button class="btn v" id="vaGo">Suchen</button></div>
-    <div class="seg" id="vaMode" style="margin:0 0 8px"><button type="button" data-va-mode="dup" class="${_va.mode==="dup"?"on":""}">Doppelte</button><button type="button" data-va-mode="addr" class="${_va.mode==="addr"?"on":""}">Ohne genaue Adresse</button><button type="button" data-va-mode="merge" class="${_va.mode==="merge"?"on":""}">Von Hand zusammenführen</button><button type="button" data-va-mode="review" class="${_va.mode==="review"?"on":""}">Zu prüfen${window._reviewCount?` (${window._reviewCount})`:""}</button></div>
+    <div class="seg" id="vaMode" style="margin:0 0 8px"><button type="button" data-va-mode="dup" class="${_va.mode==="dup"?"on":""}">Doppelte</button><button type="button" data-va-mode="addr" class="${_va.mode==="addr"?"on":""}">Ohne genaue Adresse</button><button type="button" data-va-mode="merge" class="${_va.mode==="merge"?"on":""}">Von Hand zusammenführen</button><button type="button" data-va-mode="spell" class="${_va.mode==="spell"?"on":""}">Schreibweise</button><button type="button" data-va-mode="review" class="${_va.mode==="review"?"on":""}">Zu prüfen${window._reviewCount?` (${window._reviewCount})`:""}</button></div>
     <div class="vasort"><label class="f" style="margin:0">Sortieren</label><select class="in" id="vaSort">
       <option value="rel" ${_va.sort==="rel"?"selected":""}>Relevanz (meiste Einsätze/Nutzer)</option>
       <option value="user" ${_va.sort==="user"?"selected":""}>Angelegt von (Nutzer A–Z)</option>
@@ -123,6 +158,16 @@ function vaRender(){
     body.innerHTML=`<div class="vagroup vabasket"><div class="secttl" style="margin:2px 0 6px">Auswahl (${_va.basket.length})</div>${_va.basket.length?_va.basket.map(bRow).join(""):`<p class="hint" style="margin:4px 0">Noch nichts ausgewählt.</p>`}
       <div class="formbtns"><button type="button" class="btn sm" data-va-bclear ${_va.basket.length?"":"disabled"}>Leeren</button><button type="button" class="btn sm v" data-va-bmerge ${_va.basket.length>1?"":"disabled"}>Zusammenführen</button></div></div>
       ${qw.length?(us.length?us.map(lRow).join(""):`<div class="empty">Nichts gefunden.</div>`):""}`;
+    return;
+  }
+  if(!_va.q&&_va.mode==="spell"){
+    const by=new Map();for(const r of rows){if(r.rejected||!r.city||_vaCityOk.has(r.city))continue;if(!by.has(r.city))by.set(r.city,[]);by.get(r.city).push(r)}
+    const list=[];for(const [city,rs] of by){const i=vaCityIssue(city,rs.map(r=>r.name));if(i)list.push({city,...i,units:vaUnits(rs).sort(vaCmp[_va.sort]||vaCmp.rel)})}
+    list.sort((a,b)=>b.units.length-a.units.length||a.city.localeCompare(b.city,"de"));
+    _va.spell=list;
+    $("#vaInfo").textContent=list.length?`${list.length} Ortsnamen sehen nach Tippfehler, falscher Groß-/Kleinschreibung oder überflüssigen Leerzeichen aus. „Bearbeiten“ öffnet die Venue mit dem Vorschlag – erst „Speichern“ ändert etwas. Echte Orte mit „Ist richtig“ ausblenden.`:"Keine auffälligen Ortsnamen. 🎉";
+    body.innerHTML=list.map((x,i)=>`<div class="vagroup"><div class="varow" style="border:0"><span class="vat"><b>„${esc(x.city)}“ → „${esc(x.fix)}“</b><small>${esc(x.why)} · ${x.units.length} Venue${x.units.length>1?"s":""}</small></span><button type="button" class="btn sm" data-va-cityok="${i}">Ist richtig</button></div>
+      ${x.units.map(u=>`<div class="varow"><span class="vat"><b>${esc(u.name||"–")}</b><small>${esc([u.city,u.country].filter(Boolean).join(", "))} · ${u.gigs}× · ${vaWho(u)}</small></span><button type="button" class="btn sm v" data-va-cityfix="${i}" data-id="${esc(u.ids[0])}">Bearbeiten</button></div>`).join("")}</div>`).join("");
     return;
   }
   if(!_va.q&&_va.mode==="addr"){
@@ -246,6 +291,8 @@ document.addEventListener("click",e=>{
   const rm=t.closest("[data-va-rem]");if(rm){_va.basket=_va.basket.filter(x=>x.ids[0]!==rm.dataset.vaRem);vaRender();return}
   if(t.closest("[data-va-bclear]")){_va.basket=[];vaRender();return}
   if(t.closest("[data-va-bmerge]")){const b=_va.basket.slice();vaMerge(b).then(()=>{});return}
+  const cf=t.closest("[data-va-cityfix]");if(cf){const x=(_va.spell||[])[+cf.dataset.vaCityfix];if(x)vaEdit(cf.dataset.id,{city:x.fix});return}
+  const co=t.closest("[data-va-cityok]");if(co){const x=(_va.spell||[])[+co.dataset.vaCityok];if(x){vaCityApprove(x.city);vaRender();toast(`„${x.city}“ wird nicht mehr angezeigt`)}return}
   const md=t.closest("[data-va-mode]");if(md){_va.mode=md.dataset.vaMode;document.querySelectorAll("#vaMode [data-va-mode]").forEach(b=>b.classList.toggle("on",b===md));if(_va.q){openVenueAdmin("")}else vaRender();return}
   const ad=t.closest("[data-act='venueAdmin']");if(ad){openVenueAdmin(ad.dataset.q||"")}
 });

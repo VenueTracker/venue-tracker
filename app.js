@@ -2257,8 +2257,9 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if
 document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle("on",b.dataset.lang===LANG));
 
 /* ---------- Version & Neuigkeiten ---------- */
-const APP_VERSION="0.9.61";
+const APP_VERSION="0.9.62";
 const CHANGELOG=[
+ {v:"0.9.62",d:"14.12.2026",items:["Admin: neuer Reiter „Schreibweise“ – Ortsnamen mit Tippfehlern, Kleinschreibung oder Leerzeichen prüfen"]},
  {v:"0.9.61",d:"14.12.2026",items:["Suche deutlich schneller (vor allem auf dem Handy)","„münc“ findet jetzt München – halb getippte Wörter mit c wurden nicht gefunden","Passt eine Stadt genau, werden ähnlich geschriebene nicht mehr daneben angezeigt (Hamburg ≠ Homburg)"]},
  {v:"0.9.60",d:"14.12.2026",items:["Vorbereitung für den Umzug auf die neue Adresse venuetracker.de: Hinweis in der App, automatische Weiterleitung, nichts geht verloren"]},
  {v:"0.9.59",d:"14.12.2026",items:["Tourplan einlesen: Daten wie „17-Apr-23“, Pläne mit Wochentag vor dem Datum, Wochen-/Shownummern, Musical-Pläne (Preview, Premiere, One Day Load-in) und Feiertage werden jetzt richtig erkannt"]},
