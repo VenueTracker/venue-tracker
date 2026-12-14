@@ -2,6 +2,10 @@
 /* Venue Tracker – frühere Namen von Hallen (für Suche & Import alter Tourdaten).
    c = Stadt, n = heutiger Name, a = frühere/andere Namen */
 const VENUE_ALIASES=[
+ {c:"Wetzlar",n:"Buderus Arena",a:["Rittal Arena","Rittal Arena Wetzlar","Mittelhessen-Arena"]},
+ {c:"Würzburg",n:"Congress Centrum Würzburg",a:["CCW","CC Würzburg","Kongresszentrum Würzburg"]},
+ {c:"Erfurt",n:"Messe Erfurt",a:["Messehalle Erfurt","Messehalle","Thüringenhalle Messe"]},
+ {c:"Prag",n:"O2 universum",a:["O2 universe","O2 Universum Praha"]},
  {c:"Berlin",n:"Uber Arena",a:["Mercedes-Benz Arena","O2 World","O2 World Berlin","Mercedes-Benz Arena Berlin"]},
  {c:"Berlin",n:"Uber Eats Music Hall",a:["Verti Music Hall","Mercedes-Benz Hall"]},
  {c:"Berlin",n:"Huxleys Neue Welt",a:["Huxley's Neue Welt","Huxleys"]},
@@ -88,7 +92,7 @@ const VENUE_ALIASES=[
  {c:"London",n:"OVO Arena Wembley",a:["SSE Arena Wembley","Wembley Arena"]},
  {c:"London",n:"Eventim Apollo",a:["Hammersmith Apollo","Carling Apollo"]},
  {c:"Manchester",n:"AO Arena",a:["Manchester Arena","Manchester Evening News Arena","MEN Arena","Phones 4u Arena"]},
- {c:"Birmingham",n:"Utilita Arena Birmingham",a:["Arena Birmingham","Barclaycard Arena Birmingham","National Indoor Arena","NIA"]},
+ {c:"Birmingham",n:"Utilita Arena Birmingham",a:["Utilita Arena","Arena Birmingham","Barclaycard Arena Birmingham","National Indoor Arena","NIA"]},
  {c:"Birmingham",n:"bp pulse LIVE",a:["Resorts World Arena","LG Arena","NEC Arena"]},
  {c:"Leeds",n:"First Direct Bank Arena",a:["First Direct Arena","Leeds Arena"]},
  {c:"Liverpool",n:"M&S Bank Arena",a:["Echo Arena","Liverpool Arena"]},
