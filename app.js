@@ -754,6 +754,9 @@ function venueRow(v,inCity){
     <div class="vbody">${isOpen?venueBodyInner(v):""}</div></details>`;
 }
 /* Notiz zur Venue (Ladezone, Parken, Catering …): zugeklappt nur eine Zeile, ohne Notiz nur ein kleiner Link */
+// aufgeklappte Bereiche (Produktionen/Einsätze) merken, damit sie nach dem Speichern offen bleiben
+const vbOpen=new Set();
+document.addEventListener("toggle",e=>{const d=e.target;if(!d||!d.dataset||!d.dataset.vbk)return;if(d.open)vbOpen.add(d.dataset.vbk);else vbOpen.delete(d.dataset.vbk)},true);
 function venueNoteHtml(v){
   const n=(v.notes||"").trim();
   if(!n)return `<button type="button" class="vnote-add" data-act="vnoteEdit" data-id="${v.id}">${ic("edit")} Notiz zur Venue</button>`;
@@ -777,9 +780,11 @@ function venueBodyInner(v){
   const prodChips=Object.entries(s.prods).sort((a,b)=>b[1]-a[1]).map(([p,n])=>`<span class="prod">${esc(p)}${n>1?` · ${n}×`:""}</span>`).join("");
   const np=Object.keys(s.prods).length;
   // Produktionen zugeklappt – bei vielen Shows in einer Halle sonst eine lange Chip-Wand
-  return `      ${prodChips?`<details class="vprods"><summary>${ic("ticket")}<span>Vergangene Produktionen</span><b>${np}</b></summary><div class="prods">${prodChips}</div></details>`:""}
-      ${venueNoteHtml(v)}
-      ${gigs.length?`<ul class="gigs">${gigs.map(g=>`<li><span class="d">${g.date?fmtDate(g.date):"–"}</span><span class="p">${esc(g.production||"–")}${g.note?`<small>${esc(g.note)}</small>`:""}${crewText(g)?`<small class="crew">${ic("users")} ${esc(crewText(g))}</small>`:""}</span><button data-act="gigEdit" data-id="${v.id}" data-gid="${g.id}" aria-label="Einsatz bearbeiten" title="Datum, Halle oder Produktion ändern">${ic("edit")}</button><button data-act="editCrew" data-id="${v.id}" data-gid="${g.id}" aria-label="Kollegen bearbeiten" title="Kollegen hinzufügen">${ic("users")}</button><button data-act="delGig" data-id="${v.id}" data-gid="${g.id}" aria-label="Einsatz löschen">✕</button></li>`).join("")}</ul>`:`<div class="meta" style="color:var(--muted);font-size:13px">Noch keine Einsätze eingetragen.</div>`}
+  const op=k=>vbOpen.has(v.id+":"+k)?" open":"";
+  // Reihenfolge: Notiz → Produktionen (zugeklappt) → Einsätze (zugeklappt) → Eintragen
+  return `      ${venueNoteHtml(v)}
+      ${prodChips?`<details class="vprods" data-vbk="${v.id}:p"${op("p")}><summary>${ic("ticket")}<span>Vergangene Produktionen</span><b>${np}</b></summary><div class="prods">${prodChips}</div></details>`:""}
+      ${gigs.length?`<details class="vprods vgigs" data-vbk="${v.id}:g"${op("g")}><summary>${ic("clock")}<span>Einsätze</span><b>${gigs.length}</b></summary><ul class="gigs">${gigs.map(g=>`<li><span class="d">${g.date?fmtDate(g.date):"–"}</span><span class="p">${esc(g.production||"–")}${g.note?`<small>${esc(g.note)}</small>`:""}${crewText(g)?`<small class="crew">${ic("users")} ${esc(crewText(g))}</small>`:""}</span><button data-act="gigEdit" data-id="${v.id}" data-gid="${g.id}" aria-label="Einsatz bearbeiten" title="Datum, Halle oder Produktion ändern">${ic("edit")}</button><button data-act="editCrew" data-id="${v.id}" data-gid="${g.id}" aria-label="Kollegen bearbeiten" title="Kollegen hinzufügen">${ic("users")}</button><button data-act="delGig" data-id="${v.id}" data-gid="${g.id}" aria-label="Einsatz löschen">✕</button></li>`).join("")}</ul></details>`:`<div class="meta" style="color:var(--muted);font-size:13px">Noch keine Einsätze eingetragen.</div>`}
       <div class="addgig" data-vid="${v.id}">
         <div class="row"><input class="in" type="date" data-f="date" value="${today()}" title="Datum"><input class="in" type="date" data-f="date2" title="bis (mehrere Tage, optional)"></div><div class="dinfo" data-f="dinfo"></div>${prodFieldHtml('data-f="production"',"single","")}${acceptedFriends().length?`<div class="crewlbl">${ic("users")} Mit dabei</div>${crewFieldHtml()}`:""}
         <input class="in" data-f="note" placeholder="Notiz (optional)" style="margin-top:6px">
@@ -2231,8 +2236,9 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if
 document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle("on",b.dataset.lang===LANG));
 
 /* ---------- Version & Neuigkeiten ---------- */
-const APP_VERSION="0.9.56";
+const APP_VERSION="0.9.57";
 const CHANGELOG=[
+ {v:"0.9.57",d:"14.12.2026",items:["Venue noch aufgeräumter: Notiz oben, darunter „Vergangene Produktionen“ und „Einsätze“ zum Aufklappen"]},
  {v:"0.9.56",d:"14.12.2026",items:["Venues übersichtlicher: die Produktionen einer Halle sind unter „Vergangene Produktionen“ zugeklappt"]},
  {v:"0.9.55",d:"14.12.2026",items:["Notiz zur Venue: direkt in der Venue unter „Notiz zur Venue“ schreiben – Ladezone, Parken, Catering … Zugeklappt nur eine Zeile"]},
  {v:"0.9.54",d:"14.12.2026",items:["Neue Venues von Kollegen erscheinen jetzt auch ohne Neuladen – beim Zurückkehren in die App und alle 10 Minuten"]},

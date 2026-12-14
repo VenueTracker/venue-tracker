@@ -239,6 +239,7 @@ const ONBOARD_EN=[
  {i:"camera",t:"Almost done!",d:"Quickly fill in your <b>profile</b> – picture, trade and qualifications. The full guide is always available in the settings."}
 ];
 const CHANGELOG_EN={
+ "0.9.57":["Tidier venue view: note on top, then “Past productions” and “Shows” to expand"],
  "0.9.56":["Tidier venues: a venue's productions are collapsed under “Past productions”"],
  "0.9.55":["Venue note: write it right in the venue under “Venue note” – loading dock, parking, catering … Collapsed to one line"],
  "0.9.54":["New venues from colleagues now appear without reloading – when you return to the app and every 10 minutes"],

@@ -935,3 +935,5 @@ details.more>summary{cursor:pointer;color:var(--muted);font-size:13.5px;font-wei
 .vprods summary::after{content:"";width:7px;height:7px;border-right:2px solid #9fb0c3;border-bottom:2px solid #9fb0c3;transform:rotate(45deg);transition:transform .15s;margin-left:auto}
 .vprods[open] summary::after{transform:rotate(-135deg)}
 .vprods .prods{margin:0;padding:0 10px 10px}
+.vgigs .gigs{margin:0 10px 8px 12px}
+.venue .vbody>.vnote-add{display:flex}
