@@ -239,6 +239,7 @@ const ONBOARD_EN=[
  {i:"camera",t:"Almost done!",d:"Quickly fill in your <b>profile</b> – picture, trade and qualifications. The full guide is always available in the settings."}
 ];
 const CHANGELOG_EN={
+ "0.9.54":["New venues from colleagues now appear without reloading – when you return to the app and every 10 minutes"],
  "0.9.53":["Legal notice (Impressum) added","Fonts now load with the app itself (no longer from Google) – better for privacy"],
  "0.9.52":["Privacy policy in settings and on the login screen","Delete account: settings → at the bottom – removes all your data (backup first if you like)"],
  "0.9.51":["“Many dates at one venue” now looks like normal logging – choose: one production over several days or several productions"],

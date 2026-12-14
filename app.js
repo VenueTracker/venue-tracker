@@ -129,6 +129,13 @@ async function flushOutbox(){
   }finally{flushing=false;countStatus()}
 }
 window.addEventListener("online",()=>{flushOutbox();loadAll()});
+/* Neue Venues ohne Neuladen: beim Zurückkehren in die App (nach ≥ 5 Min.) alles neu holen,
+   solange die App offen ist alle 10 Min. die Venues der Kollegen. Nicht während ein Formular offen ist. */
+let _laAt=Date.now();
+const sheetBusy=()=>{const sh=document.getElementById("sheet");return !!(sh&&sh.classList.contains("on"))};
+document.addEventListener("visibilitychange",()=>{if(document.hidden||!state.user||!navigator.onLine)return;
+  if(Date.now()-_laAt>5*60e3&&!sheetBusy()){_laAt=Date.now();loadAll()}});
+setInterval(()=>{if(state.user&&!document.hidden&&navigator.onLine&&!sheetBusy()){loadCatalog();loadReview(true)}},10*60e3);
 window.addEventListener("offline",countStatus);
 
 async function fetchAll(kind){
@@ -224,7 +231,7 @@ async function loadAll(){
     await flushOutbox();
     const [p,v]=await Promise.all([fetchAll("places"),fetchAll("venues")]);
     state.places=p;state.venues=v;window._dataLoaded=true;cacheSave();renderAll();countStatus();
-    loadCatalog();loadDirectory();loadReview();
+    _laAt=Date.now();loadCatalog();loadDirectory();loadReview();
   }catch(e){console.warn(e);setStatus(/permission|denied|42501/i.test((e&&(e.message||e.code))||"")?"Keine Datenbank-Rechte – siehe Chat-Anleitung":"Server nicht erreichbar – zeige gespeicherte Daten",true)}
 }
 
@@ -2203,8 +2210,9 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if
 document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle("on",b.dataset.lang===LANG));
 
 /* ---------- Version & Neuigkeiten ---------- */
-const APP_VERSION="0.9.53";
+const APP_VERSION="0.9.54";
 const CHANGELOG=[
+ {v:"0.9.54",d:"14.12.2026",items:["Neue Venues von Kollegen erscheinen jetzt auch ohne Neuladen – beim Zurückkehren in die App und alle 10 Minuten"]},
  {v:"0.9.53",d:"14.12.2026",items:["Impressum ergänzt","Schriften werden jetzt direkt mit der App geladen (nicht mehr von Google) – besser für den Datenschutz"]},
  {v:"0.9.52",d:"14.12.2026",items:["Datenschutzerklärung in den Einstellungen und beim Anmelden","Konto löschen: Einstellungen → ganz unten – entfernt alle deine Daten (vorher Backup möglich)"]},
  {v:"0.9.51",d:"13.12.2026",items:["„Viele Termine in einer Halle“ sieht jetzt aus wie das normale Eintragen – du wählst: eine Produktion über mehrere Tage oder mehrere Produktionen"]},
