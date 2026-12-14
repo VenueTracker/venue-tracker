@@ -218,13 +218,13 @@ async function tpSheetLines(file){
 }
 /* nur Show-Tage behalten, Arbeitstage ohne Show und freie Tage weglassen */
 // klar kein Show-Tag (gilt auch, wenn in der Zeile irgendwo „Show“ steht – oft ist das nur die verrutschte Spalte)
-const TP_SKIP=/\b(notiz|holiday|bank holiday|feiertag|reformation ?day|reformationstag|day ?off|off ?day|days? off|dark day|freier tag|frei|ruhetag|off|travel(day)?|travel home|reise(tag)?|rückreise|ruckreise|heimreise|heimfahrt|fahrt(tag)?|flug|flight|fly|flies)\b/i;
+const TP_SKIP=/\b(notiz|vacation|urlaub|ferien|rosenmontag|ostermontag|pfingstmontag|karfreitag|holiday|bank holiday|feiertag|reformation ?day|reformationstag|day ?off|off ?day|days? off|dark day|freier tag|frei|ruhetag|off|travel(day)?|travel home|reise(tag)?|rückreise|ruckreise|heimreise|heimfahrt|fahrt(tag)?|flug|flight|fly|flies)\b/i;
 // Arbeitstage ohne Show – außer es steht ausdrücklich „Show“ dabei („Anreise + Show“, „Load In 10:00 | Show 20:00“)
-const TP_WORK=/\b(production|pre ?rigging|rigging|get-?\s?in|option|anreise|abreise|aufbau|abbau|load ?in|load ?out|loadout|probe|proben|rehearsals?|band reh|reh|prep|pre-?production|production day|produktionstag|crew arrival|arrivals?|departures?)\b/i;
+const TP_WORK=/\b(production|pre ?rigging|rigging|get-?\s?in|option|set ?up|setup|dress( rehearsal)?|tech(nical)? rehearsal|load[ -]?(in|out)|anreise|abreise|aufbau|abbau|load ?in|load ?out|loadout|probe|proben|rehearsals?|band reh|reh|prep|pre-?production|production day|produktionstag|crew arrival|arrivals?|departures?)\b/i;
 // Zeilen, die nie Termine sind: Kopf/Fuß der Seite, Rechnungsposten
 const TP_NOISE=/\b(stand|erstellt|gedruckt|printed|updated|as of|seite|page|abschlag|rechnung|summe|gesamt|total|zwischensumme|invoice|iban|ust|tel|fax)\b/i;
 // steht ausdrücklich „Show“/„Konzert“ in der Zeile, ist es ein Show-Tag – auch wenn daneben „Load In 10:00“ oder „Anreise“ steht
-const TP_SHOW=/\b(show(\s*day)?|konzert|concert|gig|vorstellung|auftritt)\b|#\s?\d{1,2}\b/i;
+const TP_SHOW=/\b(show(\s*day)?|konzert|concert|gig|vorstellung|auftritt|premiere|preview|opening night|press night|derniere|dernière)\b|#\s?\d{1,2}\b/i;
 const TP_CANCEL=/\b(cancel+ed|abgesagt|entfällt|verschoben|postponed|tbc|tba)\b/i;
 const tpYear=()=>+(document.getElementById("impYear")||{}).value||new Date().getFullYear();
 function tpFilter(lines){
@@ -236,21 +236,28 @@ function tpFilter(lines){
     const at=raw.indexOf(d.raw);if(at>28)continue;                               // Datum muss vorne stehen („Tourplan … \\ 08.09.2026“ ist kein Termin)
     if(TP_NOISE.test(raw.slice(0,at+d.raw.length+20))&&!TP_SHOW.test(raw))continue;  // „Stand: 08.09.2026“, „Abschlag 1/2“
     const isShow=TP_SHOW.test(raw)&&!/\bno\s*show\b/i.test(raw);
-    if(TP_CANCEL.test(raw)||TP_SKIP.test(raw)||(!isShow&&TP_WORK.test(raw))){skipped.push(raw);continue}
+    // „TBA/TBC“ heißt bei einer Show meist nur „Uhrzeit noch offen“ – nur ohne Show-Hinweis überspringen
+    if(/\b(cancel+ed|abgesagt|entfällt|verschoben|postponed)\b/i.test(raw)||(!isShow&&/\b(tba|tbc)\b/i.test(raw))||TP_SKIP.test(raw)||(!isShow&&TP_WORK.test(raw))){skipped.push(raw);continue}
     // Spalten „Show“, „Show Day“, Uhrzeiten und reine Zahlen (z. B. Tagessatz) gehören nicht zum Hallennamen
     // Notiz vor „STADT | HALLE“ wegschneiden: „Start am 05.10. ab 3:00 Uhr … KÖLN | LANXESS ARENA #1“
     let r0=raw;{const di=r0.indexOf(d.raw)+d.raw.length;const head=r0.slice(0,di),rest=r0.slice(di);const pi=rest.indexOf("|",rest.search(/[^\s|]/));
-      if(pi>0){const before=rest.slice(0,pi);if(/[.!?:]\s|\b(uhr|ab|am|um)\b/i.test(before)){const m=before.match(/((?:\p{Lu}[\p{Lu}\-.]+\s?){1,3})\s*$/u)||before.match(/((?:\p{Lu}[\p{Lu}\p{Ll}\-.]*\s?){1,2})\s*$/u);
+      if(pi>0){const before=rest.slice(0,pi);if(/[.!?]\s|\d{1,2}[:.]\d{2}|\buhr\b/i.test(before)){const m=before.match(/((?:\p{Lu}[\p{Lu}\-.]+\s?){1,3})\s*$/u)||before.match(/((?:\p{Lu}[\p{Lu}\p{Ll}\-.]*\s?){1,2})\s*$/u);
         if(m)r0=head+" | "+m[1].trim()+" "+rest.slice(pi)}}}
     r0=r0.replace(/\s*#\s?\d{1,2}\b/g,"");
     let l=r0.replace(/(\|\s*)?\b(show\s*day|show|konzert|concert)[.:]?\s*$/i,"").replace(/\s*\|\s*$/,"").trim();
+    const hasDate=c=>c.includes(d.raw);                                          // die Spalte mit dem Datum bleibt immer
     l=l.split(/\s*\|\s*/)
-      .filter((c,i)=>!i||!/^(show\s*day|show|konzert|concert|gig|[\d.,:\s€%h-]+|(load ?in|doors|einlass|beginn|start|show)\s*:?\s*\d{1,2}[:.]\d{2}.*)[.:]?$/i.test(c))
-      .filter((c,i)=>!i||!/^(hotel|übernachtung|ubernachtung|accommodation|nightliner|bus|crew ?call|catering|notes?|info|kontakt|contact|tel|phone)\b/i.test(c))
-      .filter((c,i)=>!i||!(c.length<=30&&TP_SHOW.test(c)&&TP_WORK.test(c)))
+      .map(c=>hasDate(c)?c:c.replace(/^(\d{1,2}\s+)+(?=\p{L})/u,""))                    // Wochen-/Shownummer vor dem Wochentag („4 Sat“)
+      .filter(c=>hasDate(c)||!/^(show\s*day|show|konzert|concert|gig|[\d.,:\s€%h+()-]+|(load[ -]?in|doors|einlass|beginn|start|show)\s*:?\s*\d{1,2}[:.]\d{2}.*)[.:]?$/i.test(c))   // Zahlen, Uhrzeiten („15:00 + 19:30“)
+      .filter(c=>hasDate(c)||!/^(hotel|übernachtung|ubernachtung|accommodation|nightliner|bus|crew ?call|catering|notes?|info|kontakt|contact|tel|phone)\b/i.test(c))
+      .filter(c=>hasDate(c)||!(c.length<=30&&TP_SHOW.test(c)&&TP_WORK.test(c)))
+      .filter(c=>hasDate(c)||!(isShow&&c.length<=30&&TP_WORK.test(c)))                 // Hinweise wie „One Day Load-in“ an Show-Tagen
+      .filter(c=>hasDate(c)||!/^(preview|premiere|opening night|press night|derniere|dernière|show)$/i.test(c))   // reine „Art“-Spalte
       .filter((c,i,a)=>!i||c.toLowerCase()!==a[i-1].toLowerCase())                // doppelte Nachbarspalten („Wien | Wien“) nur einmal
       .join(" | ");
-    l=l.replace(/\s*\|\s*[A-Z]{2,3}\s*$/,"").replace(/[-–]\s*$/,"").trim();         // Bundesland-Kürzel („| NDS“) und Silbentrennung am Ende
+    // Bundesland-/Länderkürzel am Ende („| NDS“) weg – aber nur, wenn danach noch Stadt UND Halle bleiben („Hamburg | BCA“ ist eine Halle)
+    {const st=l.replace(/\s*\|\s*[A-Z]{2,3}\s*$/,"");if(st!==l&&st.split("|").map(c=>c.replace(d.raw," ").trim()).filter(c=>!/^\s*(\d+\s+)*(montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonntag|monday|tuesday|wednesday|thursday|friday|saturday|sunday|mo|di|mi|do|fr|sa|so|mon|tue|wed|thu|fri|sat|sun)\.?\s*$/i.test(c)&&c.replace(/[^\p{L}]/gu,"").length>=3).length>=2)l=st}
+    l=l.replace(/[-–]\s*$/,"").trim();         // Bundesland-Kürzel („| NDS“) und Silbentrennung am Ende
     // Zeilen, in denen nach dem Datum nichts mehr steht (z. B. nur „Travel“-Spalte leer), weglassen
     const restTxt=l.replace(d.raw," ").replace(/\b(montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonntag|monday|tuesday|wednesday|thursday|friday|saturday|sunday|mo|di|mi|do|fr|sa|so|mon|tue|tues|wed|thu|thur|thurs|fri|sat|sun)\b\.?/gi," ");
     if(restTxt.replace(/[\d.\/\-\s|,:]/g,"").length<3){skipped.push(raw);continue}

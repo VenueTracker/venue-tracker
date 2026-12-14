@@ -1598,9 +1598,12 @@ function parseDateIn(line,defYear,fmt){
     d=mdy?ok(y,a1,a2):ok(y,a2,a1);if(d)return {date:d,raw:m[0],src:L};
   }
   // 5. Dezember 2026 / 5 Dec 2026 / 5 December, 2026
-  if((m=L.match(/\b(\d{1,2})\.?\s*([A-Za-zÄäéû]{3,10})\.?,?\s*(\d{4}|'?\d{2}(?![\d:.]))?(?![\d:])/))&&mon(m[2])&&(d=ok(m[3]?fy(m[3].replace("'","")):defYear,mon(m[2]),m[1])))return {date:d,raw:m[0],src:L};
+  // (alle Treffer prüfen: „2 Tue | 25-Apr-23“ – das erste „2 Tue“ ist kein Datum)
+  for(const m of L.matchAll(/\b(\d{1,2})(?:[-\/]|\.?\s*)([A-Za-zÄäéû]{3,10})\.?(?:[-\/]|,?\s*)(\d{4}|'?\d{2}(?![\d:.]))?(?![\d:])/g))
+    if(mon(m[2])&&(d=ok(m[3]?fy(m[3].replace("'","")):defYear,mon(m[2]),m[1])))return {date:d,raw:m[0].replace(/[\s,]+$/,""),src:L};
   // Dec 5, 2026 / December 5 2026 / Dec. 5 / Sat, Dec 5
-  if((m=L.match(/\b([A-Za-zÄäéû]{3,10})\.?\s+(\d{1,2})(?!\d|:|\.\d)(?:,?\s*(\d{4}|'\d{2}))?/))&&mon(m[1])&&(d=ok(m[3]?fy(m[3].replace("'","")):defYear,mon(m[1]),m[2])))return {date:d,raw:m[0],src:L};
+  for(const m of L.matchAll(/\b([A-Za-zÄäéû]{3,10})\.?\s+(\d{1,2})(?!\d|:|\.\d)(?:,?\s*(\d{4}|'\d{2}))?/g))
+    if(mon(m[1])&&(d=ok(m[3]?fy(m[3].replace("'","")):defYear,mon(m[1]),m[2])))return {date:d,raw:m[0],src:L};
   // 5.12. (ohne Jahr)
   if((m=L.match(/\b(\d{1,2})\.(\d{1,2})\.(?!\d)/))&&(d=ok(defYear,m[2],m[1])))return {date:d,raw:m[0],src:L};
   return null;
@@ -2237,8 +2240,9 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if
 document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle("on",b.dataset.lang===LANG));
 
 /* ---------- Version & Neuigkeiten ---------- */
-const APP_VERSION="0.9.58";
+const APP_VERSION="0.9.59";
 const CHANGELOG=[
+ {v:"0.9.59",d:"14.12.2026",items:["Tourplan einlesen: Daten wie „17-Apr-23“, Pläne mit Wochentag vor dem Datum, Wochen-/Shownummern, Musical-Pläne (Preview, Premiere, One Day Load-in) und Feiertage werden jetzt richtig erkannt"]},
  {v:"0.9.58",d:"14.12.2026",items:["Venue noch aufgeräumter: Notiz oben, darunter „Vergangene Produktionen“, „Einsätze“ und „Einsatz eintragen“ zum Aufklappen"]},
  {v:"0.9.56",d:"14.12.2026",items:["Venues übersichtlicher: die Produktionen einer Halle sind unter „Vergangene Produktionen“ zugeklappt"]},
  {v:"0.9.55",d:"14.12.2026",items:["Notiz zur Venue: direkt in der Venue unter „Notiz zur Venue“ schreiben – Ladezone, Parken, Catering … Zugeklappt nur eine Zeile"]},
