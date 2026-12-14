@@ -937,3 +937,9 @@ details.more>summary{cursor:pointer;color:var(--muted);font-size:13.5px;font-wei
 .vprods .prods{margin:0;padding:0 10px 10px}
 .vgigs .gigs{margin:0 10px 8px 12px}
 .venue .vbody>.vnote-add{display:flex}
+.vadd{background:rgba(123,63,209,.16);border-color:rgba(160,110,240,.45)}
+.vadd>summary{color:#fff;font-weight:700}
+.vadd>summary svg{opacity:1}
+.vadd[open]>summary{border-bottom:1px solid rgba(160,110,240,.25)}
+.vadd .addgig{padding:10px;margin:0;border:0;background:none}
+.vactions{display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 2px}

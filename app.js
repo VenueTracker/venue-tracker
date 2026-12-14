@@ -785,13 +785,14 @@ function venueBodyInner(v){
   return `      ${venueNoteHtml(v)}
       ${prodChips?`<details class="vprods" data-vbk="${v.id}:p"${op("p")}><summary>${ic("ticket")}<span>Vergangene Produktionen</span><b>${np}</b></summary><div class="prods">${prodChips}</div></details>`:""}
       ${gigs.length?`<details class="vprods vgigs" data-vbk="${v.id}:g"${op("g")}><summary>${ic("clock")}<span>Einsätze</span><b>${gigs.length}</b></summary><ul class="gigs">${gigs.map(g=>`<li><span class="d">${g.date?fmtDate(g.date):"–"}</span><span class="p">${esc(g.production||"–")}${g.note?`<small>${esc(g.note)}</small>`:""}${crewText(g)?`<small class="crew">${ic("users")} ${esc(crewText(g))}</small>`:""}</span><button data-act="gigEdit" data-id="${v.id}" data-gid="${g.id}" aria-label="Einsatz bearbeiten" title="Datum, Halle oder Produktion ändern">${ic("edit")}</button><button data-act="editCrew" data-id="${v.id}" data-gid="${g.id}" aria-label="Kollegen bearbeiten" title="Kollegen hinzufügen">${ic("users")}</button><button data-act="delGig" data-id="${v.id}" data-gid="${g.id}" aria-label="Einsatz löschen">✕</button></li>`).join("")}</ul></details>`:`<div class="meta" style="color:var(--muted);font-size:13px">Noch keine Einsätze eingetragen.</div>`}
+      <details class="vprods vadd" data-vbk="${v.id}:a"${op("a")||(gigs.length?"":" open")}><summary>${ic("plus")}<span>Einsatz eintragen</span></summary>
       <div class="addgig" data-vid="${v.id}">
         <div class="row"><input class="in" type="date" data-f="date" value="${today()}" title="Datum"><input class="in" type="date" data-f="date2" title="bis (mehrere Tage, optional)"></div><div class="dinfo" data-f="dinfo"></div>${prodFieldHtml('data-f="production"',"single","")}${acceptedFriends().length?`<div class="crewlbl">${ic("users")} Mit dabei</div>${crewFieldHtml()}`:""}
         <input class="in" data-f="note" placeholder="Notiz (optional)" style="margin-top:6px">
-        <div class="actions"><button class="btn v" data-act="addGig" data-id="${v.id}">+ Einsatz eintragen</button><button class="btn" data-act="multiGig" data-id="${v.id}">${ic("inbox")} Mehrere Termine</button>
-        <a class="btn" href="${esc(mapsLink(v.name,v.address,v.city,v.country))}" target="_blank" rel="noopener">↗ Maps</a>
-        <button class="btn" data-act="editVenue" data-id="${v.id}">Bearbeiten</button><button class="btn danger" data-act="delVenue" data-id="${v.id}">Löschen</button></div>
-      </div>`;
+        <div class="actions"><button class="btn v" data-act="addGig" data-id="${v.id}">✓ Einsatz speichern</button><button class="btn" data-act="multiGig" data-id="${v.id}">${ic("inbox")} Mehrere Termine</button></div>
+      </div></details>
+      <div class="actions vactions"><a class="btn sm" href="${esc(mapsLink(v.name,v.address,v.city,v.country))}" target="_blank" rel="noopener">↗ Maps</a>
+        <button class="btn sm" data-act="editVenue" data-id="${v.id}">Bearbeiten</button><button class="btn sm danger" data-act="delVenue" data-id="${v.id}">Löschen</button></div>`;
 }
 // beim Aufklappen füllen (Venue-Liste, Stadt- und Länderansicht)
 document.addEventListener("toggle",e=>{const d=e.target;if(!d.matches||!d.matches("details.venue")||!d.open)return;
@@ -2236,9 +2237,9 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if
 document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle("on",b.dataset.lang===LANG));
 
 /* ---------- Version & Neuigkeiten ---------- */
-const APP_VERSION="0.9.57";
+const APP_VERSION="0.9.58";
 const CHANGELOG=[
- {v:"0.9.57",d:"14.12.2026",items:["Venue noch aufgeräumter: Notiz oben, darunter „Vergangene Produktionen“ und „Einsätze“ zum Aufklappen"]},
+ {v:"0.9.58",d:"14.12.2026",items:["Venue noch aufgeräumter: Notiz oben, darunter „Vergangene Produktionen“, „Einsätze“ und „Einsatz eintragen“ zum Aufklappen"]},
  {v:"0.9.56",d:"14.12.2026",items:["Venues übersichtlicher: die Produktionen einer Halle sind unter „Vergangene Produktionen“ zugeklappt"]},
  {v:"0.9.55",d:"14.12.2026",items:["Notiz zur Venue: direkt in der Venue unter „Notiz zur Venue“ schreiben – Ladezone, Parken, Catering … Zugeklappt nur eine Zeile"]},
  {v:"0.9.54",d:"14.12.2026",items:["Neue Venues von Kollegen erscheinen jetzt auch ohne Neuladen – beim Zurückkehren in die App und alle 10 Minuten"]},
