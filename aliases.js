@@ -2,6 +2,8 @@
 /* Venue Tracker – frühere Namen von Hallen (für Suche & Import alter Tourdaten).
    c = Stadt, n = heutiger Name, a = frühere/andere Namen */
 const VENUE_ALIASES=[
+ {c:"Nürnberg",n:"Meistersingerhalle",a:["MSH","Meistersingerhalle Nürnberg"]},
+ {c:"Halle (Saale)",n:"Georg-Friedrich-Händel-Halle",a:["GFH-Halle","GFH","Händel-Halle","Händelhalle"]},
  {c:"Wetzlar",n:"Buderus Arena",a:["Rittal Arena","Rittal Arena Wetzlar","Mittelhessen-Arena"]},
  {c:"Würzburg",n:"Congress Centrum Würzburg",a:["CCW","CC Würzburg","Kongresszentrum Würzburg"]},
  {c:"Erfurt",n:"Messe Erfurt",a:["Messehalle Erfurt","Messehalle","Thüringenhalle Messe"]},
@@ -13,7 +15,7 @@ const VENUE_ALIASES=[
  {c:"Berlin",n:"Theater am Potsdamer Platz",a:["Stage Theater am Potsdamer Platz","Musical Theater Berlin","Theater am Marlene-Dietrich-Platz"]},
  {c:"Berlin",n:"Estrel Berlin",a:["Estrel Festival Center","Estrel Convention Center"]},
  {c:"Berlin",n:"Columbiahalle",a:["Columbia Halle","C-Halle"]},
- {c:"Hamburg",n:"Barclays Arena",a:["Barclaycard Arena","O2 World Hamburg","O2 World","Color Line Arena","Arena Hamburg"]},
+ {c:"Hamburg",n:"Barclays Arena",a:["BCA","Barclaycard Arena","O2 World Hamburg","O2 World","Color Line Arena","Arena Hamburg"]},
  {c:"Hamburg",n:"Inselpark Arena",a:["edel-optics.de Arena","edel-optics Arena","Edel Optics Arena","Wilhelmsburg Arena"]},
  {c:"Hamburg",n:"Mehr! Theater am Großmarkt",a:["Mehr Theater","Theater am Großmarkt"]},
  {c:"Hamburg",n:"Volksparkstadion",a:["Imtech Arena","HSH Nordbank Arena","AOL Arena"]},
@@ -73,6 +75,8 @@ const VENUE_ALIASES=[
  {c:"Rosenheim",n:"KU'KO",a:["Kultur- und Kongresszentrum Rosenheim","KUKO"]},
  {c:"Fulda",n:"Esperanto Kongress- und Kulturzentrum",a:["Esperanto","Esperanto Fulda"]},
  {c:"Wien",n:"Wiener Stadthalle",a:["Stadthalle Wien"]},
+ {c:"Wien",n:"Wiener Stadthalle D",a:["Wiener Stadthalle - Halle D","Wiener Stadthalle Halle D","Stadthalle Wien Halle D","Stadthalle D"]},
+ {c:"Wien",n:"Wiener Stadthalle F",a:["Wiener Stadthalle - Halle F","Wiener Stadthalle Halle F","Stadthalle Wien Halle F","Stadthalle F"]},
  {c:"Wien",n:"Gasometer",a:["Raiffeisen Halle","BA-CA Halle","Bank Austria Halle","Planet.tt Bank Austria Halle"]},
  {c:"Wien",n:"Ernst-Happel-Stadion",a:["Praterstadion"]},
  {c:"Linz",n:"TipsArena",a:["Intersport Arena"]},
