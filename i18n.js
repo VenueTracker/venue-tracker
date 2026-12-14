@@ -239,6 +239,7 @@ const ONBOARD_EN=[
  {i:"camera",t:"Almost done!",d:"Quickly fill in your <b>profile</b> – picture, trade and qualifications. The full guide is always available in the settings."}
 ];
 const CHANGELOG_EN={
+ "0.9.60":["Preparing the move to the new address venuetracker.de: notice in the app, automatic forwarding, nothing gets lost"],
  "0.9.59":["Read tour plan: dates like “17-Apr-23”, plans with the weekday before the date, week/show numbers, theatre plans (preview, premiere, one-day load-in) and holidays are now recognised correctly"],
  "0.9.58":["Tidier venue view: note on top, then “Past productions”, “Shows” and “Log a show” to expand"],
  "0.9.56":["Tidier venues: a venue's productions are collapsed under “Past productions”"],

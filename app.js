@@ -2094,6 +2094,7 @@ function openDeleteAccount(){
 if(/[?&]deleted=1/.test(location.search)){history.replaceState(null,"",location.pathname);setTimeout(()=>toast(typeof LANG!=="undefined"&&LANG==="en"?"Your account and all your data have been deleted.":"Dein Konto und alle deine Daten wurden gelöscht."),600)}
 
 /* ---------- Login ---------- */
+const MOVED_IN=/[?&]moved=1/.test(location.search); // vor dem Einladungs-Code lesen, der die Adresse aufräumt
 /* ---------- Einladungslinks ---------- */
 // ?invite=CODE in der Adresse merken (auch über Registrierung & E-Mail-Bestätigung hinweg)
 (function(){const q=new URLSearchParams(location.search);const c=q.get("invite");
@@ -2240,8 +2241,9 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if
 document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle("on",b.dataset.lang===LANG));
 
 /* ---------- Version & Neuigkeiten ---------- */
-const APP_VERSION="0.9.59";
+const APP_VERSION="0.9.60";
 const CHANGELOG=[
+ {v:"0.9.60",d:"14.12.2026",items:["Vorbereitung für den Umzug auf die neue Adresse venuetracker.de: Hinweis in der App, automatische Weiterleitung, nichts geht verloren"]},
  {v:"0.9.59",d:"14.12.2026",items:["Tourplan einlesen: Daten wie „17-Apr-23“, Pläne mit Wochentag vor dem Datum, Wochen-/Shownummern, Musical-Pläne (Preview, Premiere, One Day Load-in) und Feiertage werden jetzt richtig erkannt"]},
  {v:"0.9.58",d:"14.12.2026",items:["Venue noch aufgeräumter: Notiz oben, darunter „Vergangene Produktionen“, „Einsätze“ und „Einsatz eintragen“ zum Aufklappen"]},
  {v:"0.9.56",d:"14.12.2026",items:["Venues übersichtlicher: die Produktionen einer Halle sind unter „Vergangene Produktionen“ zugeklappt"]},
@@ -2775,7 +2777,7 @@ async function onSession(session){
   if(session&&session.user){
     const first=!state.user||state.user.id!==session.user.id;
     state.user=session.user;$("#auth").classList.remove("on");renderUname();
-    if(first){state.places=[];state.venues=[];loadAll();ensureUsername();loadFriends().then(handleInvite);loadNotes();loadMyProfile();maybeOnboard();if(typeof maybeWhatsNew==="function")maybeWhatsNew();if(typeof maybePlusInfo==="function")maybePlusInfo();if(typeof maybeAdminMsg==="function")maybeAdminMsg();if(typeof maybeRecapPopup==="function")maybeRecapPopup()}
+    if(first){state.places=[];state.venues=[];loadAll();ensureUsername();loadFriends().then(handleInvite);loadNotes();loadMyProfile();maybeOnboard();if(typeof maybeWhatsNew==="function")maybeWhatsNew();if(typeof maybePlusInfo==="function")maybePlusInfo();if(typeof maybeAdminMsg==="function")maybeAdminMsg();if(typeof maybeRecapPopup==="function")maybeRecapPopup();maybeMovedWelcome()}
   }else{state.user=null;renderUname();renderAuth();
     if(lsGet("vt-invite",null)&&!inviter)resolvePendingInvite().then(i=>{if(i&&!state.user){authMode="signup";renderAuth()}});}
 }
@@ -2790,8 +2792,56 @@ function renderAll(){renderMap();renderLegend();renderCatFilter();renderPlaces()
 /* ---------- Start ---------- */
 initMap();
 renderAll();
-sb.auth.getSession().then(({data})=>onSession(data.session));
+sb.auth.getSession().then(({data})=>onSession(data.session)).then(()=>moveCheck());
 if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}))}
+
+/* ---------- Umzug auf venuetracker.de ----------
+   Alte Adresse (github.io): sobald venuetracker.de per HTTPS erreichbar ist, erst offline gespeicherte
+   Einträge hochladen, dann weiterleiten. Vorher einmalig ein Hinweis, dass der Umzug kommt.
+   Neue Adresse: Willkommens-Hinweis (neu anmelden, App neu zum Home-Bildschirm hinzufügen). */
+const NEW_ORIGIN="https://venuetracker.de";
+const ON_OLD_HOST=/\.github\.io$/i.test(location.hostname);
+const mvEn=()=>typeof LANG!=="undefined"&&LANG==="en";
+// Nur weiterleiten, wenn dort wirklich diese App läuft (nicht etwa eine Park- oder Fehlerseite des Domain-Anbieters)
+async function moveProbe(){try{const r=await fetch(NEW_ORIGIN+"/manifest.webmanifest?p="+Date.now(),{cache:"no-store"});
+  if(!r.ok||new URL(r.url).origin!==NEW_ORIGIN)return false;const m=await r.json();return m&&m.name==="Venue Tracker"&&m.start_url==="./"}catch(_){return false}}
+const homeHowto=()=>mvEn()
+  ?`<ul class="mvlist"><li><b>iPhone:</b> in Safari tap <b>Share → Add to Home Screen</b></li><li><b>Android:</b> Chrome menu <b>⋮ → Install app</b></li></ul><p class="hint">You can delete the old icon afterwards.</p>`
+  :`<ul class="mvlist"><li><b>iPhone:</b> in Safari auf <b>Teilen → Zum Home-Bildschirm</b></li><li><b>Android:</b> im Chrome-Menü <b>⋮ → App installieren</b></li></ul><p class="hint">Das alte Symbol kannst du danach löschen.</p>`;
+function mvSheet(title,html){const go=()=>{if(sheetBusy()){setTimeout(go,4000);return}openSheet(title,html+`<div class="formbtns"><button class="btn v" type="button" onclick="closeSheet()">${mvEn()?"Got it":"Alles klar"}</button></div>`,"info")};setTimeout(go,2500)}
+let _mvBusy=false,_mvAt=0;
+async function moveCheck(){
+  if(!ON_OLD_HOST||_mvBusy)return;_mvBusy=true;_mvAt=Date.now();
+  try{
+    if(await moveProbe()){
+      const ov=document.createElement("div");ov.className="mvover";
+      ov.innerHTML=`<div><b>${mvEn()?"Venue Tracker has moved":"Venue Tracker ist umgezogen"}</b><span>${mvEn()?"Saving your entries and switching to":"Deine Einträge werden gesichert, gleich geht's weiter auf"} venuetracker.de …</span></div>`;
+      document.body.appendChild(ov);
+      if(state.user){await Promise.race([flushOutbox(),new Promise(r=>setTimeout(r,10000))]);
+        if(lsGet(outboxKey(),[]).length){ // offline: nichts verlieren, auf Netz warten
+          ov.querySelector("span").textContent=mvEn()?"You have entries that aren't uploaded yet. As soon as you're online again, they'll be saved and you'll be forwarded.":"Du hast noch Einträge, die nicht hochgeladen sind. Sobald du wieder Netz hast, werden sie gespeichert und du wirst weitergeleitet.";
+          window.addEventListener("online",()=>{ov.remove();_mvBusy=false;moveCheck()},{once:true});return}}
+      const inv=lsGet("vt-invite",null);
+      location.replace(NEW_ORIGIN+"/?moved=1"+(inv?"&invite="+encodeURIComponent(inv):""));return;
+    }
+    if(state.user&&!lsGet("vt-move-info",null)){lsSet("vt-move-info",1);
+      mvSheet(mvEn()?"We're moving":"Wir ziehen um",mvEn()
+        ?`<p>Venue Tracker is getting its own address: <b>venuetracker.de</b>. In a few days you'll be forwarded automatically – nothing gets lost.</p><p>After that, please <b>log in once</b> and add the app to your home screen again:</p>`+homeHowto()
+        :`<p>Venue Tracker bekommt eine eigene Adresse: <b>venuetracker.de</b>. In ein paar Tagen wirst du automatisch weitergeleitet – es geht nichts verloren.</p><p>Danach bitte <b>einmal neu anmelden</b> und die App neu zum Home-Bildschirm hinzufügen:</p>`+homeHowto())}
+  }finally{if(!document.querySelector(".mvover"))_mvBusy=false}
+}
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&ON_OLD_HOST&&Date.now()-_mvAt>30*60000)moveCheck()});
+if(MOVED_IN){lsSet("vt-moved-welcome",1);
+  const q=new URLSearchParams(location.search);q.delete("moved");history.replaceState(null,"",location.pathname+(q.toString()?"?"+q:""))}
+(function(){const el=document.getElementById("authMoved");if(el&&lsGet("vt-moved-welcome",null))el.innerHTML=mvEn()
+  ?"<b>Welcome to venuetracker.de!</b> Venue Tracker has a new address. Please log in once – all your data is still here."
+  :"<b>Willkommen auf venuetracker.de!</b> Venue Tracker hat eine neue Adresse. Bitte melde dich einmal neu an – deine Daten sind alle noch da."})();
+function maybeMovedWelcome(){if(!lsGet("vt-moved-welcome",null))return;try{localStorage.removeItem("vt-moved-welcome")}catch(_){}
+  const el=document.getElementById("authMoved");if(el)el.innerHTML="";
+  if(matchMedia("(display-mode: standalone)").matches||navigator.standalone)return;
+  mvSheet(mvEn()?"Welcome to venuetracker.de":"Willkommen auf venuetracker.de",(mvEn()
+    ?`<p>Done – you're on the new address. Please add the app to your home screen once more so it opens as an app again:</p>`
+    :`<p>Geschafft – du bist auf der neuen Adresse. Füg die App bitte noch einmal zum Home-Bildschirm hinzu, damit sie wieder als App startet:</p>`)+homeHowto())}
 
 /* ---------- Fehler automatisch an den Admin melden (Feedback-Postfach) ----------
    gedrosselt: höchstens 3 pro Sitzung, jede Meldung höchstens einmal am Tag; Netzwerk- und Fremdfehler werden ignoriert */

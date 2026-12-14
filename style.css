@@ -943,3 +943,8 @@ details.more>summary{cursor:pointer;color:var(--muted);font-size:13.5px;font-wei
 .vadd[open]>summary{border-bottom:1px solid rgba(160,110,240,.25)}
 .vadd .addgig{padding:10px;margin:0;border:0;background:none}
 .vactions{display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 2px}
+/* Umzug auf venuetracker.de */
+.mvover{position:fixed;inset:0;z-index:9999;background:rgba(11,19,28,.94);display:flex;align-items:center;justify-content:center;padding:24px;text-align:center}
+.mvover>div{max-width:340px;display:flex;flex-direction:column;gap:10px;font-size:15px;line-height:1.45;color:var(--ink)}
+.mvover b{font-family:Fraunces,serif;font-size:22px;color:#c9a7ff}
+.mvlist{margin:8px 0 10px;padding-left:20px;line-height:1.6}
