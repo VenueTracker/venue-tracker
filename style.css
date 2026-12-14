@@ -913,3 +913,17 @@ details.more>summary{cursor:pointer;color:var(--muted);font-size:13.5px;font-wei
 .seg.mgmode button{font-size:13px;white-space:normal;line-height:1.2}
 .legalrow{display:flex;justify-content:center;gap:18px;margin-top:14px;font-size:13px}
 .legalrow a,.legalrow .linkbtn{color:#9fb0c3;text-decoration:underline;background:none;border:0;font:inherit;cursor:pointer;padding:0}
+.vnote-add{display:inline-flex;align-items:center;gap:6px;background:none;border:0;color:var(--muted,#9fb0c3);font:inherit;font-size:13px;padding:2px 0 8px;cursor:pointer}
+.vnote-add svg,.vnote summary svg{width:14px;height:14px;flex:none;opacity:.8}
+.vnote{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.07);border-radius:10px;margin:0 0 10px;font-size:13.5px}
+.vnote summary{list-style:none;display:flex;align-items:center;gap:8px;padding:8px 10px;cursor:pointer;color:#cfd8e3}
+.vnote summary::-webkit-details-marker{display:none}
+.vnote summary::after{content:"";margin-left:auto;flex:none;width:7px;height:7px;border-right:2px solid #9fb0c3;border-bottom:2px solid #9fb0c3;transform:rotate(45deg);transition:transform .15s}
+.vnote[open] summary::after{transform:rotate(-135deg)}
+.vnote-prev{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vnote[open] .vnote-prev{display:none}
+.vnote-full{white-space:pre-wrap;padding:0 10px 4px 32px;line-height:1.45}
+.vnote-edit{background:none;border:0;color:#c9a7ff;font:inherit;font-size:12.5px;padding:2px 10px 8px 32px;cursor:pointer}
+.vnote-ed{margin:0 0 10px}.vnote-ed textarea{font-size:14px;min-height:80px}
+.vnote-btns{display:flex;gap:8px;justify-content:flex-end;margin-top:6px}
+.vnote-lbl{display:none;color:#9fb0c3;font-size:12.5px}.vnote[open] .vnote-lbl{display:inline}

@@ -753,13 +753,31 @@ function venueRow(v,inCity){
     <span class="badge v">${s.count}×</span></summary>
     <div class="vbody">${isOpen?venueBodyInner(v):""}</div></details>`;
 }
+/* Notiz zur Venue (Ladezone, Parken, Catering …): zugeklappt nur eine Zeile, ohne Notiz nur ein kleiner Link */
+function venueNoteHtml(v){
+  const n=(v.notes||"").trim();
+  if(!n)return `<button type="button" class="vnote-add" data-act="vnoteEdit" data-id="${v.id}">${ic("edit")} Notiz zur Venue</button>`;
+  const first=n.split("\n")[0];
+  return `<details class="vnote"><summary>${ic("edit")}<span class="vnote-prev">${esc(first)}</span><span class="vnote-lbl">Notiz zur Venue</span></summary>
+    <div class="vnote-full">${esc(n)}</div><button type="button" class="vnote-edit" data-act="vnoteEdit" data-id="${v.id}">Bearbeiten</button></details>`;
+}
+function venueNoteEdit(btn,v){
+  const box=btn.closest(".vnote")||btn;const ed=document.createElement("div");ed.className="vnote-ed";
+  ed.innerHTML=`<textarea class="in" rows="4" placeholder="Ladezone, Parken, Catering, Backstage, Ansprechpartner …">${esc(v.notes||"")}</textarea>
+    <div class="vnote-btns"><button type="button" class="btn sm" data-vn="cancel">Abbrechen</button><button type="button" class="btn sm v" data-vn="save">Speichern</button></div>`;
+  box.replaceWith(ed);const ta=ed.querySelector("textarea");ta.focus();ta.setSelectionRange(ta.value.length,ta.value.length);
+  ed.onclick=async e=>{const b=e.target.closest("[data-vn]");if(!b)return;
+    const cur=state.venues.find(x=>x.id===v.id)||v;
+    if(b.dataset.vn==="save"){const notes=ta.value.trim();if(notes!==(cur.notes||"").trim()){b.disabled=true;try{await save("venues",{...cur,notes});toast(notes?"Notiz gespeichert":"Notiz gelöscht")}catch(_){b.disabled=false;return}}}
+    const nv=state.venues.find(x=>x.id===v.id)||cur;const t=document.createElement("div");t.innerHTML=venueNoteHtml(nv);ed.replaceWith(t.firstElementChild)};
+}
 function venueBodyInner(v){
   const s=venueStats(v);
   const gigs=[...(v.gigs||[])].sort((a,b)=>(b.date||"").localeCompare(a.date||""));
   const prodChips=Object.entries(s.prods).sort((a,b)=>b[1]-a[1]).map(([p,n])=>`<span class="prod">${esc(p)}${n>1?` · ${n}×`:""}</span>`).join("");
   return `      ${prodChips?`<div class="prods">${prodChips}</div>`:""}
+      ${venueNoteHtml(v)}
       ${gigs.length?`<ul class="gigs">${gigs.map(g=>`<li><span class="d">${g.date?fmtDate(g.date):"–"}</span><span class="p">${esc(g.production||"–")}${g.note?`<small>${esc(g.note)}</small>`:""}${crewText(g)?`<small class="crew">${ic("users")} ${esc(crewText(g))}</small>`:""}</span><button data-act="gigEdit" data-id="${v.id}" data-gid="${g.id}" aria-label="Einsatz bearbeiten" title="Datum, Halle oder Produktion ändern">${ic("edit")}</button><button data-act="editCrew" data-id="${v.id}" data-gid="${g.id}" aria-label="Kollegen bearbeiten" title="Kollegen hinzufügen">${ic("users")}</button><button data-act="delGig" data-id="${v.id}" data-gid="${g.id}" aria-label="Einsatz löschen">✕</button></li>`).join("")}</ul>`:`<div class="meta" style="color:var(--muted);font-size:13px">Noch keine Einsätze eingetragen.</div>`}
-      ${v.notes?`<div class="notes" style="font-size:13.5px;margin-top:8px;white-space:pre-wrap">${esc(v.notes)}</div>`:""}
       <div class="addgig" data-vid="${v.id}">
         <div class="row"><input class="in" type="date" data-f="date" value="${today()}" title="Datum"><input class="in" type="date" data-f="date2" title="bis (mehrere Tage, optional)"></div><div class="dinfo" data-f="dinfo"></div>${prodFieldHtml('data-f="production"',"single","")}${acceptedFriends().length?`<div class="crewlbl">${ic("users")} Mit dabei</div>${crewFieldHtml()}`:""}
         <input class="in" data-f="note" placeholder="Notiz (optional)" style="margin-top:6px">
@@ -1098,6 +1116,7 @@ document.addEventListener("click",async e=>{
     $("#stf").onsubmit=async ev=>{ev.preventDefault();const t=$("#stf").t.value.trim();if(!t)return;await setCurrentTour(t);toast("Gute Tour!");openProfile(state.user.id)}}
   else if(act==="editCrew"){openCrewEdit(id,b.dataset.gid,null)}
   else if(act==="gigEdit"){openGigEdit(id,b.dataset.gid)}
+  else if(act==="vnoteEdit"){const v=state.venues.find(x=>x.id===id);if(v)venueNoteEdit(b,v)}
   else if(act==="multiGig"){openMultiGig(id)}
   else if(act==="tourAddShow"){const p=allProductions().find(x=>x.name===b.dataset.p);if(!p)return;
     openVenueForm(null,null,null,{_gdate:p.last?addDays(p.last,1):today(),_gprod:p.name,_kind:"tour",_fixed:true,_crew:[]})}
@@ -2210,8 +2229,9 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if
 document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle("on",b.dataset.lang===LANG));
 
 /* ---------- Version & Neuigkeiten ---------- */
-const APP_VERSION="0.9.54";
+const APP_VERSION="0.9.55";
 const CHANGELOG=[
+ {v:"0.9.55",d:"14.12.2026",items:["Notiz zur Venue: direkt in der Venue unter „Notiz zur Venue“ schreiben – Ladezone, Parken, Catering … Zugeklappt nur eine Zeile"]},
  {v:"0.9.54",d:"14.12.2026",items:["Neue Venues von Kollegen erscheinen jetzt auch ohne Neuladen – beim Zurückkehren in die App und alle 10 Minuten"]},
  {v:"0.9.53",d:"14.12.2026",items:["Impressum ergänzt","Schriften werden jetzt direkt mit der App geladen (nicht mehr von Google) – besser für den Datenschutz"]},
  {v:"0.9.52",d:"14.12.2026",items:["Datenschutzerklärung in den Einstellungen und beim Anmelden","Konto löschen: Einstellungen → ganz unten – entfernt alle deine Daten (vorher Backup möglich)"]},
