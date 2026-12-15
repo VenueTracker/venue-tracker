@@ -150,12 +150,18 @@ async function fetchAll(kind){
 }
 /* ---------- Prüfstatus eigener Venues: neue Venues sehen andere erst nach Freigabe ---------- */
 let venueReview={};
-async function loadReview(quiet){
+let renameOpen={}; // venue_id → gemeldeter neuer Name (noch nicht geprüft)
+async function loadRenames(){try{const {data,error}=await sb.from("venue_renames").select("venue_id,new_name").eq("user_id",state.user.id).eq("status","open");
+  if(error||!data)return;const m={};data.forEach(r=>m[r.venue_id]=r.new_name);const ch=JSON.stringify(m)!==JSON.stringify(renameOpen);renameOpen=m;if(ch&&tab==="venues")renderVenues()}catch(_){}}
+async function loadReview(quiet){loadRenames();
   try{const {data,error}=await sb.from("venues").select("id,approved,rejected").eq("user_id",state.user.id);
     if(error||!data)return;const m={};data.forEach(r=>{if(!r.approved)m[r.id]=r.rejected?"private":"pending"});
     const changed=JSON.stringify(m)!==JSON.stringify(venueReview);venueReview=m;if(changed&&tab==="venues")renderVenues()}catch(_){}
   if(state.user.id===ADMIN_ID&&!quiet){try{const {data}=await sb.rpc("admin_venue_list",{q:""}).select("id").eq("approved",false).eq("rejected",false);
-    const n=(data||[]).length;window._reviewCount=n;if(n&&!window._reviewToast){window._reviewToast=1;toast(`${n} neue Venue${n>1?"s":""} zu prüfen – Einstellungen → Admin: Venues`)}}catch(_){}}
+    const n=(data||[]).length;window._reviewCount=n;if(n&&!window._reviewToast){window._reviewToast=1;toast(`${n} neue Venue${n>1?"s":""} zu prüfen – Einstellungen → Admin: Venues`)}}catch(_){}
+    // gemeldete neue Hallennamen
+    try{const {data,error}=await sb.rpc("admin_rename_list");if(!error){const n=(data||[]).length;window._renameCount=n;
+      if(n&&!window._renameToast){window._renameToast=1;setTimeout(()=>toast(`${n} neue${n>1?"":"r"} Hallenname${n>1?"n":""} gemeldet – Admin: Venues → Neue Namen`),window._reviewToast?4500:0)}}}catch(_){}}
 }
 const reviewTag=v=>venueReview[v.id]==="pending"?`<span class="revtag" title="Andere sehen die Venue erst, wenn sie geprüft ist">wird geprüft · nur für dich</span>`:venueReview[v.id]==="private"?`<span class="revtag bad" role="button" title="Nur du siehst die Venue. Bitte Name, Adresse und Kartenpunkt prüfen – nach dem Speichern wird sie erneut geprüft." onclick="event.preventDefault();event.stopPropagation();openVenueForm(state.venues.find(x=>x.id==='${v.id}'))">${LANG==="en"?"rejected – please check":"abgelehnt – bitte prüfen"} ›</span>`:"";
 /* ---------- Venues der Kollegen (nur Name & Ort, keine Einsätze) ---------- */
@@ -164,7 +170,10 @@ async function loadCatalog(){
   const c=lsGet("vt-catalog-"+state.user.id,null);if(c&&!state.catalog.length){state.catalog=c;renderMap();renderLegend()}
   try{
     const out=[];let from=0;const t0=performance.now();
-    for(;;){const {data,error}=await sb.from("venue_catalog").select("id,mine,name,city,country,address,lat,lng").order("id").range(from,from+999); // ohne feste Reihenfolge fehlen ab 1000 Venues sonst einzelne
+    // „former“ (frühere Namen) gibt es erst nach supabase/venue_rename.sql – sonst ohne laden
+    const sel=()=>"id,mine,name,city,country,address,lat,lng"+(window._catNoFormer?"":",former");
+    for(;;){let {data,error}=await sb.from("venue_catalog").select(sel()).order("id").range(from,from+999); // ohne feste Reihenfolge fehlen ab 1000 Venues sonst einzelne
+      if(error&&!window._catNoFormer&&/former/i.test(error.message||"")){window._catNoFormer=true;({data,error}=await sb.from("venue_catalog").select(sel()).order("id").range(from,from+999))}
       if(error)throw error;out.push(...data);if(data.length<1000)break;from+=1000}
     window._catLoadMs=Math.round(performance.now()-t0);window._catRows=out.length;
     const t1=performance.now();state.catalog=out.filter(x=>!x.mine&&x.lat!=null&&x.name);lsSet("vt-catalog-"+state.user.id,state.catalog);renderMap();renderLegend();
@@ -187,7 +196,9 @@ const LABEL_ZOOM=8; // ab dieser Zoomstufe stehen die Städtenamen dauerhaft da 
 // (zwischengespeichert + Rasterindex statt jeder-gegen-jeden – das war beim Zoomen der teuerste Teil)
 let _ovMemo={key:null,out:[]};
 let altNames=new Map(); // Objekt → weitere Namen am selben Ort (nur für die Suche, wird nie gespeichert)
-const altOf=o=>altNames.get(o)||[];
+const altOf=o=>{const a=altNames.get(o)||[],f=formerOf(o);return f.length?[...a,...f]:a};
+// frühere Namen nach einer bestätigten Umbenennung („Barclaycard Arena“ → „Barclays Arena“)
+const formerOf=o=>{const f=o&&(o.formerNames||o.former);return Array.isArray(f)?f.filter(x=>typeof x==="string"&&x):[]};
 function otherVenues(){
   const vs=state.venues;let sig=vs.length+"|";for(const v of vs)sig+=(v.lat||0).toFixed(4)+(v.name||"").length;
   const key=[sig,state.catalog,state.directory];
@@ -218,9 +229,27 @@ function otherMarker(c){
 function openOtherVenue(c){
   openSheet(c.name,`<div class="cityhead">${esc([c.address,c.city,c.country].filter(Boolean).join(", "))}</div>
     <div class="othernote">${ic("dot","muted")} ${c.src==="dir"?"Hier warst du noch nicht.":"Hier war schon ein Kollege – du noch nicht."}</div>
-    <div class="formbtns"><a class="btn" href="${esc(mapsLink(c.name,c.address,c.city,c.country))}" target="_blank" rel="noopener">↗ Maps</a>${state.user&&state.user.id===ADMIN_ID&&c.src!=="dir"?`<button class="btn" data-act="venueAdmin" data-q="${esc(c.name)}">Admin: bearbeiten</button>`:""}<button class="btn v" data-act="trackOther" data-id="${esc(c.id)}">+ Einsatz hier eintragen</button></div>`,"other");
+    <div class="formbtns"><a class="btn" href="${esc(mapsLink(c.name,c.address,c.city,c.country))}" target="_blank" rel="noopener">↗ Maps</a>${state.user&&state.user.id===ADMIN_ID&&c.src!=="dir"?`<button class="btn" data-act="venueAdmin" data-q="${esc(c.name)}">Admin: bearbeiten</button>`:""}<button class="btn v" data-act="trackOther" data-id="${esc(c.id)}">+ Einsatz hier eintragen</button></div>
+    ${c.src!=="dir"?(renameNote(c.id)||`<button type="button" class="vren-link" data-act="renameOther" data-id="${esc(c.id)}">Halle hat einen neuen Namen?</button>`):""}`,"other");
 }
 
+/* ---------- Halle hat einen neuen Namen → für alle melden, der Admin bestätigt ---------- */
+const renameNote=id=>renameOpen[id]?`<div class="vren">${ic("clock")} Neuer Name gemeldet: <b>„${esc(renameOpen[id])}“</b> – wird geprüft</div>`:"";
+function openRenameVenue(o,back){
+  openSheet("Neuer Name der Halle",`<form id="rnF" autocomplete="off"><p class="hint">Heißt <b>${esc(o.name)}</b>${o.city?` in ${esc(o.city)}`:""} inzwischen anders? Melde den neuen Namen – nach der Prüfung heißt die Halle für <b>alle</b> so. Der alte Name bleibt in der Suche auffindbar, deine Einsätze bleiben, wie sie sind.</p>
+    <label class="f">Neuer Name *</label><input class="in" name="nn" value="${esc(renameOpen[o.id]||"")}" placeholder="z. B. ${esc(o.name)} → neuer Name" maxlength="120" required>
+    <label class="f">Hinweis (optional)</label><input class="in" name="note" maxlength="300" placeholder="z. B. seit Januar 2026, steht auf der Website">
+    <div class="formbtns"><button type="button" class="btn" id="rnBack">Abbrechen</button><button class="btn v" type="submit">Melden</button></div></form>`,"form");
+  $("#rnBack").onclick=()=>back?back():closeSheet();
+  setTimeout(()=>{const i=$("#rnF").nn;if(i&&!i.value)i.focus()},150);
+  $("#rnF").onsubmit=async ev=>{ev.preventDefault();const f=$("#rnF");const nn=f.nn.value.trim().replace(/\s+/g," ");
+    if(nn.length<2){toast("Bitte den neuen Namen eingeben");return}
+    if(norm(nn)===norm(o.name)){toast("Das ist schon der aktuelle Name");return}
+    const b=f.querySelector('[type="submit"]');b.disabled=true;
+    const {error}=await sb.rpc("request_venue_rename",{p_venue_id:o.id,p_new_name:nn,p_note:f.note.value.trim()});
+    if(error){b.disabled=false;toast(/request_venue_rename|function|schema cache/i.test(error.message)?"Diese Funktion ist gleich verfügbar – bitte später noch einmal probieren":error.message);return}
+    renameOpen[o.id]=nn;toast("Danke! Der neue Name wird geprüft.");back?back():closeSheet();if(tab==="venues")renderVenues()};
+}
 async function loadAll(){
   if(!state.user)return;
   const c=lsGet(cacheKey(),null);
@@ -798,7 +827,7 @@ function venueBodyInner(v){
   // Produktionen zugeklappt – bei vielen Shows in einer Halle sonst eine lange Chip-Wand
   const op=k=>vbOpen.has(v.id+":"+k)?" open":"";
   // Reihenfolge: Notiz → Produktionen (zugeklappt) → Einsätze (zugeklappt) → Eintragen
-  return `      ${venueNoteHtml(v)}
+  return `      ${renameNote(v.id)}${venueNoteHtml(v)}
       ${prodChips?`<details class="vprods" data-vbk="${v.id}:p"${op("p")}><summary>${ic("ticket")}<span>Vergangene Produktionen</span><b>${np}</b></summary><div class="prods">${prodChips}</div></details>`:""}
       ${gigs.length?`<details class="vprods vgigs" data-vbk="${v.id}:g"${op("g")}><summary>${ic("clock")}<span>Einsätze</span><b>${gigs.length}</b></summary><ul class="gigs">${gigs.map(g=>`<li><span class="d">${g.date?fmtDate(g.date):"–"}</span><span class="p">${esc(g.production||"–")}${g.note?`<small>${esc(g.note)}</small>`:""}${crewText(g)?`<small class="crew">${ic("users")} ${esc(crewText(g))}</small>`:""}</span><button data-act="gigEdit" data-id="${v.id}" data-gid="${g.id}" aria-label="Einsatz bearbeiten" title="Datum, Halle oder Produktion ändern">${ic("edit")}</button><button data-act="editCrew" data-id="${v.id}" data-gid="${g.id}" aria-label="Kollegen bearbeiten" title="Kollegen hinzufügen">${ic("users")}</button><button data-act="delGig" data-id="${v.id}" data-gid="${g.id}" aria-label="Einsatz löschen">✕</button></li>`).join("")}</ul></details>`:`<div class="meta" style="color:var(--muted);font-size:13px">Noch keine Einsätze eingetragen.</div>`}
       <details class="vprods vadd" data-vbk="${v.id}:a"${op("a")||(gigs.length?"":" open")}><summary>${ic("plus")}<span>Einsatz eintragen</span></summary>
@@ -1093,7 +1122,7 @@ function renderVenues(){
   renderProdPanel();
   if(!all.length){$("#venuesList").innerHTML=`<div class="empty"><b>Noch keine Venues</b>Tippe unten rechts auf das lila <strong>+</strong> – dort trägst du deinen ersten Einsatz ein oder fügst eine ganze vergangene Tour auf einmal ein.<br><br><button class="btn v" onclick="openAddMenu()">+ Jetzt eintragen</button></div>`;return}
   const vs=all.filter(v=>!q||norm([v.name,v.city,v.country,v.notes,...venueAliases(v.name,v.city),...(v.gigs||[]).map(g=>g.production+" "+(g.note||""))].join(" ")).includes(q)
-    ||fzScore(q,[v.name,v.city,v.country,...venueAliases(v.name,v.city)])<Infinity);
+    ||fzScore(q,[v.name,v.city,v.country,...venueAliases(v.name,v.city),...formerOf(v)])<Infinity);
   if(!vs.length){$("#venuesList").innerHTML=`<div class="empty">Nichts gefunden.</div>`;return}
   const byC=new Map();vs.forEach(v=>{if(!byC.has(v.country))byC.set(v.country,[]);byC.get(v.country).push(v)});
   const az=venueSort==="az",cnt=l=>l.reduce((n,v)=>n+(v.gigs||[]).length,0);
@@ -1163,6 +1192,8 @@ document.addEventListener("click",async e=>{
   else if(act==="editProfile"){openProfileEdit()}
   else if(act==="backProfile"){openProfile(state.user.id)}
   else if(act==="deleteAccount")openDeleteAccount();
+  else if(act==="renameOther"){const c=state.catalog.find(x=>x.id===id);if(c)openRenameVenue(c,()=>openOtherVenue(c))}
+  else if(act==="renameOwn"){const v=state.venues.find(x=>x.id===id);if(v)openRenameVenue(v,()=>openVenueForm(v))}
   else if(act==="trackOther"){const c=state.catalog.find(x=>x.id===id);if(c)openTrackForm({kind:"osm",o:{name:c.name,lat:c.lat,lng:c.lng,address:c.address||"",city:c.city||"",country:c.country||"",cat:true},d:0},null)}
   else if(act==="addGig"){
     const box=b.closest(".addgig");const v=state.venues.find(x=>x.id===id);if(!v)return;
@@ -1332,6 +1363,7 @@ function openVenueForm(v,cityPreset,carry,pre){
     openSheet(isNew?(f._fixed?"Show hinzufügen":pre?"Nächster Einsatz":"Neue Venue"):"Venue bearbeiten",`<form id="vf" autocomplete="off">
       ${isNew&&SHOW_PLACES?`<label class="f">Kategorie</label><div class="catpick"><button type="button" data-back>${ic("pin")} Anderer Ort …</button><button type="button" class="on" style="background:var(--venue);border-color:var(--vtext)">${ic("mic")} Venue</button></div>`:""}
       <label class="f">Name der Venue *</label><input class="in" name="name" value="${esc(f.name)}" placeholder="z. B. Olympiahalle" required autocomplete="off"><div class="namesug"></div>
+      ${!isNew?(renameNote(f.id)||`<button type="button" class="vren-link" data-act="renameOwn" data-id="${esc(f.id)}">Halle hat offiziell einen neuen Namen? Für alle melden</button>`):""}
       <div class="row"><div><label class="f">Stadt *</label><input class="in" name="city" list="cityList" value="${esc(f.city)}" placeholder="Stadt" required></div>
       <div><label class="f">Land *</label><input class="in" name="country" value="${esc(f.country)}" placeholder="Land" required></div></div>
       <div class="coord"><span class="st"></span><button type="button" class="btn" data-geo>${ic("search")} Genau finden</button><button type="button" class="btn" data-pick>${ic("pin")} Auf Karte</button></div><div class="georesults"></div>
@@ -2257,8 +2289,9 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if
 document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle("on",b.dataset.lang===LANG));
 
 /* ---------- Version & Neuigkeiten ---------- */
-const APP_VERSION="0.9.62";
+const APP_VERSION="0.9.63";
 const CHANGELOG=[
+ {v:"0.9.63",d:"15.12.2026",items:["Hat eine Halle einen neuen Namen? Jetzt direkt bei der Venue melden – nach der Prüfung heißt sie für alle so","Die Suche findet Hallen auch unter ihrem früheren Namen"]},
  {v:"0.9.62",d:"14.12.2026",items:["Admin: neuer Reiter „Schreibweise“ – Ortsnamen mit Tippfehlern, Kleinschreibung oder Leerzeichen prüfen"]},
  {v:"0.9.61",d:"14.12.2026",items:["Suche deutlich schneller (vor allem auf dem Handy)","„münc“ findet jetzt München – halb getippte Wörter mit c wurden nicht gefunden","Passt eine Stadt genau, werden ähnlich geschriebene nicht mehr daneben angezeigt (Hamburg ≠ Homburg)"]},
  {v:"0.9.60",d:"14.12.2026",items:["Vorbereitung für den Umzug auf die neue Adresse venuetracker.de: Hinweis in der App, automatische Weiterleitung, nichts geht verloren"]},
@@ -2722,6 +2755,9 @@ async function loadNotes(){_lnAt=Date.now();
   if(!state.user)return;
   const {data,error}=await sb.rpc("my_notifications");if(error){console.warn(error);return}
   notes=data||[];renderBell();maybeVenueCheckPopup();
+  // Umbenennung bestätigt/abgelehnt → eigene Daten und Meldungen einmal neu laden
+  const k="vt-renseen-"+state.user.id,seen=new Set(lsGet(k,[]));const fresh=notes.filter(x=>x.type==="venue_rename"&&!seen.has(x.id));
+  if(fresh.length){fresh.forEach(x=>seen.add(x.id));lsSet(k,[...seen].slice(-100));loadRenames();if(fresh.some(x=>x.data&&x.data.ok))loadAll()}
 }
 /* Admin bittet um Überprüfung einer Venue → einmal als Pop-up zeigen */
 function maybeVenueCheckPopup(){
@@ -2763,8 +2799,11 @@ function noteHtml(n,i){
   else if(n.type==="venue_check"){const v=state.venues.find(x=>x.id===d.venue_id);
     txt=`<b>Venue Tracker</b>: Bitte prüf deine Venue <b>${esc(d.venue_name||"?")}</b>${d.city?` in ${esc(d.city)}`:""} – stimmen Name, Adresse und Kartenpunkt?${d.msg?`<span class="fbmsg">${esc(d.msg)}</span>`:""}`;
     btn=v?`<button class="btn sm v" data-vc="open" data-id="${esc(v.id)}" data-n="${n.id}">Prüfen</button>`:""}
+  else if(n.type==="venue_rename"){
+    txt=d.ok?`<b>Venue Tracker</b>: <b>${esc(d.old||"?")}</b>${d.city?` in ${esc(d.city)}`:""} heißt jetzt <b>${esc(d.new||"?")}</b> – danke für deine Meldung!${d.asked&&d.asked!==d.new?`<small class="nsub">Dein Vorschlag: „${esc(d.asked)}“</small>`:""}`
+      :`<b>Venue Tracker</b>: Dein neuer Name „${esc(d.new||"?")}“ für <b>${esc(d.old||"?")}</b> wurde nicht übernommen.${d.msg?`<span class="fbmsg">${esc(d.msg)}</span>`:""}`}
   else if(n.type==="feedback"){txt=`<b>Venue Tracker</b>: Dein Feedback ist erledigt.${d.reply?`<span class="fbmsg">${esc(d.reply)}</span>`:""}${d.feedback?`<small class="nsub">Dein Feedback: „${esc(d.feedback.length>120?d.feedback.slice(0,120)+"…":d.feedback)}“</small>`:""}`}
-  return `<div class="note ${n.read_at?"":"new"} ${n.type==="achievement"?"achn":""}">${n.type==="achievement"?"":(n.type==="feedback"||n.type==="venue_check")?`<span class="fav vt">${ic("check")}</span>`:`<span class="fav">${esc((n.username||"?").slice(0,1).toUpperCase())}</span>`}<div class="nbody"><div>${txt}</div><small class="nt">${timeAgo(n.created_at)}</small></div>${btn?`<div class="nbtn">${btn}</div>`:""}<button class="ndel" data-note-del="${n.id}" aria-label="Benachrichtigung löschen">✕</button></div>`;
+  return `<div class="note ${n.read_at?"":"new"} ${n.type==="achievement"?"achn":""}">${n.type==="achievement"?"":(n.type==="feedback"||n.type==="venue_check"||n.type==="venue_rename")?`<span class="fav vt">${ic("check")}</span>`:`<span class="fav">${esc((n.username||"?").slice(0,1).toUpperCase())}</span>`}<div class="nbody"><div>${txt}</div><small class="nt">${timeAgo(n.created_at)}</small></div>${btn?`<div class="nbtn">${btn}</div>`:""}<button class="ndel" data-note-del="${n.id}" aria-label="Benachrichtigung löschen">✕</button></div>`;
 }
 function notesHtml(){return notes.length?notes.map(noteHtml).join("")+(notes.length>1?`<div class="formbtns"><button class="btn" data-note-clear>Alle löschen</button></div>`:""):`<div class="empty"><b>Alles ruhig</b>Hier erscheint es, wenn dich ein Freund als „mit dabei“ einträgt oder dir eine Anfrage schickt.</div>`}
 document.addEventListener("click",async e=>{

@@ -948,3 +948,7 @@ details.more>summary{cursor:pointer;color:var(--muted);font-size:13.5px;font-wei
 .mvover>div{max-width:340px;display:flex;flex-direction:column;gap:10px;font-size:15px;line-height:1.45;color:var(--ink)}
 .mvover b{font-family:Fraunces,serif;font-size:22px;color:#c9a7ff}
 .mvlist{margin:8px 0 10px;padding-left:20px;line-height:1.6}
+/* Neuer Hallenname melden */
+.vren-link{display:block;background:none;border:0;padding:6px 0 2px;margin:2px 0 4px;color:var(--vtext,#c9a7ff);font:inherit;font-size:13px;text-decoration:underline;text-underline-offset:3px;cursor:pointer;text-align:left}
+.vren{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted,#9fb0c0);background:rgba(155,107,255,.10);border:1px solid rgba(155,107,255,.28);border-radius:10px;padding:7px 10px;margin:4px 0 8px}
+.vren svg{width:15px;height:15px;flex:none}

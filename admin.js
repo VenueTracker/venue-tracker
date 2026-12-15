@@ -90,6 +90,38 @@ function vaCityIssue(city,names){
   if(changed&&(names||[]).some(n=>norm(n).includes(norm(t))))changed=false; // steht so auch im Hallennamen → vermutlich richtig
   if(changed){const fix=out.join("");if(cities.has(norm(fix)))return {fix:cities.get(norm(fix)),why:"vermutlich Tippfehler"};return {fix,why:"vermutlich Tippfehler"}}
   return null}
+/* ---------- Neue Namen: Nutzer melden Umbenennungen, der Admin bestätigt ---------- */
+async function vaRenameRender(){
+  const body=$("#vaBody");if(!body)return;$("#vaInfo").textContent="Lade gemeldete Namen …";body.innerHTML="";
+  const {data,error}=await sb.rpc("admin_rename_list");
+  if(_va.mode!=="rename"||!$("#vaBody"))return;
+  if(error){$("#vaInfo").textContent=/admin_rename_list|function|schema cache/i.test(error.message)?"Bitte zuerst supabase/venue_rename.sql in Supabase ausführen.":"Fehler: "+error.message;return}
+  const list=data||[];_va.renames=list;window._renameCount=list.length;
+  const mb=document.querySelector('#vaMode [data-va-mode="rename"]');if(mb)mb.textContent="Neue Namen"+(list.length?` (${list.length})`:"");
+  $("#vaInfo").textContent=list.length?`${list.length} gemeldete${list.length>1?"":"r"} neue${list.length>1?"":"r"} Name${list.length>1?"n":""}. „Übernehmen“ benennt die Halle bei allen Nutzern um – der alte Name bleibt in der Suche auffindbar, Einsätze bleiben unverändert. Den Namen kannst du vorher noch anpassen.`:"Keine gemeldeten Namen. 🎉";
+  body.innerHTML=list.map((r,i)=>{const same=list.filter(x=>x!==r&&norm(x.old_name)===norm(r.old_name)&&norm(x.city||"")===norm(r.city||""));
+    return `<div class="vagroup" data-rn="${i}"><div class="varow" style="border:0"><span class="vat"><b>${esc(r.old_name)} → ${esc(r.new_name)}</b><small>${esc([r.city,r.country].filter(Boolean).join(", "))} · gemeldet von ${esc(r.username||"?")} · ${timeAgo(r.created_at)} · betrifft ${r.affected} Eintr${r.affected===1?"ag":"äge"}${same.length?` · auch gemeldet von ${esc(same.map(x=>x.username||"?").join(", "))}`:""}</small></span>
+      ${r.lat!=null?`<a class="btn sm" target="_blank" rel="noopener" href="https://www.openstreetmap.org/?mlat=${r.lat}&mlon=${r.lng}#map=17/${r.lat}/${r.lng}">Karte</a>`:""}</div>
+      ${r.note?`<p class="hint revnote">💬 ${esc(r.note)}</p>`:""}
+      <label class="f" style="margin-top:4px">Neuer Name</label><input class="in" data-rn-name value="${esc(r.new_name)}" maxlength="120">
+      <div class="formbtns"><button type="button" class="btn sm" data-rn-no="${i}">Ablehnen</button><a class="btn sm" target="_blank" rel="noopener" href="https://www.google.com/search?q=${encodeURIComponent(r.new_name+" "+(r.city||""))}">Googeln</a><button type="button" class="btn sm v" data-rn-ok="${i}">Übernehmen</button></div></div>`}).join("");
+}
+async function vaRenameApply(i,btn){const r=(_va.renames||[])[i];if(!r)return;
+  const box=btn.closest("[data-rn]");const nn=(box.querySelector("[data-rn-name]").value||"").trim().replace(/\s+/g," ");
+  if(nn.length<2){toast("Bitte einen Namen eingeben");return}
+  if(!await confirmDlg(`„${r.old_name}“${r.city?` in ${r.city}`:""} bei ${r.affected} Eintr${r.affected===1?"ag":"ägen"} in „${nn}“ umbenennen?`,"Übernehmen"))return;
+  btn.disabled=true;const {data,error}=await sb.rpc("admin_rename_apply",{p_id:r.id,p_name:nn});
+  if(error){btn.disabled=false;toast("Fehler: "+error.message);return}
+  toast(`Umbenannt: ${data||0} Eintr${data===1?"ag":"äge"} · Melder benachrichtigt`);
+  try{await loadAll()}catch(_){}try{state.catalog=[];await loadCatalog()}catch(_){}
+  if(sheetMode==="vadmin")vaRenameRender()}
+function vaRenameReject(i){const r=(_va.renames||[])[i];if(!r)return;
+  openSheet("Namen ablehnen",`<p class="hint"><b>${esc(r.old_name)} → ${esc(r.new_name)}</b> – ${esc(r.username||"?")} bekommt eine Benachrichtigung.</p>
+    <form id="rnNo"><label class="f">Begründung (optional)</label><textarea class="in" name="msg" rows="3" maxlength="400" placeholder="z. B. Der Name gilt erst ab 2027."></textarea>
+    <div class="formbtns"><button type="button" class="btn" id="rnNoBack">Zurück</button><button class="btn v" type="submit">Ablehnen</button></div></form>`,"vaask");
+  $("#rnNoBack").onclick=()=>openVenueAdmin("");
+  $("#rnNo").onsubmit=async ev=>{ev.preventDefault();const {error}=await sb.rpc("admin_rename_reject",{p_id:r.id,p_msg:$("#rnNo").msg.value.trim()});
+    if(error){toast("Fehler: "+error.message);return}toast("Abgelehnt");openVenueAdmin("")}}
 const vaNotPair=(a,b)=>a.ids.some(x=>b.ids.some(y=>_vaNot.has(vaPair(x,y))));
 function vaGroups(rows0){const rows=vaUnits(rows0);
   // nur innerhalb derselben Stadt bzw. derselben ~5-km-Zelle vergleichen
@@ -114,7 +146,7 @@ async function openVenueAdmin(q){
   if(!isAdmin())return;vaNotLoad();vaOkLoad();vaCityOkLoad();
   _va.q=q||"";_va.sel=new Set();
   openSheet("Admin: Venues",`<div class="vahead"><input class="in" id="vaQ" placeholder="Venue oder Stadt suchen …" value="${esc(_va.q)}"><button class="btn v" id="vaGo">Suchen</button></div>
-    <div class="seg" id="vaMode" style="margin:0 0 8px"><button type="button" data-va-mode="dup" class="${_va.mode==="dup"?"on":""}">Doppelte</button><button type="button" data-va-mode="addr" class="${_va.mode==="addr"?"on":""}">Ohne genaue Adresse</button><button type="button" data-va-mode="merge" class="${_va.mode==="merge"?"on":""}">Von Hand zusammenführen</button><button type="button" data-va-mode="spell" class="${_va.mode==="spell"?"on":""}">Schreibweise</button><button type="button" data-va-mode="review" class="${_va.mode==="review"?"on":""}">Zu prüfen${window._reviewCount?` (${window._reviewCount})`:""}</button></div>
+    <div class="seg" id="vaMode" style="margin:0 0 8px"><button type="button" data-va-mode="dup" class="${_va.mode==="dup"?"on":""}">Doppelte</button><button type="button" data-va-mode="addr" class="${_va.mode==="addr"?"on":""}">Ohne genaue Adresse</button><button type="button" data-va-mode="merge" class="${_va.mode==="merge"?"on":""}">Von Hand zusammenführen</button><button type="button" data-va-mode="spell" class="${_va.mode==="spell"?"on":""}">Schreibweise</button><button type="button" data-va-mode="rename" class="${_va.mode==="rename"?"on":""}">Neue Namen${window._renameCount?` (${window._renameCount})`:""}</button><button type="button" data-va-mode="review" class="${_va.mode==="review"?"on":""}">Zu prüfen${window._reviewCount?` (${window._reviewCount})`:""}</button></div>
     <div class="vasort"><label class="f" style="margin:0">Sortieren</label><select class="in" id="vaSort">
       <option value="rel" ${_va.sort==="rel"?"selected":""}>Relevanz (meiste Einsätze/Nutzer)</option>
       <option value="user" ${_va.sort==="user"?"selected":""}>Angelegt von (Nutzer A–Z)</option>
@@ -160,6 +192,7 @@ function vaRender(){
       ${qw.length?(us.length?us.map(lRow).join(""):`<div class="empty">Nichts gefunden.</div>`):""}`;
     return;
   }
+  if(!_va.q&&_va.mode==="rename"){vaRenameRender();return}
   if(!_va.q&&_va.mode==="spell"){
     const by=new Map();for(const r of rows){if(r.rejected||!r.city||_vaCityOk.has(r.city))continue;if(!by.has(r.city))by.set(r.city,[]);by.get(r.city).push(r)}
     const list=[];for(const [city,rs] of by){const i=vaCityIssue(city,rs.map(r=>r.name));if(i)list.push({city,...i,units:vaUnits(rs).sort(vaCmp[_va.sort]||vaCmp.rel)})}
@@ -291,6 +324,8 @@ document.addEventListener("click",e=>{
   const rm=t.closest("[data-va-rem]");if(rm){_va.basket=_va.basket.filter(x=>x.ids[0]!==rm.dataset.vaRem);vaRender();return}
   if(t.closest("[data-va-bclear]")){_va.basket=[];vaRender();return}
   if(t.closest("[data-va-bmerge]")){const b=_va.basket.slice();vaMerge(b).then(()=>{});return}
+  const rok=t.closest("[data-rn-ok]");if(rok){vaRenameApply(+rok.dataset.rnOk,rok);return}
+  const rno=t.closest("[data-rn-no]");if(rno){vaRenameReject(+rno.dataset.rnNo);return}
   const cf=t.closest("[data-va-cityfix]");if(cf){const x=(_va.spell||[])[+cf.dataset.vaCityfix];if(x)vaEdit(cf.dataset.id,{city:x.fix});return}
   const co=t.closest("[data-va-cityok]");if(co){const x=(_va.spell||[])[+co.dataset.vaCityok];if(x){vaCityApprove(x.city);vaRender();toast(`„${x.city}“ wird nicht mehr angezeigt`)}return}
   const md=t.closest("[data-va-mode]");if(md){_va.mode=md.dataset.vaMode;document.querySelectorAll("#vaMode [data-va-mode]").forEach(b=>b.classList.toggle("on",b===md));if(_va.q){openVenueAdmin("")}else vaRender();return}
