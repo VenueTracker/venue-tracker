@@ -1,7 +1,8 @@
 // Venue Tracker – Offline-Unterstützung
-const V="vt-v180";
+const V="vt-v181";
 const CORE=["./","./index.html","./style.css","./app.js","./gazetteer.js","./namefilter.js","./icons.js","./aliases.js","./i18n.js","./recap.js","./qr.js","./achievements.js","./whatsnew.js","./starter.js","./tourshare.js","./dupes.js","./admin.js","./planimport.js","./crew.js","./fonts/dmsans-var.woff","./fonts/fraunces-600.woff2","./config.js","./manifest.webmanifest","./icons/icon-192.png","./icons/icon-512.png"];
 // Fremd-Bibliotheken und Weltkarte ändern sich nicht: eigener Cache, der bei App-Updates erhalten bleibt (spart ~1 MB pro Update)
+const CORE_URLS=new Set(CORE.map(p=>new URL(p,self.location).href));
 const LIB="vt-lib-1";
 const LIBS=["https://unpkg.com/leaflet@1.9.4/dist/leaflet.css","https://unpkg.com/leaflet@1.9.4/dist/leaflet.js",
   "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js",
@@ -27,10 +28,22 @@ self.addEventListener("fetch",e=>{
   if(LIBS.includes(e.request.url)){e.respondWith(caches.open(LIB).then(async c=>{const hit=await c.match(e.request);
     const net=fetch(e.request).then(r=>{if(r.ok)c.put(e.request,r.clone());return r}).catch(()=>hit);
     if(hit){if(u.hostname==="cdn.jsdelivr.net"&&u.pathname.includes("supabase-js"))e.waitUntil(net.catch(()=>{}));return hit}return net}));return}
-  // App-Dateien: erst Netz, sonst Cache
-  // (Server-Fehler wie 503 während eines Updates: lieber die gespeicherte Version nehmen als eine kaputte Seite)
   const same=u.origin===location.origin;
-  e.respondWith(fetch(same?bust(e.request.url):e.request,same?{cache:"no-cache"}:{}).then(async r=>{
+  // App-Dateien dieser Version: sofort aus dem Speicher (schneller Start, auch mit schlechtem Netz in der Halle).
+  // Neue Versionen kommen über eine neue sw.js: die lädt alle Dateien frisch vor, danach meldet die App „Neue Version“.
+  if(same&&(CORE_URLS.has(u.origin+u.pathname)||e.request.mode==="navigate"&&CORE_URLS.has(u.origin+u.pathname.replace(/index\.html$/,"")))){
+    e.respondWith(caches.open(V).then(async c=>{
+      const hit=await c.match(e.request,{ignoreSearch:true})||(e.request.mode==="navigate"?await c.match("./",{ignoreSearch:true}):null);
+      if(hit)return hit;
+      return appFetch(e,true)}));
+    return;
+  }
+  e.respondWith(appFetch(e,same));
+});
+// übrige Dateien (Impressum, Datenschutz …) und App-Dateien, die noch nicht gespeichert sind: erst Netz, sonst Cache
+// (Server-Fehler wie 503 während eines Updates: lieber die gespeicherte Version nehmen als eine kaputte Seite)
+function appFetch(e,same){
+  return fetch(same?bust(e.request.url):e.request,same?{cache:"no-cache"}:{}).then(async r=>{
       // Umzug: die alte Adresse leitet auf venuetracker.de weiter. Eine umgeleitete Antwort darf eine
       // Seitennavigation nicht bekommen (sonst Fehlerseite) – dann die gespeicherte App starten, die selbst weiterleitet.
       if(e.request.mode==="navigate"&&r.redirected&&new URL(r.url).origin!==location.origin){
@@ -38,5 +51,5 @@ self.addEventListener("fetch",e=>{
       if(r.ok){if(same){const cl=r.clone();caches.open(V).then(c=>c.put(e.request,cl))}return r}
       if(r.status>=500){const h=await caches.match(e.request);if(h)return h}
       return r})
-    .catch(()=>caches.match(e.request).then(h=>h||caches.match("./index.html"))));
-});
+    .catch(()=>caches.match(e.request).then(h=>h||caches.match("./index.html")));
+}

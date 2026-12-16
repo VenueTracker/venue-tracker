@@ -952,3 +952,5 @@ details.more>summary{cursor:pointer;color:var(--muted);font-size:13.5px;font-wei
 .vren-link{display:block;background:none;border:0;padding:6px 0 2px;margin:2px 0 4px;color:var(--vtext,#c9a7ff);font:inherit;font-size:13px;text-decoration:underline;text-underline-offset:3px;cursor:pointer;text-align:left}
 .vren{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted,#9fb0c0);background:rgba(155,107,255,.10);border:1px solid rgba(155,107,255,.28);border-radius:10px;padding:7px 10px;margin:4px 0 8px}
 .vren svg{width:15px;height:15px;flex:none}
+/* Hinweis: neue App-Version geladen */
+.updbar{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:9000;background:#7b3fd1;color:#fff;border:0;border-radius:999px;padding:11px 18px;font:600 14px "DM Sans",sans-serif;box-shadow:0 8px 30px rgba(0,0,0,.45);cursor:pointer;white-space:nowrap}

@@ -2289,8 +2289,9 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if
 document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle("on",b.dataset.lang===LANG));
 
 /* ---------- Version & Neuigkeiten ---------- */
-const APP_VERSION="0.9.63";
+const APP_VERSION="0.9.64";
 const CHANGELOG=[
+ {v:"0.9.64",d:"16.12.2026",items:["App startet viel schneller – vor allem bei schlechtem Netz in der Halle: sie lädt sich jetzt direkt aus dem Speicher des Handys","Neue Versionen werden im Hintergrund geladen; ein kleiner Hinweis zeigt, wenn eine bereitsteht"]},
  {v:"0.9.63",d:"15.12.2026",items:["Hat eine Halle einen neuen Namen? Jetzt direkt bei der Venue melden – nach der Prüfung heißt sie für alle so","Die Suche findet Hallen auch unter ihrem früheren Namen"]},
  {v:"0.9.62",d:"14.12.2026",items:["Admin: neuer Reiter „Schreibweise“ – Ortsnamen mit Tippfehlern, Kleinschreibung oder Leerzeichen prüfen"]},
  {v:"0.9.61",d:"14.12.2026",items:["Suche deutlich schneller (vor allem auf dem Handy)","„münc“ findet jetzt München – halb getippte Wörter mit c wurden nicht gefunden","Passt eine Stadt genau, werden ähnlich geschriebene nicht mehr daneben angezeigt (Hamburg ≠ Homburg)"]},
@@ -2850,7 +2851,21 @@ function renderAll(){renderMap();renderLegend();renderCatFilter();renderPlaces()
 initMap();
 renderAll();
 sb.auth.getSession().then(({data})=>onSession(data.session)).then(()=>moveCheck());
-if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}))}
+/* Offline-Speicher: Die App startet aus dem Speicher (schnell, auch mit schlechtem Netz). Neue Versionen lädt
+   der Service Worker im Hintergrund – danach kurz nach dem Start still neu laden, sonst Hinweis zum Antippen. */
+const _swStart=Date.now();
+if("serviceWorker" in navigator){
+  const hadCtl=!!navigator.serviceWorker.controller;let _updShown=false;
+  window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").then(reg=>{
+    let last=Date.now();document.addEventListener("visibilitychange",()=>{if(!document.hidden&&Date.now()-last>30*60000){last=Date.now();reg.update().catch(()=>{})}})
+  }).catch(()=>{}));
+  navigator.serviceWorker.addEventListener("controllerchange",()=>{
+    if(!hadCtl||_updShown)return;_updShown=true;
+    const busy=sheetBusy()||document.querySelector(".mvover")||/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement||{}).tagName||"");
+    if(Date.now()-_swStart<10000&&!busy){location.reload();return}
+    const b=document.createElement("button");b.type="button";b.className="updbar";b.textContent=tr("↻ Neue Version da – tippen zum Aktualisieren");
+    b.onclick=()=>location.reload();document.body.appendChild(b)});
+}
 
 /* ---------- Umzug auf venuetracker.de ----------
    Alte Adresse (github.io): sobald venuetracker.de per HTTPS erreichbar ist, erst offline gespeicherte
