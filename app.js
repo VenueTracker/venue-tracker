@@ -2289,8 +2289,9 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if
 document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle("on",b.dataset.lang===LANG));
 
 /* ---------- Version & Neuigkeiten ---------- */
-const APP_VERSION="0.9.64";
+const APP_VERSION="0.9.65";
 const CHANGELOG=[
+ {v:"0.9.65",d:"16.12.2026",items:["Admin: Hallen von Hand ins Verzeichnis eintragen, bearbeiten und löschen"]},
  {v:"0.9.64",d:"16.12.2026",items:["App startet viel schneller – vor allem bei schlechtem Netz in der Halle: sie lädt sich jetzt direkt aus dem Speicher des Handys","Neue Versionen werden im Hintergrund geladen; ein kleiner Hinweis zeigt, wenn eine bereitsteht"]},
  {v:"0.9.63",d:"15.12.2026",items:["Hat eine Halle einen neuen Namen? Jetzt direkt bei der Venue melden – nach der Prüfung heißt sie für alle so","Die Suche findet Hallen auch unter ihrem früheren Namen"]},
  {v:"0.9.62",d:"14.12.2026",items:["Admin: neuer Reiter „Schreibweise“ – Ortsnamen mit Tippfehlern, Kleinschreibung oder Leerzeichen prüfen"]},

@@ -240,6 +240,7 @@ const ONBOARD_EN=[
  {i:"camera",t:"Almost done!",d:"Quickly fill in your <b>profile</b> – picture, trade and qualifications. The full guide is always available in the settings."}
 ];
 const CHANGELOG_EN={
+ "0.9.65":["Admin: add, edit and delete venues in the directory by hand"],
  "0.9.64":["Much faster start – especially with poor reception at the venue: the app now loads straight from your phone’s storage","New versions load in the background; a small notice shows when one is ready"],
  "0.9.63":["Venue renamed? Report the new name right at the venue – once reviewed, it changes for everyone","Search also finds venues by their former name"],
  "0.9.62":["Admin: new “Spelling” tab for city names with typos"],

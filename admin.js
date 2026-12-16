@@ -90,6 +90,56 @@ function vaCityIssue(city,names){
   if(changed&&(names||[]).some(n=>norm(n).includes(norm(t))))changed=false; // steht so auch im Hallennamen → vermutlich richtig
   if(changed){const fix=out.join("");if(cities.has(norm(fix)))return {fix:cities.get(norm(fix)),why:"vermutlich Tippfehler"};return {fix,why:"vermutlich Tippfehler"}}
   return null}
+/* ---------- Verzeichnis: Hallen von Hand anlegen (für alle in Suche und Karte sichtbar, nur der Admin pflegt) ---------- */
+function vaDirRender(){
+  const body=$("#vaBody");if(!body)return;const dir=(state.directory||[]).slice().sort((a,b)=>(a.city||"").localeCompare(b.city||"","de")||(a.name||"").localeCompare(b.name||"","de"));
+  $("#vaInfo").textContent=`${dir.length} Hallen im Verzeichnis. Sie erscheinen für alle in der Suche und – ab Stadt-Zoom – auf der Karte. Wer dort einen Einsatz einträgt, bekommt die Halle als eigene Venue.`;
+  const f=_va.dirQ||"";
+  body.innerHTML=`<div class="formbtns" style="margin:0 0 8px"><input class="in" id="vaDirQ" placeholder="Verzeichnis filtern (Name oder Stadt) …" value="${esc(f)}" style="flex:1"><button type="button" class="btn v" data-va-dirnew>+ Venue anlegen</button></div><div id="vaDirList"></div>`;
+  const draw=()=>{const q=norm(_va.dirQ||"");const list=q?dir.filter(d=>norm([d.name,d.city,d.country].join(" ")).includes(q)):dir;
+    $("#vaDirList").innerHTML=list.slice(0,300).map(d=>`<div class="varow"><span class="vat"><b>${esc(d.name)}</b><small>${esc([d.city,d.country].filter(Boolean).join(", "))}${d.address?" · "+esc(d.address):""}</small></span><button type="button" class="btn sm" data-va-diredit="${esc(d.id)}">Bearbeiten</button></div>`).join("")
+      +(list.length>300?`<p class="hint">… und ${list.length-300} weitere – bitte filtern.</p>`:"")+(!list.length?`<p class="hint">Nichts gefunden.</p>`:"")};
+  draw();$("#vaDirQ").oninput=e=>{_va.dirQ=e.target.value;draw()};
+}
+// gleiche Halle schon vorhanden? (Verzeichnis + freigegebene Kollegen-Venues, bis ~600 m, ähnlicher Name)
+function vaDirSimilar(f){if(f.lat==null)return [];const n=norm(f.name);
+  return [...(state.directory||[]).map(d=>({...d,_src:"Verzeichnis"})),...(state.catalog||[]).map(c=>({...c,_src:"Kollegen"}))]
+    .filter(x=>x.id!==f.id&&x.lat!=null&&distKm(f,x)<0.6&&(typeof isDupVenue==="function"?isDupVenue(x,f):norm(x.name)===n)).slice(0,4)}
+function vaDirEdit(id,keep){
+  const d=id?(state.directory||[]).find(x=>x.id===id):null;
+  const f=keep||{id:d?d.id:null,name:d?d.name:"",city:d?d.city:"",country:d?d.country:"Deutschland",address:d?d.address||"":"",lat:d?d.lat:null,lng:d?d.lng:null};
+  const sim=vaDirSimilar(f);
+  openSheet(f.id?"Verzeichnis: Venue bearbeiten":"Verzeichnis: Venue anlegen",`<form id="vdF" autocomplete="off">
+    <p class="hint">Für alle sichtbar in Suche und Karte. Bitte offiziellen Namen und genauen Kartenpunkt verwenden.</p>
+    <label class="f">Name der Halle *</label><input class="in" name="name" value="${esc(f.name)}" required maxlength="120" placeholder="z. B. Loreley Freilichtbühne">
+    <div class="row"><div><label class="f">Stadt *</label><input class="in" name="city" value="${esc(f.city)}" required></div><div><label class="f">Land *</label><input class="in" name="country" value="${esc(f.country)}" required></div></div>
+    <label class="f">Adresse</label><input class="in" name="address" value="${esc(f.address)}" placeholder="Straße und Hausnummer">
+    <div class="coord"><span class="st">${f.lat!=null?`<span class="ok">✓ Kartenpunkt ${(+f.lat).toFixed(4)}, ${(+f.lng).toFixed(4)}</span>`:`<span class="no">Noch kein Kartenpunkt</span>`}</span><button type="button" class="btn" data-geo>${ic("search")} Genau finden</button><button type="button" class="btn" data-pick>${ic("pin")} Auf Karte</button></div><div class="georesults"></div>
+    ${sim.length?`<div class="vren" style="display:block">⚠️ Am selben Ort gibt es schon: ${sim.map(x=>`<b>${esc(x.name)}</b> (${x._src})`).join(", ")} – bitte prüfen, ob das dieselbe Halle ist.</div>`:""}
+    <div class="formbtns">${f.id?`<button type="button" class="btn" id="vdDel" style="color:var(--red,#ff6b6b)">Löschen</button>`:`<button type="button" class="btn" id="vdBack">Zurück</button>`}<button class="btn v" type="submit">Speichern</button></div></form>`,"vaask");
+  const form=$("#vdF");const read=()=>({...f,name:form.name.value.trim().replace(/\s+/g," "),city:form.city.value.trim(),country:form.country.value.trim(),address:form.address.value.trim()});
+  const back=$("#vdBack");if(back)back.onclick=()=>openVenueAdmin("");
+  form.querySelector("[data-pick]").onclick=()=>{const v=read();startPick(pt=>{if(pt){v.lat=pt.lat;v.lng=pt.lng;if(pt.city&&!v.city)v.city=pt.city;if(pt.country&&!v.country)v.country=pt.country;if(pt.address&&!v.address)v.address=pt.address}vaDirEdit(v.id,v)},v.city,v.country)};
+  const gb=form.querySelector("[data-geo]"),box=form.querySelector(".georesults");
+  gb.onclick=async()=>{const v=read();const q=[v.name,v.address,v.city,v.country].filter(Boolean).join(", ");if(!q){toast("Erst Name oder Stadt eingeben");return}
+    gb.disabled=true;gb.textContent="Suche …";
+    try{let r=await geocode(q);if(!r.length&&v.name&&v.city)r=await geocode(v.name+" "+v.city);
+      box.innerHTML=r.length?r.map((x,i)=>`<button type="button" class="geo-item" data-i="${i}"><b>${esc(x.name||x.city)}</b><small>${esc(x.label)}</small></button>`).join(""):`<div class="hint">Nichts gefunden – setz den Punkt auf der Karte.</div>`;
+      box.querySelectorAll("[data-i]").forEach(b=>b.onclick=()=>{const x=r[+b.dataset.i];const w=read();w.lat=x.lat;w.lng=x.lng;if(!w.address&&x.address)w.address=x.address;if(!w.city&&x.city)w.city=x.city;if(!w.country&&x.country)w.country=x.country;vaDirEdit(w.id,w)})}
+    catch(_){box.innerHTML=`<div class="hint">Suche gerade nicht möglich.</div>`}finally{gb.disabled=false;gb.innerHTML=ic("search")+" Genau finden"}};
+  const del=$("#vdDel");if(del)del.onclick=async()=>{if(!await confirmDlg(`„${f.name}“ aus dem Verzeichnis löschen? Eigene Venues der Nutzer bleiben unberührt.`,"Löschen"))return;
+    const {error}=await sb.from("venue_directory").delete().eq("id",f.id);if(error){toast("Fehler: "+error.message);return}
+    state.directory=(state.directory||[]).filter(x=>x.id!==f.id);lsSet("vt-directory",state.directory);renderMap();toast("Gelöscht");_va.mode="dir";openVenueAdmin("")};
+  form.onsubmit=async ev=>{ev.preventDefault();const v=read();
+    if(v.name.length<2||!v.city||!v.country){toast("Bitte Name, Stadt und Land eintragen");return}
+    if(v.lat==null||!isFinite(v.lat)){toast("Bitte den Kartenpunkt setzen: „Genau finden“ oder „Auf Karte“");return}
+    const s2=vaDirSimilar(v);if(!v.id&&s2.length&&!await confirmDlg(`Am selben Ort gibt es schon „${s2[0].name}“ (${s2[0]._src}). Trotzdem anlegen?`,"Trotzdem anlegen"))return;
+    const row={id:v.id||("adm-"+Date.now().toString(36)+Math.random().toString(36).slice(2,6)),name:v.name,city:v.city,country:v.country,address:v.address,lat:+v.lat,lng:+v.lng,kind:"venue",updated_at:new Date().toISOString()};
+    const b=form.querySelector('[type="submit"]');b.disabled=true;
+    const {error}=await sb.from("venue_directory").upsert(row);if(error){b.disabled=false;toast("Fehler: "+error.message);return}
+    state.directory=[...(state.directory||[]).filter(x=>x.id!==row.id),{id:row.id,name:row.name,city:row.city,country:row.country,address:row.address,lat:row.lat,lng:row.lng}];
+    lsSet("vt-directory",state.directory);_ovMemo={key:null,out:[]};renderMap();toast(v.id?"Gespeichert":"Im Verzeichnis angelegt – für alle sichtbar");_va.mode="dir";openVenueAdmin("")};
+}
 /* ---------- Neue Namen: Nutzer melden Umbenennungen, der Admin bestätigt ---------- */
 async function vaRenameRender(){
   const body=$("#vaBody");if(!body)return;$("#vaInfo").textContent="Lade gemeldete Namen …";body.innerHTML="";
@@ -146,7 +196,7 @@ async function openVenueAdmin(q){
   if(!isAdmin())return;vaNotLoad();vaOkLoad();vaCityOkLoad();
   _va.q=q||"";_va.sel=new Set();
   openSheet("Admin: Venues",`<div class="vahead"><input class="in" id="vaQ" placeholder="Venue oder Stadt suchen …" value="${esc(_va.q)}"><button class="btn v" id="vaGo">Suchen</button></div>
-    <div class="seg" id="vaMode" style="margin:0 0 8px"><button type="button" data-va-mode="dup" class="${_va.mode==="dup"?"on":""}">Doppelte</button><button type="button" data-va-mode="addr" class="${_va.mode==="addr"?"on":""}">Ohne genaue Adresse</button><button type="button" data-va-mode="merge" class="${_va.mode==="merge"?"on":""}">Von Hand zusammenführen</button><button type="button" data-va-mode="spell" class="${_va.mode==="spell"?"on":""}">Schreibweise</button><button type="button" data-va-mode="rename" class="${_va.mode==="rename"?"on":""}">Neue Namen${window._renameCount?` (${window._renameCount})`:""}</button><button type="button" data-va-mode="review" class="${_va.mode==="review"?"on":""}">Zu prüfen${window._reviewCount?` (${window._reviewCount})`:""}</button></div>
+    <div class="seg" id="vaMode" style="margin:0 0 8px"><button type="button" data-va-mode="dup" class="${_va.mode==="dup"?"on":""}">Doppelte</button><button type="button" data-va-mode="addr" class="${_va.mode==="addr"?"on":""}">Ohne genaue Adresse</button><button type="button" data-va-mode="merge" class="${_va.mode==="merge"?"on":""}">Von Hand zusammenführen</button><button type="button" data-va-mode="dir" class="${_va.mode==="dir"?"on":""}">Verzeichnis</button><button type="button" data-va-mode="spell" class="${_va.mode==="spell"?"on":""}">Schreibweise</button><button type="button" data-va-mode="rename" class="${_va.mode==="rename"?"on":""}">Neue Namen${window._renameCount?` (${window._renameCount})`:""}</button><button type="button" data-va-mode="review" class="${_va.mode==="review"?"on":""}">Zu prüfen${window._reviewCount?` (${window._reviewCount})`:""}</button></div>
     <div class="vasort"><label class="f" style="margin:0">Sortieren</label><select class="in" id="vaSort">
       <option value="rel" ${_va.sort==="rel"?"selected":""}>Relevanz (meiste Einsätze/Nutzer)</option>
       <option value="user" ${_va.sort==="user"?"selected":""}>Angelegt von (Nutzer A–Z)</option>
@@ -193,6 +243,7 @@ function vaRender(){
     return;
   }
   if(!_va.q&&_va.mode==="rename"){vaRenameRender();return}
+  if(!_va.q&&_va.mode==="dir"){vaDirRender();return}
   if(!_va.q&&_va.mode==="spell"){
     const by=new Map();for(const r of rows){if(r.rejected||!r.city||_vaCityOk.has(r.city))continue;if(!by.has(r.city))by.set(r.city,[]);by.get(r.city).push(r)}
     const list=[];for(const [city,rs] of by){const i=vaCityIssue(city,rs.map(r=>r.name));if(i)list.push({city,...i,units:vaUnits(rs).sort(vaCmp[_va.sort]||vaCmp.rel)})}
@@ -324,6 +375,8 @@ document.addEventListener("click",e=>{
   const rm=t.closest("[data-va-rem]");if(rm){_va.basket=_va.basket.filter(x=>x.ids[0]!==rm.dataset.vaRem);vaRender();return}
   if(t.closest("[data-va-bclear]")){_va.basket=[];vaRender();return}
   if(t.closest("[data-va-bmerge]")){const b=_va.basket.slice();vaMerge(b).then(()=>{});return}
+  if(t.closest("[data-va-dirnew]")){vaDirEdit(null);return}
+  const de=t.closest("[data-va-diredit]");if(de){vaDirEdit(de.dataset.vaDiredit);return}
   const rok=t.closest("[data-rn-ok]");if(rok){vaRenameApply(+rok.dataset.rnOk,rok);return}
   const rno=t.closest("[data-rn-no]");if(rno){vaRenameReject(+rno.dataset.rnNo);return}
   const cf=t.closest("[data-va-cityfix]");if(cf){const x=(_va.spell||[])[+cf.dataset.vaCityfix];if(x)vaEdit(cf.dataset.id,{city:x.fix});return}
