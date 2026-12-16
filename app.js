@@ -1363,6 +1363,7 @@ function openVenueForm(v,cityPreset,carry,pre){
     openSheet(isNew?(f._fixed?"Show hinzufügen":pre?"Nächster Einsatz":"Neue Venue"):"Venue bearbeiten",`<form id="vf" autocomplete="off">
       ${isNew&&SHOW_PLACES?`<label class="f">Kategorie</label><div class="catpick"><button type="button" data-back>${ic("pin")} Anderer Ort …</button><button type="button" class="on" style="background:var(--venue);border-color:var(--vtext)">${ic("mic")} Venue</button></div>`:""}
       <label class="f">Name der Venue *</label><input class="in" name="name" value="${esc(f.name)}" placeholder="z. B. Olympiahalle" required autocomplete="off"><div class="namesug"></div>
+      ${isNew?`<p class="hint vhint">Nur den Ort eintragen – Festivals sind Produktionen (außer große Festivals ohne feste Venue).</p>`:""}
       ${!isNew?(renameNote(f.id)||`<button type="button" class="vren-link" data-act="renameOwn" data-id="${esc(f.id)}">Halle hat offiziell einen neuen Namen? Für alle melden</button>`):""}
       <div class="row"><div><label class="f">Stadt *</label><input class="in" name="city" list="cityList" value="${esc(f.city)}" placeholder="Stadt" required></div>
       <div><label class="f">Land *</label><input class="in" name="country" value="${esc(f.country)}" placeholder="Land" required></div></div>
@@ -2289,8 +2290,9 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if
 document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle("on",b.dataset.lang===LANG));
 
 /* ---------- Version & Neuigkeiten ---------- */
-const APP_VERSION="0.9.65";
+const APP_VERSION="0.9.66";
 const CHANGELOG=[
+ {v:"0.9.66",d:"16.12.2026",items:["Hinweis beim Anlegen neuer Venues: nur den Ort eintragen – Festivals sind Produktionen"]},
  {v:"0.9.65",d:"16.12.2026",items:["Admin: Hallen von Hand ins Verzeichnis eintragen, bearbeiten und löschen"]},
  {v:"0.9.64",d:"16.12.2026",items:["App startet viel schneller – vor allem bei schlechtem Netz in der Halle: sie lädt sich jetzt direkt aus dem Speicher des Handys","Neue Versionen werden im Hintergrund geladen; ein kleiner Hinweis zeigt, wenn eine bereitsteht"]},
  {v:"0.9.63",d:"15.12.2026",items:["Hat eine Halle einen neuen Namen? Jetzt direkt bei der Venue melden – nach der Prüfung heißt sie für alle so","Die Suche findet Hallen auch unter ihrem früheren Namen"]},
@@ -2836,7 +2838,7 @@ async function onSession(session){
   if(session&&session.user){
     const first=!state.user||state.user.id!==session.user.id;
     state.user=session.user;$("#auth").classList.remove("on");renderUname();
-    if(first){state.places=[];state.venues=[];loadAll();ensureUsername();loadFriends().then(handleInvite);loadNotes();loadMyProfile();maybeOnboard();if(typeof maybeWhatsNew==="function")maybeWhatsNew();if(typeof maybePlusInfo==="function")maybePlusInfo();if(typeof maybeAdminMsg==="function")maybeAdminMsg();if(typeof maybeRecapPopup==="function")maybeRecapPopup();maybeMovedWelcome()}
+    if(first){state.places=[];state.venues=[];loadAll();ensureUsername();loadFriends().then(handleInvite);loadNotes();loadMyProfile();maybeOnboard();if(typeof maybeWhatsNew==="function")maybeWhatsNew();if(typeof maybePlusInfo==="function")maybePlusInfo();if(typeof maybeAdminMsg==="function")maybeAdminMsg();if(typeof maybeRecapPopup==="function")maybeRecapPopup();maybeMovedWelcome();maybeVenueHint()}
   }else{state.user=null;renderUname();renderAuth();
     if(lsGet("vt-invite",null)&&!inviter)resolvePendingInvite().then(i=>{if(i&&!state.user){authMode="signup";renderAuth()}});}
 }
@@ -2909,6 +2911,27 @@ if(MOVED_IN){lsSet("vt-moved-welcome",1);
 (function(){const el=document.getElementById("authMoved");if(el&&lsGet("vt-moved-welcome",null))el.innerHTML=mvEn()
   ?"<b>Welcome to venuetracker.de!</b> Venue Tracker has a new address. Please log in once – all your data is still here."
   :"<b>Willkommen auf venuetracker.de!</b> Venue Tracker hat eine neue Adresse. Bitte melde dich einmal neu an – deine Daten sind alle noch da."})();
+/* ---------- Einmaliger Hinweis: Venue = Ort, Festival = Produktion (Dezember 2026) ---------- */
+function maybeVenueHint(){
+  const k="vt-hint-venue1-"+state.user.id;
+  if(lsGet(k,null)||(state.user.user_metadata||{}).hint_venue1)return;
+  const done=()=>{lsSet(k,1);sb.auth.updateUser({data:{hint_venue1:true}}).then(({data})=>{if(data&&data.user)state.user={...state.user,user_metadata:data.user.user_metadata}}).catch(()=>{})};
+  const html=LANG==="en"
+    ?`<p>Please only add the <b>place</b> as a venue: the arena, the club, the open-air stage or the grounds.</p>
+      <p>A festival or an event is <b>not a venue</b> but a <b>production</b> at that venue.</p>
+      <p><b>Example:</b><br>✅ Venue: <b>Ballonfabrik</b> · Production: <b>Musterfestival Open Air</b><br>❌ Venue: Musterfestival Open Air</p>
+      <p><b>Exception:</b> big festivals on a field or meadow that have no fixed venue, e.g. <b>Summer Breeze</b>. Here the festival itself may be added as the venue.</p>
+      <p>Tip: before adding a venue, quickly search whether it already exists – that way we avoid duplicates.</p><p>Thanks! 💜</p>`
+    :`<p>Bitte legt als Venue nur den <b>Ort</b> an: die Halle, den Club, die Freilichtbühne oder das Gelände.</p>
+      <p>Ein Festival oder eine Veranstaltung ist <b>keine Venue</b>, sondern eine <b>Produktion</b> in dieser Venue.</p>
+      <p><b>Beispiel:</b><br>✅ Venue: <b>Ballonfabrik</b> · Produktion: <b>Musterfestival Open Air</b><br>❌ Venue: Musterfestival Open Air</p>
+      <p><b>Ausnahme:</b> Große Festivals auf einer Wiese oder einem Acker, die keine feste Venue haben, zum Beispiel das <b>Summer Breeze</b>. Hier darf das Festival selbst als Venue eingetragen werden.</p>
+      <p>Tipp: Sucht vor dem Anlegen kurz, ob es die Venue schon gibt. So vermeiden wir doppelte Einträge.</p><p>Danke! 💜</p>`;
+  const go=()=>{if(!state.user)return;if(sheetBusy()||document.querySelector(".mvover")){setTimeout(go,4000);return}
+    openSheet(LANG==="en"?"A quick note on new venues":"Kurzer Hinweis zu neuen Venues",`<div class="vhintpop">${html}</div><div class="formbtns"><button class="btn v" type="button" id="vhOk">${LANG==="en"?"Got it":"Alles klar"}</button></div>`,"info");
+    done();$("#vhOk").onclick=()=>closeSheet()};
+  setTimeout(go,3500);
+}
 function maybeMovedWelcome(){if(!lsGet("vt-moved-welcome",null))return;try{localStorage.removeItem("vt-moved-welcome")}catch(_){}
   const el=document.getElementById("authMoved");if(el)el.innerHTML="";
   if(matchMedia("(display-mode: standalone)").matches||navigator.standalone)return;
