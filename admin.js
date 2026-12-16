@@ -104,7 +104,8 @@ function vaDirRender(){
 // gleiche Halle schon vorhanden? (Verzeichnis + freigegebene Kollegen-Venues, bis ~600 m, ähnlicher Name)
 function vaDirSimilar(f){if(f.lat==null)return [];const n=norm(f.name);
   return [...(state.directory||[]).map(d=>({...d,_src:"Verzeichnis"})),...(state.catalog||[]).map(c=>({...c,_src:"Kollegen"}))]
-    .filter(x=>x.id!==f.id&&x.lat!=null&&distKm(f,x)<0.6&&(typeof isDupVenue==="function"?isDupVenue(x,f):norm(x.name)===n)).slice(0,4)}
+    .filter(x=>x.id!==f.id&&x.lat!=null&&distKm(f,x)<0.6&&(typeof isDupVenue==="function"?isDupVenue(x,f):norm(x.name)===n))
+    .filter((x,i,a)=>a.findIndex(y=>norm(y.name)===norm(x.name)&&y._src===x._src)===i).slice(0,4)}
 function vaDirEdit(id,keep){
   const d=id?(state.directory||[]).find(x=>x.id===id):null;
   const f=keep||{id:d?d.id:null,name:d?d.name:"",city:d?d.city:"",country:d?d.country:"Deutschland",address:d?d.address||"":"",lat:d?d.lat:null,lng:d?d.lng:null};
