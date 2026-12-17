@@ -2314,8 +2314,9 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if
 document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle("on",b.dataset.lang===LANG));
 
 /* ---------- Version & Neuigkeiten ---------- */
-const APP_VERSION="0.9.81";
+const APP_VERSION="0.9.82";
 const CHANGELOG=[
+ {v:"0.9.82",d:"17.12.2026",items:["Profil aufgeräumt: Freunde, Einladen und QR-Code findest du jetzt im Reiter „Freunde“ unten"]},
  {v:"0.9.81",d:"17.12.2026",items:["iPhone: zweiter Anlauf gegen die verschwommene Kopfzeile"]},
  {v:"0.9.80",d:"17.12.2026",items:["iPhone: Kopfzeile nicht mehr verschwommen – der Unschärfe-Schleier von iOS oben ist weg"]},
  {v:"0.9.79",d:"17.12.2026",items:["Beim Wischen auf der Karte wackelt die App am iPhone nicht mehr mit"]},
@@ -2601,8 +2602,7 @@ async function openProfile(uid){
     h+=`<div class="secttl">Qualifikationen</div>${chipsHtml(p.quals)||`<div class="fempty">${mine?"Noch nichts eingetragen.":"–"}</div>`}`;
     if(p.bio)h+=`<div class="secttl">Über mich</div><div class="pbio">${esc(p.bio)}</div>`;
   }else h+=`<div class="fempty" style="text-align:center">Nur Freunde sehen das ganze Profil.</div>`;
-  if(mine)h+=`<div class="formbtns"><button class="btn v" data-act="editProfile">Profil bearbeiten</button></div>
-    <div class="formbtns"><button class="btn" data-act="openFriends">${ic("users")} Freunde (${acceptedFriends().length})</button><button class="btn" data-act="shareInvite">Freunde einladen</button><button class="btn" data-act="inviteQR" aria-label="QR-Code zum Einladen">${ic("qr")} QR</button></div><div id="invBox"></div>`;
+  if(mine)h+=`<div class="formbtns"><button class="btn v" data-act="editProfile">Profil bearbeiten</button></div>`; // Freunde/Einladen/QR stehen jetzt im Reiter „Freunde“
   else if(p.is_friend)h+=`<div class="secttl">${ic("users")} Gemeinsame Einsätze</div>${sharedGigsHtml(uid,p.username)}<div id="fof"></div>`;
   $("#sheetTitle").textContent=mine?"Mein Profil":p.username;$("#sheetBody").innerHTML=h;
   if(mine&&typeof tipOnce==="function")setTimeout(()=>tipOnce("ach",".achsec","Deine Errungenschaften – antippen zum Aufklappen. Für Venues, Shows, Touren und mehr gibt es Abzeichen.","Your achievements – tap to expand. Earn badges for venues, shows, tours and more."),600);
