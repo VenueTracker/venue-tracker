@@ -199,6 +199,7 @@ async function loadDirectory(){
   }catch(e){console.warn("Venue-Verzeichnis nicht geladen",e)}
 }
 const DIR_MIN_ZOOM=9;
+const GREY_MIN_ZOOM=8; // Test 17.12.: graue Kollegen-Punkte erst ab Regions-Zoom, damit die Übersicht cleaner wirkt
 const LABEL_ZOOM=8; // ab dieser Zoomstufe stehen die Städtenamen dauerhaft da // Verzeichnis-Venues erst beim Reinzoomen zeigen
 // Venues anderer, in denen ich selbst noch nicht war (doppelte zusammengefasst)
 // (zwischengespeichert + Rasterindex statt jeder-gegen-jeden – das war beim Zoomen der teuerste Teil)
@@ -401,16 +402,16 @@ let _rmBand=null,_rmBounds=null;
 function renderMap(reason){
   if(!map)return;
   const z=map.getZoom();
-  const band=[z>=6,z>=LABEL_ZOOM,z>=DIR_MIN_ZOOM,z>=DETAIL_ZOOM,z>=14,tourFilter,!!pickCb].join();
+  const band=[z>=6,z>=GREY_MIN_ZOOM,z>=LABEL_ZOOM,z>=DIR_MIN_ZOOM,z>=DETAIL_ZOOM,z>=14,tourFilter,!!pickCb].join();
   if(reason==="view"&&band===_rmBand&&(!_rmBounds||_rmBounds.contains(map.getBounds())))return;
-  _rmBand=band;
+  _rmBand=band;try{renderLegend()}catch(e){}
   // ab DIR_MIN_ZOOM nur Marker im (großzügigen) Ausschnitt zeichnen
   const cull=z>=DIR_MIN_ZOOM;_rmBounds=cull?map.getBounds().pad(0.75):null;
   const vis=p=>!cull||(p.lat!=null&&_rmBounds.contains([p.lat,p.lng]));
   layerCities.clearLayers();layerItems.clearLayers();layerRoute.clearLayers();layerOthers.clearLayers();
-  const greyOk=z>=6||state.venues.some(hasGigs); // neue Nutzer: Kollegen-Punkte erst beim Reinzoomen, damit die Karte nicht überladen wirkt
+  const greyOk=z>=GREY_MIN_ZOOM; // graue Punkte (Kollegen + eigene ohne Einsatz) erst beim Reinzoomen
   if(!tourFilter){otherVenues().filter(c=>greyOk&&(c.src!=="dir"||z>=DIR_MIN_ZOOM)&&vis(c)).forEach(c=>otherMarker(c).addTo(layerOthers));
-    state.venues.filter(v=>!hasGigs(v)&&v.lat!=null&&isFinite(v.lat)&&vis(v)).forEach(v=>otherMarker({...v,src:"own0"}).addTo(layerOthers))}
+    if(greyOk)state.venues.filter(v=>!hasGigs(v)&&v.lat!=null&&isFinite(v.lat)&&vis(v)).forEach(v=>otherMarker({...v,src:"own0"}).addTo(layerOthers))}
   let groups=cityGroups();
   const tour=tourFilter?tourGigs(tourFilter):null;
   let ids=null;
@@ -718,7 +719,7 @@ function renderLegend(){
   const used=new Set((SHOW_PLACES?state.places:[]).map(p=>p.cat));
   let h=Object.entries(CATS).filter(([k])=>used.has(k)).map(([k,c])=>`<span><i style="background:${c.color}"></i>${c.label}</span>`).join("");
   h+=`<span><i style="background:${VENUE_COLOR}"></i>Venue</span>`;
-  if(state.catalog.length&&otherVenues().some(c=>c.src!=="dir"))h+=`<span><i style="background:#7d8a97"></i>Hier waren Kollegen</span>`;
+  if(map&&map.getZoom()>=GREY_MIN_ZOOM&&state.catalog.length&&otherVenues().some(c=>c.src!=="dir"))h+=`<span><i style="background:#7d8a97"></i>Hier waren Kollegen</span>`;
   $("#legend").innerHTML=h;
 }
 
@@ -2314,8 +2315,9 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if
 document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle("on",b.dataset.lang===LANG));
 
 /* ---------- Version & Neuigkeiten ---------- */
-const APP_VERSION="0.9.83";
+const APP_VERSION="0.9.84";
 const CHANGELOG=[
+ {v:"0.9.84",d:"17.12.2026",items:["Karte aufgeräumt: graue Punkte (hier waren Kollegen) erscheinen erst, wenn du weiter reinzoomst"]},
  {v:"0.9.83",d:"17.12.2026",items:["Einstellungen: doppelter „Freunde“-Knopf entfernt – Freunde gibt’s im eigenen Reiter"]},
  {v:"0.9.82",d:"17.12.2026",items:["Profil aufgeräumt: Freunde, Einladen und QR-Code findest du jetzt im Reiter „Freunde“ unten"]},
  {v:"0.9.81",d:"17.12.2026",items:["iPhone: zweiter Anlauf gegen die verschwommene Kopfzeile"]},
