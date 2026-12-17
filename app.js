@@ -322,8 +322,11 @@ async function loadAtlas(){
     geo.features.forEach(f=>{const g=f.geometry;if(!g)return;
       if(g.type==="Polygon")g.coordinates=g.coordinates.map(fixRing);
       else if(g.type==="MultiPolygon")g.coordinates=g.coordinates.map(p=>p.map(fixRing));});
-    atlasLayer=L.geoJSON(geo,{interactive:false,pane:"atlas",renderer:L.canvas({padding:.5,pane:"atlas"}),
-      style:{fillColor:"#1d2e41",fillOpacity:1,color:"#3b5168",weight:.8,opacity:1}});
+    // Schatten um die Küsten: zwei weiche dunkle Ränder direkt mitgezeichnet statt CSS-Unschärfe über die ganze Fläche (spart auf dem Handy viel Grafikspeicher)
+    const rend=L.canvas({padding:.3,pane:"atlas"});
+    const halo=(wt,op)=>L.geoJSON(geo,{interactive:false,pane:"atlas",renderer:rend,style:{fill:false,color:"#000",weight:wt,opacity:op}});
+    atlasLayer=L.layerGroup([halo(12,.10),halo(6,.16),L.geoJSON(geo,{interactive:false,pane:"atlas",renderer:rend,
+      style:{fillColor:"#1d2e41",fillOpacity:1,color:"#3b5168",weight:.8,opacity:1}})]);
     applyMapLayers();
   }catch(e){console.warn("Atlas-Karte nicht geladen",e);if(mapStyle==="atlas")setMapStyle("streets")}
 }
@@ -338,7 +341,7 @@ function applyMapLayers(){
   if(!map)return;
   const streets=mapStyle==="streets"||map.getZoom()>=DETAIL_ZOOM;
   if(streets){if(atlasLayer&&map.hasLayer(atlasLayer))atlasLayer.remove();if(!map.hasLayer(streetLayer))streetLayer.addTo(map);map.getContainer().classList.remove("atlas")}
-  else{if(map.hasLayer(streetLayer))streetLayer.remove();if(atlasLayer&&!map.hasLayer(atlasLayer))atlasLayer.addTo(map).bringToBack();map.getContainer().classList.add("atlas")}
+  else{if(map.hasLayer(streetLayer))streetLayer.remove();if(atlasLayer&&!map.hasLayer(atlasLayer))atlasLayer.addTo(map);map.getContainer().classList.add("atlas")}
 }
 let layerOthers=null;
 let map=null, layerCities=null, layerItems=null, layerRoute=null, meMarker=null, pickCb=null;
@@ -2315,8 +2318,9 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if
 document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle("on",b.dataset.lang===LANG));
 
 /* ---------- Version & Neuigkeiten ---------- */
-const APP_VERSION="0.9.87";
+const APP_VERSION="0.9.88";
 const CHANGELOG=[
+ {v:"0.9.88",d:"17.12.2026",items:["Karte flüssiger auf dem Handy: Küstenschatten braucht viel weniger Grafikspeicher"]},
  {v:"0.9.87",d:"17.12.2026",items:["Neue Venue: deutlicher Hinweis, wenn es die Venue schon gibt – so landet jede Halle nur einmal auf der Karte"]},
  {v:"0.9.86",d:"17.12.2026",items:["Freunde-Reiter: „Kollegen, die du kennen könntest“ – Vorschläge aus den Freunden deiner Freunde","Wird eine Venue nicht freigegeben, bekommst du jetzt eine Nachricht mit dem Grund"]},
  {v:"0.9.85",d:"17.12.2026",items:["Graue Punkte erscheinen schon eine Zoomstufe früher"]},
