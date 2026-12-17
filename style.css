@@ -205,6 +205,9 @@ header .hbtn{border:0;background:var(--card);border:1px solid var(--line);width:
 
 /* ---------- Dunkles Design (durchgehend) ---------- */
 html,body{background:#0b131c}
+/* iPhone: kein Gummiband-Ziehen der ganzen App beim Wischen auf der Karte */
+html,body{overflow:hidden;overscroll-behavior:none}
+.view,.sheet,.msug{overscroll-behavior:contain}
 .app{background:radial-gradient(ellipse at 50% -10%,#16273a 0%,#0b131c 55%)}
 header{background:#0b131c;border-bottom:1px solid var(--line);position:relative;z-index:5}
 header h1{color:#f4f7fa}
