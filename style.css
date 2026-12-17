@@ -975,3 +975,6 @@ details.more>summary{cursor:pointer;color:var(--muted);font-size:13.5px;font-wei
 #view-buddies .feedhead small b{display:inline;font-family:inherit;font-size:inherit;color:var(--ink)}
 nav.tabs button.req b{position:relative}
 nav.tabs button.req b::after{content:"";position:absolute;top:-2px;right:-6px;width:9px;height:9px;border-radius:50%;background:#ff5c7a;box-shadow:0 0 0 2px var(--card)}
+
+/* iOS 26+: Ohne festen, einfarbigen Streifen ganz oben legt iOS bei der Homescreen-App einen Unschärfe-Schleier (scroll edge effect) über Statusleiste und Kopfzeile */
+.topedge{position:fixed;top:0;left:0;right:0;height:var(--safe-top);background-color:#0b131c;z-index:30}
