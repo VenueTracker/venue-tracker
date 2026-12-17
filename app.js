@@ -2313,8 +2313,9 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if
 document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle("on",b.dataset.lang===LANG));
 
 /* ---------- Version & Neuigkeiten ---------- */
-const APP_VERSION="0.9.73";
+const APP_VERSION="0.9.74";
 const CHANGELOG=[
+ {v:"0.9.74",d:"17.12.2026",items:["Einmaliger Hinweis: ein Benutzername, unter dem dich Kollegen erkennen, hilft beim Finden von Freunden"]},
  {v:"0.9.73",d:"17.12.2026",items:["Tipp zum Benutzernamen auch unter „Profil bearbeiten“"]},
  {v:"0.9.72",d:"17.12.2026",items:["Tipp beim Benutzernamen: ein Name, unter dem dich Kollegen erkennen, hilft beim Finden von Freunden"]},
  {v:"0.9.71",d:"17.12.2026",items:["Bei Freunden siehst du jetzt alle Errungenschaften – mit Stufe und Fortschritt, genau wie bei dir"]},
@@ -2873,7 +2874,7 @@ async function onSession(session){
   if(session&&session.user){
     const first=!state.user||state.user.id!==session.user.id;
     state.user=session.user;$("#auth").classList.remove("on");renderUname();
-    if(first){state.places=[];state.venues=[];loadAll();ensureUsername();loadFriends().then(handleInvite);loadNotes();loadMyProfile();maybeOnboard();if(typeof maybeWhatsNew==="function")maybeWhatsNew();if(typeof maybePlusInfo==="function")maybePlusInfo();if(typeof maybeAdminMsg==="function")maybeAdminMsg();if(typeof maybeRecapPopup==="function")maybeRecapPopup();maybeMovedWelcome();maybeVenueHint()}
+    if(first){state.places=[];state.venues=[];loadAll();ensureUsername();loadFriends().then(handleInvite);loadNotes();loadMyProfile();maybeOnboard();if(typeof maybeWhatsNew==="function")maybeWhatsNew();if(typeof maybePlusInfo==="function")maybePlusInfo();if(typeof maybeAdminMsg==="function")maybeAdminMsg();if(typeof maybeRecapPopup==="function")maybeRecapPopup();maybeMovedWelcome();maybeVenueHint();maybeNameHint()}
   }else{state.user=null;renderUname();renderAuth();
     if(lsGet("vt-invite",null)&&!inviter)resolvePendingInvite().then(i=>{if(i&&!state.user){authMode="signup";renderAuth()}});}
 }
@@ -2966,6 +2967,27 @@ function maybeVenueHint(){
     openSheet(LANG==="en"?"A quick note on new venues":"Kurzer Hinweis zu neuen Venues",`<div class="vhintpop">${html}</div><div class="formbtns"><button class="btn v" type="button" id="vhOk">${LANG==="en"?"Got it":"Alles klar"}</button></div>`,"info");
     done();$("#vhOk").onclick=()=>closeSheet()};
   setTimeout(go,3500);
+}
+/* ---------- Einmaliger Hinweis: Benutzername, unter dem Kollegen dich finden (Dezember 2026) ---------- */
+function maybeNameHint(){
+  const k="vt-hint-name1-"+state.user.id;
+  if(lsGet(k,null)||(state.user.user_metadata||{}).hint_name1)return;
+  const done=()=>{lsSet(k,1);sb.auth.updateUser({data:{hint_name1:true}}).then(({data})=>{if(data&&data.user)state.user={...state.user,user_metadata:data.user.user_metadata}}).catch(()=>{})};
+  // wer sich gerade erst registriert hat, hat den Tipp beim Namen eben gesehen
+  if(state.user.created_at&&Date.now()-new Date(state.user.created_at).getTime()<2*864e5){done();return}
+  const go=()=>{if(!state.user)return;const name=getUsername();
+    if(!name||sheetBusy()||document.querySelector(".mvover")){setTimeout(go,4000);return}
+    const en=LANG==="en";
+    const html=en
+      ?`<p>Your username is currently: <b>${esc(name)}</b></p>
+        <p>To help colleagues find you in the app and add you as a friend, use a name they recognise you by – e.g. <b>first and last name</b> like “max.mustermann” instead of just “Max”.</p>
+        <p>You can change your username at any time. Your venues, shows and friends stay as they are.</p>`
+      :`<p>Dein Benutzername ist gerade: <b>${esc(name)}</b></p>
+        <p>Damit dich Kollegen in der App finden und als Freund hinzufügen können, hilft ein Name, unter dem sie dich erkennen. Zum Beispiel <b>Vor- und Nachname</b> wie „max.mustermann“ statt nur „Max“.</p>
+        <p>Du kannst deinen Benutzernamen jederzeit ändern. Deine Venues, Einsätze und Freunde bleiben dabei erhalten.</p>`;
+    openSheet(en?"Can your colleagues find you?":"Finden dich deine Kollegen?",`<div class="vhintpop" data-noi18n>${html}</div><div class="formbtns"><button class="btn" type="button" id="nhOk">${en?"Keep it":"Passt so"}</button><button class="btn v" type="button" data-act="changeName">${en?"Change username":"Benutzernamen ändern"}</button></div>`,"info");
+    done();$("#nhOk").onclick=()=>closeSheet()};
+  setTimeout(go,5000);
 }
 function maybeMovedWelcome(){if(!lsGet("vt-moved-welcome",null))return;try{localStorage.removeItem("vt-moved-welcome")}catch(_){}
   const el=document.getElementById("authMoved");if(el)el.innerHTML="";

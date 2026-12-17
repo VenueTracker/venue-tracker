@@ -240,6 +240,7 @@ const ONBOARD_EN=[
  {i:"camera",t:"Almost done!",d:"Quickly fill in your <b>profile</b> – picture, trade and qualifications. The full guide is always available in the settings."}
 ];
 const CHANGELOG_EN={
+ "0.9.74":["One-time tip: a username your colleagues recognise helps friends find you"],
  "0.9.73":["Username tip now also under “Edit profile”"],
  "0.9.72":["Username tip: a name your colleagues recognise helps friends find you"],
  "0.9.71":["You now see all of your friends’ achievements – with level and progress, just like your own"],
