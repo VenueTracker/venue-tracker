@@ -240,6 +240,7 @@ const ONBOARD_EN=[
  {i:"camera",t:"Almost done!",d:"Quickly fill in your <b>profile</b> – picture, trade and qualifications. The full guide is always available in the settings."}
 ];
 const CHANGELOG_EN={
+ "0.9.71":["You now see all of your friends’ achievements – with level and progress, just like your own"],
  "0.9.70":["Colleagues’ achievements now look like your own: with name, level and progress – tap to see the levels"],
  "0.9.69":["Tap a name to open the profile – in notifications and “Friends on the road”"],
  "0.9.68":["Admin: new “Same place” tab for differently named venues at the same spot"],

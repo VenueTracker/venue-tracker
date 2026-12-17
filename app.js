@@ -2312,8 +2312,9 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if
 document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle("on",b.dataset.lang===LANG));
 
 /* ---------- Version & Neuigkeiten ---------- */
-const APP_VERSION="0.9.70";
+const APP_VERSION="0.9.71";
 const CHANGELOG=[
+ {v:"0.9.71",d:"17.12.2026",items:["Bei Freunden siehst du jetzt alle Errungenschaften – mit Stufe und Fortschritt, genau wie bei dir"]},
  {v:"0.9.70",d:"17.12.2026",items:["Errungenschaften von Kollegen sehen jetzt aus wie die eigenen: mit Name, Stufe und Fortschritt – antippen zeigt die Stufen"]},
  {v:"0.9.69",d:"17.12.2026",items:["Namen antippen öffnet das Profil – in den Benachrichtigungen und bei „Freunde unterwegs“"]},
  {v:"0.9.68",d:"17.12.2026",items:["Admin: neuer Reiter „Gleicher Ort“ – verschieden benannte Venues fast am selben Punkt prüfen"]},
@@ -2564,8 +2565,9 @@ let _profUid=null;
 async function openProfile(uid){
   if(!uid)return;_profUid=uid;const mine=uid===state.user.id;
   openSheet(mine?"Mein Profil":"Profil",`<div class="fempty">Lade …</div>`,"profile");
-  const p=await fetchProfile(uid);
+  const [p,achSt]=await Promise.all([fetchProfile(uid),!mine&&typeof achFetchFriend==="function"?achFetchFriend(uid):null]);
   if(!p){$("#sheetBody").innerHTML=`<div class="empty">Profile sind in der Datenbank noch nicht eingerichtet.</div>`;return}
+  if(achSt)p.achStats=achSt;
   if(mine)myProfile=p;
   const st=mine?ownStats():{venues:p.venues,gigs:p.gigs,countries:p.countries,tours:p.tours};
   const full=mine||p.is_friend;

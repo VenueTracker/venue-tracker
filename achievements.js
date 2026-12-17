@@ -1,6 +1,6 @@
 /* Venue Tracker – Errungenschaften
-   Werden aus den eigenen Daten berechnet (keine Datenbank nötig). Für Freunde nur die Zahlen,
-   die get_profile liefert (Venues, Einsätze, Länder, Touren). */
+   Werden aus den eigenen Daten berechnet. Die Kennzahlen legt jedes Handy für Freunde in achievement_stats ab
+   (nur Zahlen); ohne diese Tabelle sehen Freunde nur die vier Profilzahlen (Venues, Einsätze, Länder, Touren). */
 const ACH_EN=()=>typeof LANG!=="undefined"&&LANG==="en";
 const ACH_TIERS=["#c98a4b","#b9c2cc","#f1c04d","#8fd3ff","#c9a2ff","#ff8fb1"]; // Bronze, Silber, Gold, Platin, Diamant, Legende
 const ACH_TIER_DE=["Bronze","Silber","Gold","Platin","Diamant","Legende"],ACH_TIER_EN=["Bronze","Silver","Gold","Platinum","Diamond","Legend"];
@@ -73,8 +73,10 @@ function achSectionHtml(mine,p){
   const en=ACH_EN();
   let list;
   if(mine)list=achEval(achStats());
-  else{const st={venues:p.venues,gigs:p.gigs,tours:p.tours,countries:p.countries};if(st.venues==null)return "";
-    list=achEval(st).filter(a=>ACH_FRIEND_STATS.has(a.stat))}
+  else{ // Freunde: Kennzahlen, die ihr Handy hinterlegt hat (achievement_stats) – die vier Profilzahlen sind live und gehen vor
+    const base={venues:p.venues,gigs:p.gigs,tours:p.tours,countries:p.countries};if(base.venues==null)return "";
+    const st={...(p.achStats||{})};for(const k in base)if(base[k]!=null)st[k]=base[k];
+    list=achEval(st);if(!p.achStats)list=list.filter(a=>ACH_FRIEND_STATS.has(a.stat))}
   const got=list.reduce((n,a)=>n+a.lvl,0),all=list.reduce((n,a)=>n+a.max,0);
   // bei Kollegen genauso wie im eigenen Profil: alle Abzeichen mit Name, Stufe und Fortschritt
   const show=list;
@@ -105,12 +107,24 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-achf]");if
     <p class="achnow">${en?"Status of":"Stand von"} ${esc(who)}: <b>${f(a.val)}</b>${a.next?` · ${en?"next level at":"nächste Stufe bei"} <b>${f(a.next)}</b>`:` · ${en?"all levels reached":"alle Stufen erreicht"} 🎉`}</p>${lines}
     ${uid?`<div class="formbtns"><button type="button" class="btn" data-prof="${esc(uid)}">${en?"Back to profile":"Zurück zum Profil"}</button></div>`:""}</div>`,"form");
 });
+/* Eigene Kennzahlen für Freunde hinterlegen (nur Zahlen, keine Venues oder Einsätze) – nur wenn sich etwas geändert hat */
+let _achPubOff=false;
+async function achPublish(){
+  if(_achPubOff||!state.user||!state.venues.length)return;
+  const st=achStats();const stats={};for(const k in st)if(typeof st[k]==="number"&&isFinite(st[k]))stats[k]=st[k];
+  const key="vt-achpub-"+state.user.id,js=JSON.stringify(stats);if(lsGet(key,null)===js)return;
+  const {error}=await sb.from("achievement_stats").upsert({user_id:state.user.id,stats,updated_at:new Date().toISOString()});
+  if(error){if(/achievement_stats|relation|schema cache/i.test(error.message||""))_achPubOff=true;return}
+  lsSet(key,js);
+}
+async function achFetchFriend(uid){try{const {data,error}=await sb.from("achievement_stats").select("stats").eq("user_id",uid).maybeSingle();return error||!data?null:data.stats}catch(_){return null}}
 /* Neue Errungenschaften feiern – beim allerersten Mal nur still merken, damit nicht 20 Meldungen auf einmal kommen */
 let _achTimer=null;
 function checkAchievements(){
   clearTimeout(_achTimer);_achTimer=setTimeout(()=>{
     if(!state.user||!state.venues.length)return;
     const key="vt-ach-"+state.user.id;const cur={};achEval(achStats()).forEach(a=>{if(a.lvl)cur[a.k]=a.lvl});
+    achPublish();
     let prev=null;try{prev=JSON.parse(localStorage.getItem(key)||"null")}catch(_){}
     try{localStorage.setItem(key,JSON.stringify(cur))}catch(_){}
     if(!prev)return;
