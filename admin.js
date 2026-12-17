@@ -174,6 +174,18 @@ function vaRenameReject(i){const r=(_va.renames||[])[i];if(!r)return;
   $("#rnNo").onsubmit=async ev=>{ev.preventDefault();const {error}=await sb.rpc("admin_rename_reject",{p_id:r.id,p_msg:$("#rnNo").msg.value.trim()});
     if(error){toast("Fehler: "+error.message);return}toast("Abgelehnt");openVenueAdmin("")}}
 const vaNotPair=(a,b)=>a.ids.some(x=>b.ids.some(y=>_vaNot.has(vaPair(x,y))));
+/* Gleicher Ort: verschieden benannte Einträge fast am selben Punkt (bis 100 m) – z. B. umbenannte Halle,
+   Festival als Venue eingetragen, oder mehrere Säle in einem Haus. „Doppelte“ findet nur ähnliche Namen. */
+function vaSameSpot(rows0){const rows=vaUnits(rows0.filter(r=>r.lat!=null&&!r.rejected));
+  const parent=new Map(rows.map(r=>[r.id,r.id]));const find=x=>{while(parent.get(x)!==x){parent.set(x,parent.get(parent.get(x)));x=parent.get(x)}return x};
+  const byLat=rows.slice().sort((a,b)=>a.lat-b.lat);
+  for(let i=0;i<byLat.length;i++){const a=byLat[i];
+    for(let j=i+1;j<byLat.length&&byLat[j].lat-a.lat<0.001;j++){const b=byLat[j];
+      if(Math.abs(a.lng-b.lng)>0.0016||norm(a.name)===norm(b.name)||distKm(a,b)>=0.1)continue;
+      if(isDupVenue(a,b)||vaNotPair(a,b))continue; // ähnliche Namen zeigt schon „Doppelte“
+      parent.set(find(a.id),find(b.id))}}
+  const g=new Map();rows.forEach(r=>{const k=find(r.id);if(!g.has(k))g.set(k,[]);g.get(k).push(r)});
+  return [...g.values()].filter(l=>l.length>1&&new Set(l.map(r=>norm(r.name))).size>1)}
 function vaGroups(rows0){const rows=vaUnits(rows0);
   // nur innerhalb derselben Stadt bzw. derselben ~5-km-Zelle vergleichen
   const buckets=new Map();const put=(k,r)=>{if(!buckets.has(k))buckets.set(k,[]);buckets.get(k).push(r)};
@@ -197,7 +209,7 @@ async function openVenueAdmin(q){
   if(!isAdmin())return;vaNotLoad();vaOkLoad();vaCityOkLoad();
   _va.q=q||"";_va.sel=new Set();
   openSheet("Admin: Venues",`<div class="vahead"><input class="in" id="vaQ" placeholder="Venue oder Stadt suchen …" value="${esc(_va.q)}"><button class="btn v" id="vaGo">Suchen</button></div>
-    <div class="seg" id="vaMode" style="margin:0 0 8px"><button type="button" data-va-mode="dup" class="${_va.mode==="dup"?"on":""}">Doppelte</button><button type="button" data-va-mode="addr" class="${_va.mode==="addr"?"on":""}">Ohne genaue Adresse</button><button type="button" data-va-mode="merge" class="${_va.mode==="merge"?"on":""}">Von Hand zusammenführen</button><button type="button" data-va-mode="dir" class="${_va.mode==="dir"?"on":""}">Verzeichnis</button><button type="button" data-va-mode="spell" class="${_va.mode==="spell"?"on":""}">Schreibweise</button><button type="button" data-va-mode="rename" class="${_va.mode==="rename"?"on":""}">Neue Namen${window._renameCount?` (${window._renameCount})`:""}</button><button type="button" data-va-mode="review" class="${_va.mode==="review"?"on":""}">Zu prüfen${window._reviewCount?` (${window._reviewCount})`:""}</button></div>
+    <div class="seg" id="vaMode" style="margin:0 0 8px"><button type="button" data-va-mode="dup" class="${_va.mode==="dup"?"on":""}">Doppelte</button><button type="button" data-va-mode="spot" class="${_va.mode==="spot"?"on":""}">Gleicher Ort</button><button type="button" data-va-mode="addr" class="${_va.mode==="addr"?"on":""}">Ohne genaue Adresse</button><button type="button" data-va-mode="merge" class="${_va.mode==="merge"?"on":""}">Von Hand zusammenführen</button><button type="button" data-va-mode="dir" class="${_va.mode==="dir"?"on":""}">Verzeichnis</button><button type="button" data-va-mode="spell" class="${_va.mode==="spell"?"on":""}">Schreibweise</button><button type="button" data-va-mode="rename" class="${_va.mode==="rename"?"on":""}">Neue Namen${window._renameCount?` (${window._renameCount})`:""}</button><button type="button" data-va-mode="review" class="${_va.mode==="review"?"on":""}">Zu prüfen${window._reviewCount?` (${window._reviewCount})`:""}</button></div>
     <div class="vasort"><label class="f" style="margin:0">Sortieren</label><select class="in" id="vaSort">
       <option value="rel" ${_va.sort==="rel"?"selected":""}>Relevanz (meiste Einsätze/Nutzer)</option>
       <option value="user" ${_va.sort==="user"?"selected":""}>Angelegt von (Nutzer A–Z)</option>
@@ -260,6 +272,14 @@ function vaRender(){
     $("#vaInfo").textContent=`${list.length} von ${rows.length} Venues ohne genaue Adresse oder ohne Kartenpunkt · „Bearbeiten“ sucht die Adresse gleich mit, nach „Speichern“ ist die Venue erledigt`;
     body.innerHTML=list.length?list.slice(0,300).map(r=>vaRow(r,false,true)).join("")+(list.length>300?`<p class="hint">… und ${list.length-300} weitere – über die Suche findest du sie.</p>`:""):`<div class="empty">Alle Venues haben eine Adresse. 🎉</div>`;
     return;
+  }
+  if(!_va.q&&_va.mode==="spot"){
+    const groups=vaSameSpot(rows).sort(vaGroupCmp[_va.sort]||vaGroupCmp.rel);
+    $("#vaInfo").textContent=groups.length?`${groups.length} Orte, an denen Venues mit verschiedenen Namen fast am selben Punkt liegen (bis 100 m). Oft sind das mehrere Säle in einem Haus – dann „Sind verschiedene“. Ist es dieselbe Halle (umbenannt, oder ein Festival als Venue eingetragen), die richtigen ankreuzen und zusammenführen, oder den Nutzer per „Bearbeiten“ → „Nachfragen“ bitten.`:"Keine verschieden benannten Venues am selben Ort. 🎉";
+    body.innerHTML=groups.map((g,i)=>{const far=Math.max(...g.flatMap(a=>g.map(b=>distKm(a,b))));
+      return `<div class="vagroup" data-g="${i}"><p class="hint" style="margin:0 0 4px">📍 ${Math.round(far*1000)} m auseinander${g[0].lat!=null?` · <a target="_blank" rel="noopener" href="https://www.openstreetmap.org/?mlat=${g[0].lat}&mlon=${g[0].lng}#map=18/${g[0].lat}/${g[0].lng}">Karte</a>`:""}</p>${g.sort((a,b)=>b.gigs-a.gigs).map(r=>vaRow(r,false)).join("")}
+      <div class="formbtns"><button class="btn sm" data-va-skip="${i}">Sind verschiedene</button><button class="btn sm v" data-va-merge="${i}">Angekreuzte zusammenführen</button></div></div>`}).join("");
+    _va.groups=groups;return;
   }
   if(!_va.q){
     const groups=vaGroups(rows).sort(vaGroupCmp[_va.sort]||vaGroupCmp.rel);

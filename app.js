@@ -2312,8 +2312,9 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if
 document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle("on",b.dataset.lang===LANG));
 
 /* ---------- Version & Neuigkeiten ---------- */
-const APP_VERSION="0.9.67";
+const APP_VERSION="0.9.68";
 const CHANGELOG=[
+ {v:"0.9.68",d:"17.12.2026",items:["Admin: neuer Reiter „Gleicher Ort“ – verschieden benannte Venues fast am selben Punkt prüfen"]},
  {v:"0.9.67",d:"17.12.2026",items:["Karte beim Zoomen und Verschieben deutlich flüssiger (Städtenamen werden ohne Neuberechnung der Seite gezeichnet)","Tippen in der Suche reagiert sofort – die Vorschläge kommen direkt danach","Venues der Kollegen laden schneller"]},
  {v:"0.9.66",d:"16.12.2026",items:["Hinweis beim Anlegen neuer Venues: nur den Ort eintragen – Festivals sind Produktionen"]},
  {v:"0.9.65",d:"16.12.2026",items:["Admin: Hallen von Hand ins Verzeichnis eintragen, bearbeiten und löschen"]},
