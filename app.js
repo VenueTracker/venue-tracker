@@ -2318,8 +2318,9 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if
 document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle("on",b.dataset.lang===LANG));
 
 /* ---------- Version & Neuigkeiten ---------- */
-const APP_VERSION="0.9.88";
+const APP_VERSION="0.9.89";
 const CHANGELOG=[
+ {v:"0.9.89",d:"18.12.2026",items:["Admin-Bereich auf dem Handy: nichts mehr abgeschnitten"]},
  {v:"0.9.88",d:"17.12.2026",items:["Karte flüssiger auf dem Handy: Küstenschatten braucht viel weniger Grafikspeicher"]},
  {v:"0.9.87",d:"17.12.2026",items:["Neue Venue: deutlicher Hinweis, wenn es die Venue schon gibt – so landet jede Halle nur einmal auf der Karte"]},
  {v:"0.9.86",d:"17.12.2026",items:["Freunde-Reiter: „Kollegen, die du kennen könntest“ – Vorschläge aus den Freunden deiner Freunde","Wird eine Venue nicht freigegeben, bekommst du jetzt eine Nachricht mit dem Grund"]},

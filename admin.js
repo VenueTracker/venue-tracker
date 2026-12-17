@@ -416,6 +416,6 @@ document.addEventListener("click",e=>{
   const cf=t.closest("[data-va-cityfix]");if(cf){const x=(_va.spell||[])[+cf.dataset.vaCityfix];if(x)vaEdit(cf.dataset.id,{city:x.fix});return}
   const co=t.closest("[data-va-cityok]");if(co){const x=(_va.spell||[])[+co.dataset.vaCityok];if(x){vaCityApprove(x.city);vaRender();toast(`„${x.city}“ wird nicht mehr angezeigt`)}return}
   const md=t.closest("[data-va-mode]");if(md){_va.mode=md.dataset.vaMode;document.querySelectorAll("#vaMode [data-va-mode]").forEach(b=>b.classList.toggle("on",b===md));if(_va.q){openVenueAdmin("")}else vaRender();return}
-  const ad=t.closest("[data-act='venueAdmin']");if(ad){openVenueAdmin(ad.dataset.q||"")}
+  const ad=t.closest("[data-act='venueAdmin']");if(ad){if(!ad.dataset.q&&window._reviewCount>0)_va.mode="review";openVenueAdmin(ad.dataset.q||"")} // offene Prüfungen → gleich dort öffnen
 });
 document.addEventListener("change",e=>{const c=e.target.closest&&e.target.closest("[data-va-sel]");if(!c)return;c.dataset.vaSel.split(",").forEach(x=>c.checked?_va.sel.add(x):_va.sel.delete(x))});

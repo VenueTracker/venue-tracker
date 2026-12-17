@@ -984,3 +984,9 @@ nav.tabs button.req b::after{content:"";position:absolute;top:-2px;right:-6px;wi
 .sugx{flex:none;width:30px;height:30px;border-radius:50%;border:0;background:transparent;color:#8fa0b2;font-size:14px;cursor:pointer}
 .sugx:hover{background:rgba(255,255,255,.06);color:#fff}
 .sugmore{display:block;margin:-4px auto 12px}
+
+/* Admin-Panel aufs Handy: Reiter umbrechen statt abschneiden, Knöpfe in den Karten umbrechen */
+#vaMode{flex-wrap:wrap;gap:6px;border:0;border-radius:0;overflow:visible}
+#vaMode button{flex:0 1 auto;border:1px solid var(--line);border-radius:999px;padding:7px 12px;white-space:nowrap}
+#vaBody .formbtns{flex-wrap:wrap}
+#vaBody .varow{flex-wrap:wrap}
