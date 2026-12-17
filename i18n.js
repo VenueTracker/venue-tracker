@@ -240,6 +240,7 @@ const ONBOARD_EN=[
  {i:"camera",t:"Almost done!",d:"Quickly fill in your <b>profile</b> – picture, trade and qualifications. The full guide is always available in the settings."}
 ];
 const CHANGELOG_EN={
+ "0.9.78":["Top icons (bell, settings, map buttons) now pixel-sharp on phones"],
  "0.9.77":["Map search bar now crisp instead of frosted"],
  "0.9.76":["“Friends” tab centred on desktop"],
  "0.9.75":["New “Friends” tab in the bottom bar: friend list, requests, search and invites in one tap"],
