@@ -2312,8 +2312,9 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if
 document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle("on",b.dataset.lang===LANG));
 
 /* ---------- Version & Neuigkeiten ---------- */
-const APP_VERSION="0.9.69";
+const APP_VERSION="0.9.70";
 const CHANGELOG=[
+ {v:"0.9.70",d:"17.12.2026",items:["Errungenschaften von Kollegen sehen jetzt aus wie die eigenen: mit Name, Stufe und Fortschritt – antippen zeigt die Stufen"]},
  {v:"0.9.69",d:"17.12.2026",items:["Namen antippen öffnet das Profil – in den Benachrichtigungen und bei „Freunde unterwegs“"]},
  {v:"0.9.68",d:"17.12.2026",items:["Admin: neuer Reiter „Gleicher Ort“ – verschieden benannte Venues fast am selben Punkt prüfen"]},
  {v:"0.9.67",d:"17.12.2026",items:["Karte beim Zoomen und Verschieben deutlich flüssiger (Städtenamen werden ohne Neuberechnung der Seite gezeichnet)","Tippen in der Suche reagiert sofort – die Vorschläge kommen direkt danach","Venues der Kollegen laden schneller"]},

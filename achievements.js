@@ -60,9 +60,9 @@ function achEval(st){
 function achName(d){return (ACH_EN()?d.en:d.de)[0]}
 function achDesc(d,n){const f=x=>Number(x).toLocaleString(ACH_EN()?"en-GB":"de-DE");return `${f(n)} ${(ACH_EN()?d.en:d.de)[1]}`}
 function achTier(i,d){if(d&&d.label)return ACH_EN()?d.label.en:d.label.de;return (ACH_EN()?ACH_TIER_EN:ACH_TIER_DE)[Math.min(i,5)]}
-function achBadge(a,small,noclick){
+function achBadge(a,small,noclick,attr){
   const col=a.lvl?(a.special?"#f1c04d":ACH_TIERS[Math.min(a.lvl-1,5)]):"#3a4654";
-  return `<${noclick?"span":"button type=\"button\""} class="ach ${a.lvl?"":"locked"} ${small?"sm":""}" ${noclick?"":`data-ach="${a.k}"`} title="${esc(achName(a))}${a.lvl&&a.max>1?" · "+achTier(a.lvl-1):""}">
+  return `<${noclick?"span":"button type=\"button\""} class="ach ${a.lvl?"":"locked"} ${small?"sm":""}" ${noclick?"":`${attr||"data-ach"}="${a.k}"`} title="${esc(achName(a))}${a.lvl&&a.max>1?" · "+achTier(a.lvl-1):""}">
     <span class="achic ${a.lvl&&a.special?"shine":""}" style="--c:${col}">${ic(a.ic)}${a.lvl&&a.max>1?`<i>${a.lvl}</i>`:""}</span>
     ${small?"":`<b>${esc(achName(a))}</b><small>${a.lvl?achTier(a.lvl-1,a):(ACH_EN()?"Locked":"Gesperrt")}</small>
     ${a.next?`<span class="achbar"><span style="width:${Math.round(a.prog*100)}%"></span></span>`:`<span class="achbar full"><span></span></span>`}`}
@@ -76,15 +76,16 @@ function achSectionHtml(mine,p){
   else{const st={venues:p.venues,gigs:p.gigs,tours:p.tours,countries:p.countries};if(st.venues==null)return "";
     list=achEval(st).filter(a=>ACH_FRIEND_STATS.has(a.stat))}
   const got=list.reduce((n,a)=>n+a.lvl,0),all=list.reduce((n,a)=>n+a.max,0);
-  const show=mine?list:list.filter(a=>a.lvl);
-  if(!mine&&!show.length)return "";
+  // bei Kollegen genauso wie im eigenen Profil: alle Abzeichen mit Name, Stufe und Fortschritt
+  const show=list;
+  if(!mine){window._achF={name:p.username||"",list}}
   // eingeklappt: nur Titel, Stand und die 5 besten Abzeichen als Vorschau
   const sorted=show.sort((a,b)=>(b.lvl>0)-(a.lvl>0)||b.lvl/b.max-a.lvl/a.max||b.lvl-a.lvl);
   const prev=sorted.filter(a=>a.lvl).slice(0,5).map(a=>achBadge(a,true,true)).join("");
   let open=false;try{open=mine&&localStorage.getItem("vt-ach-open")==="1"}catch(_){}
   return `<details class="achsec" data-noi18n ${open?"open":""} ${mine?'data-achmine':""}><summary class="achhead"><span>${ic("star")} ${en?"Achievements":"Errungenschaften"}</span>
       <span class="achprev">${prev}</span><small>${got} / ${all}</small><span class="caret">▶</span></summary>
-    <div class="achgrid">${sorted.map(a=>achBadge(a,!mine,!mine)).join("")}</div></details>`;
+    <div class="achgrid">${sorted.map(a=>achBadge(a,false,false,mine?"data-ach":"data-achf")).join("")}</div></details>`;
 }
 /* Detail zu einem Abzeichen */
 document.addEventListener("click",e=>{const b=e.target.closest("[data-ach]");if(!b)return;
@@ -95,6 +96,15 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-ach]");if(
     <p class="achnow">${en?"Your status":"Dein Stand"}: <b>${f(a.val)}</b>${a.next?` · ${en?"next level at":"nächste Stufe bei"} <b>${f(a.next)}</b>`:` · ${en?"all levels reached":"alle Stufen erreicht"} 🎉`}</p>${lines}</div>`,"form");
 });
 
+/* Detail zu einem Abzeichen eines Kollegen (Stand aus seinem Profil) */
+document.addEventListener("click",e=>{const b=e.target.closest("[data-achf]");if(!b||!window._achF)return;
+  const a=window._achF.list.find(x=>x.k===b.dataset.achf);if(!a)return;const en=ACH_EN();const who=window._achF.name;
+  const lines=a.steps.map((s,i)=>`<div class="achstep ${a.val>=s?"ok":""}"><span class="achdot" style="--c:${ACH_TIERS[Math.min(i,5)]}"></span><span>${a.max>1?achTier(i)+": ":""}${achDesc(a,s)}</span>${a.val>=s?ic("check"):""}</div>`).join("");
+  const f=x=>Number(x).toLocaleString(en?"en-GB":"de-DE");const uid=typeof _profUid!=="undefined"?_profUid:null;
+  openSheet(achName(a),`<div data-noi18n><div class="achbig">${achBadge(a,true,true)}</div>
+    <p class="achnow">${en?"Status of":"Stand von"} ${esc(who)}: <b>${f(a.val)}</b>${a.next?` · ${en?"next level at":"nächste Stufe bei"} <b>${f(a.next)}</b>`:` · ${en?"all levels reached":"alle Stufen erreicht"} 🎉`}</p>${lines}
+    ${uid?`<div class="formbtns"><button type="button" class="btn" data-prof="${esc(uid)}">${en?"Back to profile":"Zurück zum Profil"}</button></div>`:""}</div>`,"form");
+});
 /* Neue Errungenschaften feiern – beim allerersten Mal nur still merken, damit nicht 20 Meldungen auf einmal kommen */
 let _achTimer=null;
 function checkAchievements(){
