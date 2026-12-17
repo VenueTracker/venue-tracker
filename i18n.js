@@ -240,6 +240,7 @@ const ONBOARD_EN=[
  {i:"camera",t:"Almost done!",d:"Quickly fill in your <b>profile</b> – picture, trade and qualifications. The full guide is always available in the settings."}
 ];
 const CHANGELOG_EN={
+ "0.9.67":["Map zooms and pans much more smoothly","Typing in the search responds instantly – suggestions follow right after","Colleagues’ venues load faster"],
  "0.9.66":["Note when adding new venues: only enter the place – festivals are productions"],
  "0.9.65":["Admin: add, edit and delete venues in the directory by hand"],
  "0.9.64":["Much faster start – especially with poor reception at the venue: the app now loads straight from your phone’s storage","New versions load in the background; a small notice shows when one is ready"],

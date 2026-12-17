@@ -957,3 +957,6 @@ details.more>summary{cursor:pointer;color:var(--muted);font-size:13.5px;font-wei
 /* Hinweis Venue = Ort */
 .vhint{margin:4px 0 6px;font-size:12.5px}
 .vhintpop p{margin:0 0 10px;line-height:1.45}
+/* dauerhafte Namen direkt am Kartensymbol (statt Leaflet-Tooltip – spart Neuberechnungen beim Zeichnen) */
+.vt-dlabel{position:absolute;top:50%;transform:translateY(-50%);white-space:nowrap;pointer-events:none;user-select:none;padding:0 4px;color:#f4f7fa;font-weight:700;font-size:13px;line-height:1.5;text-shadow:0 0 3px #0b131c,0 0 3px #0b131c,0 0 6px #0b131c}
+.vt-dlabel.small{font-size:12px;font-weight:600}

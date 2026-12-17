@@ -172,9 +172,17 @@ async function loadCatalog(){
     const out=[];let from=0;const t0=performance.now();
     // „former“ (frühere Namen) gibt es erst nach supabase/venue_rename.sql – sonst ohne laden
     const sel=()=>"id,mine,name,city,country,address,lat,lng"+(window._catNoFormer?"":",former");
-    for(;;){let {data,error}=await sb.from("venue_catalog").select(sel()).order("id").range(from,from+999); // ohne feste Reihenfolge fehlen ab 1000 Venues sonst einzelne
-      if(error&&!window._catNoFormer&&/former/i.test(error.message||"")){window._catNoFormer=true;({data,error}=await sb.from("venue_catalog").select(sel()).order("id").range(from,from+999))}
-      if(error)throw error;out.push(...data);if(data.length<1000)break;from+=1000}
+    const page=f=>sb.from("venue_catalog").select(sel()).order("id").range(f,f+999); // ohne feste Reihenfolge fehlen ab 1000 Venues sonst einzelne
+    let first=await page(0);
+    if(first.error&&!window._catNoFormer&&/former/i.test(first.error.message||"")){window._catNoFormer=true;first=await page(0)}
+    if(first.error)throw first.error;out.push(...first.data);
+    if(first.data.length===1000){
+      // weitere Seiten gleichzeitig statt nacheinander holen – wie viele, schätzt die App aus dem letzten Stand
+      const guess=Math.max(2,Math.ceil(((c&&c.length)||0)*1.1/1000)+1);from=1000;
+      for(;;){const n=Math.max(1,guess-from/1000);const rs=await Promise.all(Array.from({length:n},(_,i)=>page(from+i*1000)));
+        let done=false;for(const r of rs){if(r.error)throw r.error;out.push(...r.data);if(r.data.length<1000){done=true;break}}
+        if(done)break;from+=n*1000}
+    }
     window._catLoadMs=Math.round(performance.now()-t0);window._catRows=out.length;
     const t1=performance.now();state.catalog=out.filter(x=>!x.mine&&x.lat!=null&&x.name);lsSet("vt-catalog-"+state.user.id,state.catalog);renderMap();renderLegend();
     window._mapRenderMs=Math.round(performance.now()-t1);
@@ -369,19 +377,22 @@ function cityMarker(g,label){
   const n=g.places.length+g.venues.length;
   const color=groupColor(g), mixed=g.venues.length&&g.places.length;
   const size=Math.round(Math.min(14+Math.sqrt(n)*5,36));
-  const html=`<div class="vt-dot" style="width:${size}px;height:${size}px;background:${color};box-shadow:0 0 14px ${color};border-color:${mixed?"#c9a7ff":"rgba(255,255,255,.95)"}">${n>1?`<b>${n}</b>`:""}</div>`;
-  const m=L.marker([g.lat,g.lng],{icon:L.divIcon({className:"vt-ico",html,iconSize:[size,size],iconAnchor:[size/2,size/2]}),riseOnHover:true,keyboard:false});
-  // Städtenamen erst beim Reinzoomen dauerhaft zeigen (sonst zu unruhig) – vorher nur beim Antippen/Hovern
+  // Städtenamen erst beim Reinzoomen dauerhaft zeigen (sonst zu unruhig) – vorher nur beim Antippen/Hovern.
+  // Dauerhafte Namen stehen direkt im Symbol: ein Leaflet-Tooltip misst sich beim Platzieren aus und zwingt
+  // den Browser bei jeder Stadt, die Seite neu zu berechnen (bei 30 Städten auf dem Handy spürbar).
   const showLabel=tourFilter||map.getZoom()>=LABEL_ZOOM;
-  m.bindTooltip(esc(label),{permanent:!!showLabel,direction:"right",offset:[size/2,0],className:"vt-label"});
+  const html=`<div class="vt-dot" style="width:${size}px;height:${size}px;background:${color};box-shadow:0 0 14px ${color};border-color:${mixed?"#c9a7ff":"rgba(255,255,255,.95)"}">${n>1?`<b>${n}</b>`:""}</div>${showLabel?`<span class="vt-dlabel" style="left:${size+6}px">${esc(label)}</span>`:""}`;
+  const m=L.marker([g.lat,g.lng],{icon:L.divIcon({className:"vt-ico",html,iconSize:[size,size],iconAnchor:[size/2,size/2]}),riseOnHover:true,keyboard:false});
+  if(!showLabel)m.bindTooltip(esc(label),{direction:"right",offset:[size/2,0],className:"vt-label"});
   m.on("click",()=>{if(!pickCb)openCity({city:g.city,country:g.country})});
   return m;
 }
 function itemMarker(it,kind,pos){
   const c=kind==="venue"?{icon:ic("arena"),color:VENUE_COLOR}:(CATS[it.cat]||CATS.sonstiges);
-  const html=`<div class="vt-pin" style="background:${c.color};box-shadow:0 0 12px ${c.color}">${c.icon}</div>`;
+  const showLabel=map.getZoom()>=14; // dauerhafter Name direkt im Symbol (siehe cityMarker)
+  const html=`<div class="vt-pin" style="background:${c.color};box-shadow:0 0 12px ${c.color}">${c.icon}</div>${showLabel?`<span class="vt-dlabel small" style="left:36px">${esc(it.name)}</span>`:""}`;
   const m=L.marker(pos,{icon:L.divIcon({className:"vt-ico",html,iconSize:[30,30],iconAnchor:[15,15]}),riseOnHover:true,keyboard:false});
-  m.bindTooltip(esc(it.name),{permanent:map.getZoom()>=14,direction:"right",offset:[15,0],className:"vt-label small"});
+  if(!showLabel)m.bindTooltip(esc(it.name),{direction:"right",offset:[15,0],className:"vt-label small"});
   m.on("click",()=>{if(pickCb)return; kind==="venue"?openVenueDetail(it.id):openPlaceDetail(it.id)});
   return m;
 }
@@ -450,7 +461,8 @@ function endPick(){pickCb=null;$("#pickbar").classList.remove("on");$("#legend")
 $("#pickCancel").onclick=()=>{const cb=pickCb;endPick();if(cb)cb(null)};
 
 /* Kartensuche: eigene Vorschlagsliste (funktioniert in allen Browsern, anders als <datalist>) */
-let msugItems=[],msugTok=0,msugTimer=null;
+let msugItems=[],msugTok=0,msugTimer=null,msugRaf=0,msugPend=null;
+function msugRunLocal(){const q=msugPend;if(q==null)return;msugPend=null;msugItems=msugLocal(q);if(q.length>=3)msugItems.push({k:"load"});msugRender()}
 /* Länder in der Kartensuche – auch englische Namen und gängige Kürzel */
 const COUNTRY_ALIAS={"uk":"Vereinigtes Königreich","gb":"Vereinigtes Königreich","grossbritannien":"Vereinigtes Königreich","great britain":"Vereinigtes Königreich","england":"Vereinigtes Königreich","schottland":"Vereinigtes Königreich","scotland":"Vereinigtes Königreich","wales":"Vereinigtes Königreich","nordirland":"Vereinigtes Königreich","northern ireland":"Vereinigtes Königreich","britain":"Vereinigtes Königreich",
   "usa":"Vereinigte Staaten","us":"Vereinigte Staaten","amerika":"Vereinigte Staaten","america":"Vereinigte Staaten","united states":"Vereinigte Staaten","vereinigte staaten von amerika":"Vereinigte Staaten",
@@ -495,19 +507,23 @@ function fzTokHit(q,t){ // 0 = Wortanfang, 1 = enthalten, 2 = Tippfehler, 9 = ne
   if(t.startsWith(q))return 0;if(q.length>=5&&t.includes(q))return 1;
   if(q.length>=5){const max=q.length>=10?2:1;if(fzLev(q,t.slice(0,q.length),max)<=max||fzLev(q,t,max)<=max)return 2}
   return 9}
-/* Punktzahl: kleiner = besser, Infinity = kein Treffer. texts: [Name, Stadt, weitere …] */
-function fzScore(query,texts){
+// Texte einmal vorbereiten (Wörter + zusammengeschriebene Fassung); die Suche nutzt das für jede Halle wieder
+function fzPrep(texts){const tt=texts.filter(Boolean).map(fzToks);const name=tt[0]||[];return {flat:tt.flat(),name,nameC:name.join(""),joined:tt.map(t=>t.join(""))}}
+const _fzPrep1=new Map();
+function fzPrep1(s){const k=String(s??"");let p=_fzPrep1.get(k);if(!p){p=fzPrep([k]);if(_fzPrep1.size>20000)_fzPrep1.clear();_fzPrep1.set(k,p)}return p}
+function fzScoreP(query,P){
   const qt=fzToks(query);if(!qt.length)return 0;const qc=qt.join("");
-  const tt=texts.filter(Boolean).map(fzToks);const flat=tt.flat();if(!flat.length)return Infinity;
-  const name=tt[0]||[],nameC=name.join("");
+  const {flat,name,nameC,joined}=P;if(!flat.length)return Infinity;
   if(nameC.startsWith(qc))return 0;                         // „olympia halle“ → Olympiahalle
-  if(qc.length>=4&&tt.some(t=>t.join("").includes(qc)))return 1;
+  if(qc.length>=4&&joined.some(j=>j.includes(qc)))return 1;
   let sum=0;for(const w of qt){let best=9;for(const t of flat){const h=fzTokHit(w,t);if(h<best)best=h;if(!best)break}
     if(best===9){ // zusammengeschriebene Wörter: „wiener stadthalle“ in „wienerstadthalle“
-      if(w.length>=5&&tt.some(t=>t.join("").includes(w)))best=1;else return Infinity}
+      if(w.length>=5&&joined.some(j=>j.includes(w)))best=1;else return Infinity}
     sum+=best}
   return 2+sum+(qt.every(w=>name.some(t=>fzTokHit(w,t)<9))?0:1);
 }
+/* Punktzahl: kleiner = besser, Infinity = kein Treffer. texts: [Name, Stadt, weitere …] */
+function fzScore(query,texts){return fzScoreP(query,fzPrep(texts))}
 // Liste aller Städte (eigene Venues, Ortsverzeichnis, Kollegen) nur neu bauen, wenn sich die Daten ändern
 let _msCities={ov:null,vs:null,n:-1,list:[]};
 function msugCityList(){
@@ -517,17 +533,22 @@ function msugCityList(){
   for(const g of [...vs.filter(v=>v.lat!=null&&isFinite(v.lat)),...GAZ,...ov]){const k=norm(g.city);if(!g.city||seen.has(k))continue;seen.add(k);list.push(g)}
   _msCities={ov,vs,n:vs.length,list};return list;
 }
+// je Venue vorbereitete Suchtexte (Name, Stadt, frühere/andere Namen) – nur neu, wenn sich etwas ändert
+const _msPrep=new WeakMap();
+function msugPrep(o){const al=[...venueAliases(o.name,o.city),...altOf(o)];const key=o.name+"\u0001"+o.city+"\u0001"+al.join("\u0001");
+  let c=_msPrep.get(o);if(c&&c.key===key)return c;
+  c={key,al,all:fzPrep([o.name,o.city,...al]),base:fzPrep([o.name,o.city])};_msPrep.set(o,c);return c}
 function msugLocal(q){
   otherVenues(); // füllt auch altNames
   // jede Venue nur einmal bewerten; „auch: …“ zeigen, wenn nur ein früherer/anderer Name passt
-  const rate=o=>{const al=[...venueAliases(o.name,o.city),...altOf(o)];const r=fzScore(q,[o.name,o.city,...al]);if(r===Infinity)return null;
-    return {r,was:al.length&&fzScore(q,[o.name,o.city])===Infinity?al.find(x=>fzScore(q,[x])<Infinity)||null:null}};
+  const rate=o=>{const c=msugPrep(o);const r=fzScoreP(q,c.all);if(r===Infinity)return null;
+    return {r,was:c.al.length&&fzScoreP(q,c.base)===Infinity?c.al.find(x=>fzScoreP(q,fzPrep1(x))<Infinity)||null:null}};
   const mine=[];for(const v of state.venues){if(v.lat==null||!isFinite(v.lat))continue;const s=rate(v);if(s)mine.push({k:"mine",name:v.name,sub:v.city,lat:v.lat,lng:v.lng,id:v.id,...s})}
   mine.sort((a,b)=>a.r-b.r);mine.length=Math.min(mine.length,4);
   const oth=[];for(const c of otherVenues()){const s=rate(c);if(s)oth.push({k:"other",name:c.name,sub:c.city,lat:c.lat,lng:c.lng,c,...s})}
   oth.sort((a,b)=>a.r-b.r);oth.length=Math.min(oth.length,4);
   let cities=[];
-  for(const g of msugCityList()){const r=fzScore(q,[g.city]);if(r<Infinity)cities.push({k:"city",name:g.city,sub:g.country,lat:g.lat,lng:g.lng,r})}
+  for(const g of msugCityList()){const r=fzScoreP(q,fzPrep1(g.city));if(r<Infinity)cities.push({k:"city",name:g.city,sub:g.country,lat:g.lat,lng:g.lng,r})}
   // passt eine Stadt genau, keine Tippfehler-Treffer daneben zeigen („hamburg“ → nicht Homburg)
   if(cities.some(c=>c.r<=1))cities=cities.filter(c=>c.r<=1);
   cities.sort((a,b)=>a.r-b.r||a.name.length-b.name.length);
@@ -567,8 +588,9 @@ function msugPick(x){
 $("#qMap").addEventListener("input",()=>{
   const q=$("#qMap").value.trim();const tok=++msugTok;clearTimeout(msugTimer);
   msugSel=-1;
-  if(q.length<2){msugItems=q.length?[]:msugRecent();msugRender();return}
-  msugItems=msugLocal(q);if(q.length>=3)msugItems.push({k:"load"});msugRender();
+  if(q.length<2){msugPend=null;msugItems=q.length?[]:msugRecent();msugRender();return}
+  // erst den getippten Buchstaben zeigen, dann rechnen (auf dem Handy fühlt sich das Tippen sonst zäh an)
+  msugPend=q;cancelAnimationFrame(msugRaf);msugRaf=requestAnimationFrame(()=>setTimeout(()=>{if(tok===msugTok)msugRunLocal()},0));
   if(q.length<3)return;
   msugTimer=setTimeout(async()=>{
     let r=[];try{
@@ -591,7 +613,7 @@ $("#qMap").addEventListener("keydown",async e=>{
   if(e.key==="ArrowDown"||e.key==="ArrowUp"){const sel=msugItems.map((x,i)=>i).filter(i=>!["load","none"].includes(msugItems[i].k));if(!sel.length)return;e.preventDefault();
     const pos=sel.indexOf(msugSel);msugSel=e.key==="ArrowDown"?sel[(pos+1)%sel.length]:sel[(pos<=0?sel.length:pos)-1];msugRender();
     const b=document.querySelector(`#qMapSug [data-i="${msugSel}"]`);if(b)b.scrollIntoView({block:"nearest"});return}
-  if(e.key!=="Enter")return;e.preventDefault();
+  if(e.key!=="Enter")return;e.preventDefault();msugRunLocal(); // falls noch nicht gerechnet
   if(msugSel>=0&&msugItems[msugSel]){msugPick(msugItems[msugSel]);return}
   const first=msugItems.find(x=>x.k!=="load"&&x.k!=="none");if(first){msugPick(first);return}
   const q=$("#qMap").value.trim();if(!q)return;
@@ -2290,8 +2312,9 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if
 document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle("on",b.dataset.lang===LANG));
 
 /* ---------- Version & Neuigkeiten ---------- */
-const APP_VERSION="0.9.66";
+const APP_VERSION="0.9.67";
 const CHANGELOG=[
+ {v:"0.9.67",d:"17.12.2026",items:["Karte beim Zoomen und Verschieben deutlich flüssiger (Städtenamen werden ohne Neuberechnung der Seite gezeichnet)","Tippen in der Suche reagiert sofort – die Vorschläge kommen direkt danach","Venues der Kollegen laden schneller"]},
  {v:"0.9.66",d:"16.12.2026",items:["Hinweis beim Anlegen neuer Venues: nur den Ort eintragen – Festivals sind Produktionen"]},
  {v:"0.9.65",d:"16.12.2026",items:["Admin: Hallen von Hand ins Verzeichnis eintragen, bearbeiten und löschen"]},
  {v:"0.9.64",d:"16.12.2026",items:["App startet viel schneller – vor allem bei schlechtem Netz in der Halle: sie lädt sich jetzt direkt aus dem Speicher des Handys","Neue Versionen werden im Hintergrund geladen; ein kleiner Hinweis zeigt, wenn eine bereitsteht"]},
