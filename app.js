@@ -2314,8 +2314,9 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if
 document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle("on",b.dataset.lang===LANG));
 
 /* ---------- Version & Neuigkeiten ---------- */
-const APP_VERSION="0.9.80";
+const APP_VERSION="0.9.81";
 const CHANGELOG=[
+ {v:"0.9.81",d:"17.12.2026",items:["iPhone: zweiter Anlauf gegen die verschwommene Kopfzeile"]},
  {v:"0.9.80",d:"17.12.2026",items:["iPhone: Kopfzeile nicht mehr verschwommen – der Unschärfe-Schleier von iOS oben ist weg"]},
  {v:"0.9.79",d:"17.12.2026",items:["Beim Wischen auf der Karte wackelt die App am iPhone nicht mehr mit"]},
  {v:"0.9.78",d:"17.12.2026",items:["Icons oben (Glocke, Einstellungen, Karten-Buttons) auf dem Handy gestochen scharf"]},

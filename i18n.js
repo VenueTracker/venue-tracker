@@ -240,6 +240,7 @@ const ONBOARD_EN=[
  {i:"camera",t:"Almost done!",d:"Quickly fill in your <b>profile</b> – picture, trade and qualifications. The full guide is always available in the settings."}
 ];
 const CHANGELOG_EN={
+ "0.9.81":["iPhone: second fix for the blurred header"],
  "0.9.80":["iPhone: header no longer blurred by the iOS top-edge blur"],
  "0.9.79":["The app no longer bounces along when swiping the map on iPhone"],
  "0.9.78":["Top icons (bell, settings, map buttons) now pixel-sharp on phones"],
