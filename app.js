@@ -2111,7 +2111,7 @@ $("#settingsBtn").onclick=()=>{
     <div class="formbtns" style="margin:0 0 6px"><button class="btn v" data-act="openHelp">${ic("inbox")} Anleitung</button><button class="btn" data-act="openOnboard">Einführung ansehen</button></div>
     ${recapEntryHtml()}
     <div class="secttl">Konto</div>
-    <div class="formbtns" style="margin:0 0 6px"><button class="btn" data-act="changeName">Benutzernamen ändern</button><button class="btn" data-act="openFriends">${ic("users")} Freunde</button></div>
+    <div class="formbtns" style="margin:0 0 6px"><button class="btn" data-act="changeName">Benutzernamen ändern</button></div>
     ${state.user&&state.user.id===ADMIN_ID?`<div class="formbtns" style="margin:0 0 6px"><button class="btn" data-act="fbInbox">${ic("inbox")} Feedback-Postfach</button><button class="btn" data-act="venueAdmin">${ic("arena")} Admin: Venues${window._reviewCount?` <span class="revcount">${window._reviewCount}</span>`:""}</button></div>`:""}
     <details class="more"><summary>Mehr: Backup, App installieren</summary>
     <div class="secttl">Backup-Datei einspielen</div>
@@ -2314,8 +2314,9 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if
 document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle("on",b.dataset.lang===LANG));
 
 /* ---------- Version & Neuigkeiten ---------- */
-const APP_VERSION="0.9.82";
+const APP_VERSION="0.9.83";
 const CHANGELOG=[
+ {v:"0.9.83",d:"17.12.2026",items:["Einstellungen: doppelter „Freunde“-Knopf entfernt – Freunde gibt’s im eigenen Reiter"]},
  {v:"0.9.82",d:"17.12.2026",items:["Profil aufgeräumt: Freunde, Einladen und QR-Code findest du jetzt im Reiter „Freunde“ unten"]},
  {v:"0.9.81",d:"17.12.2026",items:["iPhone: zweiter Anlauf gegen die verschwommene Kopfzeile"]},
  {v:"0.9.80",d:"17.12.2026",items:["iPhone: Kopfzeile nicht mehr verschwommen – der Unschärfe-Schleier von iOS oben ist weg"]},
