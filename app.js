@@ -199,7 +199,7 @@ async function loadDirectory(){
   }catch(e){console.warn("Venue-Verzeichnis nicht geladen",e)}
 }
 const DIR_MIN_ZOOM=9;
-const GREY_MIN_ZOOM=8; // Test 17.12.: graue Kollegen-Punkte erst ab Regions-Zoom, damit die Übersicht cleaner wirkt
+const GREY_MIN_ZOOM=7; // Test 17.12.: graue Kollegen-Punkte erst ab Regions-Zoom, damit die Übersicht cleaner wirkt
 const LABEL_ZOOM=8; // ab dieser Zoomstufe stehen die Städtenamen dauerhaft da // Verzeichnis-Venues erst beim Reinzoomen zeigen
 // Venues anderer, in denen ich selbst noch nicht war (doppelte zusammengefasst)
 // (zwischengespeichert + Rasterindex statt jeder-gegen-jeden – das war beim Zoomen der teuerste Teil)
@@ -2315,8 +2315,9 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if
 document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle("on",b.dataset.lang===LANG));
 
 /* ---------- Version & Neuigkeiten ---------- */
-const APP_VERSION="0.9.84";
+const APP_VERSION="0.9.85";
 const CHANGELOG=[
+ {v:"0.9.85",d:"17.12.2026",items:["Graue Punkte erscheinen schon eine Zoomstufe früher"]},
  {v:"0.9.84",d:"17.12.2026",items:["Karte aufgeräumt: graue Punkte (hier waren Kollegen) erscheinen erst, wenn du weiter reinzoomst"]},
  {v:"0.9.83",d:"17.12.2026",items:["Einstellungen: doppelter „Freunde“-Knopf entfernt – Freunde gibt’s im eigenen Reiter"]},
  {v:"0.9.82",d:"17.12.2026",items:["Profil aufgeräumt: Freunde, Einladen und QR-Code findest du jetzt im Reiter „Freunde“ unten"]},

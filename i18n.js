@@ -240,6 +240,7 @@ const ONBOARD_EN=[
  {i:"camera",t:"Almost done!",d:"Quickly fill in your <b>profile</b> – picture, trade and qualifications. The full guide is always available in the settings."}
 ];
 const CHANGELOG_EN={
+ "0.9.85":["Grey dots now appear one zoom level earlier"],
  "0.9.84":["Cleaner map: grey dots (colleagues were here) only appear once you zoom in further"],
  "0.9.83":["Settings: removed the duplicate “Friends” button – friends have their own tab"],
  "0.9.82":["Profile tidied up: friends, invites and QR code are now in the “Friends” tab"],
