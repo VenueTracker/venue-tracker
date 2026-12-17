@@ -48,9 +48,9 @@ function dupOtherCandidates(v){return (typeof otherVenues==="function"?otherVenu
 function dupChoice(title,text,cands,label,newLabel,pickLabel){return new Promise(res=>{
   const en=typeof LANG!=="undefined"&&LANG==="en";
   let el=document.getElementById("dupDlg");if(!el){el=document.createElement("div");el.id="dupDlg";document.body.appendChild(el)}
-  el.innerHTML=`<div class="dupcard" data-noi18n><h3>${esc(title)}</h3><p>${text}</p>
+  el.innerHTML=`<div class="dupcard warn" data-noi18n><div class="dupwarn">!</div><h3>${esc(title)}</h3><p>${text}</p>
     ${cands.map((c,i)=>`<button type="button" class="dupopt" data-d="${i}"><b>${esc(c.name)}</b><small>${esc([c.city,c.country].filter(Boolean).join(", "))}${label?" · "+esc(label(c)):""}</small><span>${esc(pickLabel||(en?"Use this":"Die ist es"))} ›</span></button>`).join("")}
-    <button type="button" class="btn dupnew" data-d="new">${esc(newLabel)}</button></div>`;
+    <button type="button" class="dupnew" data-d="new">${esc(newLabel)}</button></div>`;
   el.classList.add("on");
   el.onclick=e=>{const b=e.target.closest("[data-d]");if(!b&&e.target!==el)return;el.classList.remove("on");el.onclick=null;
     if(!b){res(undefined);return}res(b.dataset.d==="new"?null:cands[+b.dataset.d])};
@@ -66,14 +66,14 @@ async function dupCheckNew(v){
   const en=typeof LANG!=="undefined"&&LANG==="en";
   const no=dupNoSet();
   const own=dupOwnCandidates(v).filter(c=>!no.has(dupPairKey(v,c)));
-  if(own.length){const c=await dupChoice(en?"Already in your list?":"Hast du die schon?",
-      en?`You already have a venue that looks very similar to „${esc(v.name)}“. Is it the same one?`:`Du hast schon eine Venue, die sehr ähnlich wie „${esc(v.name)}“ aussieht. Ist es dieselbe?`,
-      own,c=>`${(c.gigs||[]).length}×`,en?"No, it's a different venue":"Nein, andere Venue anlegen");
+  if(own.length){const c=await dupChoice(en?"You already have this one!":"Die hast du schon!",
+      en?`„${esc(v.name)}“ looks like a venue that is already in your list. Tap it and your gig is added there:`:`„${esc(v.name)}“ sieht aus wie eine Venue, die schon in deiner Liste ist. Tipp sie an, dann wird dein Einsatz dort eingetragen:`,
+      own,c=>`${(c.gigs||[]).length}×`,en?"No, this really is a different venue":"Nein, das ist wirklich eine andere Venue");
     if(c===undefined)return undefined;if(c)return {own:c};dupRemember(own.map(o=>dupPairKey(v,o)))}
   const oth=dupOtherCandidates(v).filter(c=>!no.has(dupPairKey(v,c)));
-  if(oth.length){const c=await dupChoice(en?"Spelled differently?":"Andere Schreibweise?",
-      en?`Colleagues already added this venue under a slightly different name. Use their spelling so you all share one venue on the map?`:`Kollegen haben die Venue schon mit etwas anderem Namen angelegt. Willst du deren Schreibweise nehmen, damit ihr alle dieselbe Venue auf der Karte habt?`,
-      oth,null,en?`No, keep „${v.name}“`:`Nein, „${v.name}“ behalten`);
+  if(oth.length){const c=await dupChoice(en?"This venue already exists!":"Diese Venue gibt es schon!",
+      en?`Colleagues already added it – maybe under a slightly different name. Please tap the right one so the venue exists only once on the map:`:`Kollegen haben sie schon angelegt – vielleicht mit etwas anderem Namen. Bitte tipp die richtige an, damit es die Venue nur einmal auf der Karte gibt:`,
+      oth,null,en?"No, this really is a different venue":"Nein, das ist wirklich eine andere Venue");
     if(c===undefined)return undefined;if(c)return {other:c};dupRemember(oth.map(o=>dupPairKey(v,o)))}
   return null;
 }

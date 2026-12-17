@@ -836,7 +836,11 @@ details.more>summary{cursor:pointer;color:var(--muted);font-size:13.5px;font-wei
 .dupopt b{flex:1 1 60%}
 .dupopt small{flex:1 1 100%;order:3;color:var(--muted,#9fb0c0);margin-top:2px}
 .dupopt span{color:#c9a6ff;font-weight:700;font-size:13px}
-.dupnew{width:100%;margin-top:4px}
+.dupnew{display:block;width:100%;margin-top:10px;background:none;border:0;color:#8fa0b2;font:inherit;font-size:13px;text-decoration:underline;text-underline-offset:3px;cursor:pointer;padding:8px}
+.dupcard.warn{border-color:rgba(255,184,77,.55);box-shadow:0 0 0 1px rgba(255,184,77,.15),0 20px 60px rgba(0,0,0,.5);text-align:center}
+.dupcard.warn .dupopt{text-align:left;padding:14px;border-width:2px}
+.dupwarn{width:46px;height:46px;margin:0 auto 10px;border-radius:50%;background:rgba(255,184,77,.16);color:#ffb84d;font:800 26px/46px system-ui,sans-serif}
+.namesug .sughead{font-size:12px;font-weight:700;color:#ffb84d;margin:6px 2px 4px}
 .duphint{background:rgba(143,91,255,.1);border:1px solid rgba(143,91,255,.35);border-radius:16px;padding:12px 14px;margin:0 0 12px}
 .duphint .dh-t{font-weight:700;margin-bottom:6px}
 .duphint .dh-r{line-height:1.6;margin-bottom:8px}

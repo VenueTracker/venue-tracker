@@ -240,6 +240,7 @@ const ONBOARD_EN=[
  {i:"camera",t:"Almost done!",d:"Quickly fill in your <b>profile</b> – picture, trade and qualifications. The full guide is always available in the settings."}
 ];
 const CHANGELOG_EN={
+ "0.9.87":["New venue: clearer warning when the venue already exists – so each hall is on the map only once"],
  "0.9.86":["Friends tab: “People you may know” – suggestions from your friends’ friends","If a venue isn’t approved, you now get a message with the reason"],
  "0.9.85":["Grey dots now appear one zoom level earlier"],
  "0.9.84":["Cleaner map: grey dots (colleagues were here) only appear once you zoom in further"],

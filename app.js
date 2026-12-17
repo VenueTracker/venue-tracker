@@ -1305,7 +1305,7 @@ function wireNameSuggest(form,f){
     const ci=form.querySelector('[name="city"]');if(ci&&c.city){ci.value=c.city;ci.dispatchEvent(new Event("input"))}
     toast(c._own?"Deine Venue – der Einsatz wird dort eingetragen":"Venue übernommen")};
   const draw=(hits,loading)=>{
-    box.innerHTML=hits.map((c,i)=>`<button type="button" class="geo-item" data-sug="${i}"><b>${esc(c.name)}${c._own?` <span class="owntag">deine Venue · ${(c.gigs||[]).length}×</span>`:c._online?` <span class="owntag web">online</span>`:""}</b><small>${esc([c._was,c.address,c.city,c.country].filter(Boolean).join(" · "))}</small></button>`).join("")
+    box.innerHTML=(hits.some(c=>!c._online)?`<div class="sughead">Gibt es schon? Dann bitte antippen statt neu anlegen:</div>`:"")+hits.map((c,i)=>`<button type="button" class="geo-item" data-sug="${i}"><b>${esc(c.name)}${c._own?` <span class="owntag">deine Venue · ${(c.gigs||[]).length}×</span>`:c._online?` <span class="owntag web">online</span>`:""}</b><small>${esc([c._was,c.address,c.city,c.country].filter(Boolean).join(" · "))}</small></button>`).join("")
       +(loading?`<div class="sugload">Suche auch online …</div>`:"");
     box.querySelectorAll("[data-sug]").forEach(b=>b.onclick=()=>pick(hits[+b.dataset.sug]))};
   inp.addEventListener("input",()=>{f._existing=null;const raw=inp.value.trim(),q=norm(raw);const my=++tok;clearTimeout(timer);
@@ -2315,8 +2315,9 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if
 document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle("on",b.dataset.lang===LANG));
 
 /* ---------- Version & Neuigkeiten ---------- */
-const APP_VERSION="0.9.86";
+const APP_VERSION="0.9.87";
 const CHANGELOG=[
+ {v:"0.9.87",d:"17.12.2026",items:["Neue Venue: deutlicher Hinweis, wenn es die Venue schon gibt – so landet jede Halle nur einmal auf der Karte"]},
  {v:"0.9.86",d:"17.12.2026",items:["Freunde-Reiter: „Kollegen, die du kennen könntest“ – Vorschläge aus den Freunden deiner Freunde","Wird eine Venue nicht freigegeben, bekommst du jetzt eine Nachricht mit dem Grund"]},
  {v:"0.9.85",d:"17.12.2026",items:["Graue Punkte erscheinen schon eine Zoomstufe früher"]},
  {v:"0.9.84",d:"17.12.2026",items:["Karte aufgeräumt: graue Punkte (hier waren Kollegen) erscheinen erst, wenn du weiter reinzoomst"]},
