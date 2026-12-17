@@ -2313,8 +2313,9 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if
 document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle("on",b.dataset.lang===LANG));
 
 /* ---------- Version & Neuigkeiten ---------- */
-const APP_VERSION="0.9.72";
+const APP_VERSION="0.9.73";
 const CHANGELOG=[
+ {v:"0.9.73",d:"17.12.2026",items:["Tipp zum Benutzernamen auch unter „Profil bearbeiten“"]},
  {v:"0.9.72",d:"17.12.2026",items:["Tipp beim Benutzernamen: ein Name, unter dem dich Kollegen erkennen, hilft beim Finden von Freunden"]},
  {v:"0.9.71",d:"17.12.2026",items:["Bei Freunden siehst du jetzt alle Errungenschaften – mit Stufe und Fortschritt, genau wie bei dir"]},
  {v:"0.9.70",d:"17.12.2026",items:["Errungenschaften von Kollegen sehen jetzt aus wie die eigenen: mit Name, Stufe und Fortschritt – antippen zeigt die Stufen"]},
@@ -2634,6 +2635,7 @@ function openProfileEdit(){
   openSheet("Profil bearbeiten",`<form id="pf2" autocomplete="off">
     <label class="f">Benutzername</label>
     <div class="row"><input class="in" value="${esc(getUsername())}" disabled style="opacity:.8"><button type="button" class="btn" data-act="changeName" style="flex:none">Ändern</button></div>
+    <p class="hint" style="margin:4px 0 0">Tipp: Wähl einen Namen, unter dem dich Kollegen erkennen – z. B. Vor- und Nachname wie „max.mustermann“ statt nur „Max“. So finden dich deine Freunde leichter.</p>
     <label class="f">Gewerk <small class="pfhint" style="display:inline">(mehrere möglich)</small></label>
     ${tradeGroupsHtml(p.trades)}
     <label class="f">Qualifikationen</label>
