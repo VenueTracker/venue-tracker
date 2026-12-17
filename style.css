@@ -964,3 +964,5 @@ details.more>summary{cursor:pointer;color:var(--muted);font-size:13.5px;font-wei
 .plink{cursor:pointer;text-decoration:underline;text-decoration-color:rgba(201,167,255,.45);text-underline-offset:3px}
 .plink:hover{text-decoration-color:currentColor}
 [data-prof].fav{cursor:pointer}
+/* Hinweis zum Benutzernamen bei der Registrierung */
+.authhint{margin:-2px 2px 4px;font-size:12.5px;line-height:1.4;color:var(--muted,#9fb0c0);text-align:left}

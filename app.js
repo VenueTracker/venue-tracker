@@ -2236,7 +2236,7 @@ function renderAuth(msg){
   $("#authTitle").textContent=authMode==="login"?"Anmelden":authMode==="signup"?"Konto erstellen":"Passwort zurücksetzen";
   const ib=$("#authInvite");if(ib)ib.innerHTML=inviter?`<b>${esc(inviter.username)}</b> hat dich eingeladen. ${authMode==="signup"?"Erstell dir ein Konto – danach seid ihr direkt Freunde.":"Melde dich an, um die Einladung anzunehmen."}`:"";
   $("#authPw").style.display=authMode==="reset"?"none":"";
-  $("#authUser").style.display=authMode==="signup"?"":"none";$("#authUser").required=authMode==="signup";
+  $("#authUser").style.display=authMode==="signup"?"":"none";$("#authUser").required=authMode==="signup";const uh=$("#authUserHint");if(uh)uh.style.display=authMode==="signup"?"":"none";
   $("#authGo").textContent=authMode==="login"?"Anmelden":authMode==="signup"?"Registrieren":"Link senden";
   $("#authSwitch").innerHTML=authMode==="login"?'Noch kein Konto? <a href="#" data-m="signup">Registrieren</a> · <a href="#" data-m="reset">Passwort vergessen</a>':'<a href="#" data-m="login">Zurück zur Anmeldung</a>';
   $("#authMsg").textContent=msg||"";
@@ -2294,7 +2294,8 @@ function openNameSheet(first,forced){
   openSheet(first?"Wähle deinen Benutzernamen":forced?"Bitte neuen Benutzernamen wählen":"Benutzernamen ändern",`<form id="nf" autocomplete="off">
     ${first?`<p class="hint">Neu: Jeder hat jetzt einen Benutzernamen. Er erscheint oben neben den Einstellungen.</p>`:""}
     ${forced?`<p class="hint" data-noi18n>${LANG==="en"?`Every username now exists only once, so your colleagues can find you for sure. Someone else already had your name, so you are temporarily called <b>${esc(getUsername())}</b>. Please pick a name of your own.`:`Jeden Benutzernamen gibt es jetzt nur noch einmal, damit dich deine Kollegen eindeutig finden. Deinen Namen hatte schon jemand anderes, deshalb heißt du vorübergehend <b>${esc(getUsername())}</b>. Bitte such dir einen eigenen Namen aus.`}</p>`:""}
-    <label class="f">Benutzername</label><input class="in" name="u" value="${esc(getUsername())}" placeholder="z. B. max.licht" maxlength="20" autocapitalize="off" required>
+    <label class="f">Benutzername</label><input class="in" name="u" value="${esc(getUsername())}" placeholder="z. B. max.mustermann" maxlength="20" autocapitalize="off" required>
+    <p class="hint" style="margin:4px 0 0">Tipp: Wähl einen Namen, unter dem dich Kollegen erkennen – z. B. Vor- und Nachname wie „max.mustermann“ statt nur „Max“. So finden dich deine Freunde leichter.</p>
     <small class="pfhint">3–20 Zeichen: Buchstaben, Zahlen, Punkt, Binde- und Unterstrich.</small>
     <div class="authmsg" id="nfErr"></div>
     <div class="formbtns"><button type="submit" class="btn v">Speichern</button></div></form>`,"form");
@@ -2312,8 +2313,9 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if
 document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle("on",b.dataset.lang===LANG));
 
 /* ---------- Version & Neuigkeiten ---------- */
-const APP_VERSION="0.9.71";
+const APP_VERSION="0.9.72";
 const CHANGELOG=[
+ {v:"0.9.72",d:"17.12.2026",items:["Tipp beim Benutzernamen: ein Name, unter dem dich Kollegen erkennen, hilft beim Finden von Freunden"]},
  {v:"0.9.71",d:"17.12.2026",items:["Bei Freunden siehst du jetzt alle Errungenschaften – mit Stufe und Fortschritt, genau wie bei dir"]},
  {v:"0.9.70",d:"17.12.2026",items:["Errungenschaften von Kollegen sehen jetzt aus wie die eigenen: mit Name, Stufe und Fortschritt – antippen zeigt die Stufen"]},
  {v:"0.9.69",d:"17.12.2026",items:["Namen antippen öffnet das Profil – in den Benachrichtigungen und bei „Freunde unterwegs“"]},
