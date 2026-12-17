@@ -311,6 +311,20 @@ async function vaMerge(list,off){ // list: Zeilen (Units mit ids)
   await vaAfterChange();
 }
 /* Nutzer per Benachrichtigung + Pop-up bitten, seine Venue zu prüfen */
+/* Ablehnen mit Begründung – geht als Benachrichtigung an den Nutzer */
+function vaReject(ids,name){
+  const back=sheetMode==="vaedit"?null:_va.q;
+  openSheet("Venue ablehnen",`<p class="hint"><b>${esc(name)}</b> wird nicht für alle freigegeben und bleibt nur beim Nutzer sichtbar. ${ids.length>1?ids.length+" Nutzer bekommen":"Der Nutzer bekommt"} deine Nachricht in der Glocke.</p>
+    <form id="vaRejF"><label class="f">Begründung an den Nutzer</label>
+    <textarea class="in" name="msg" rows="4" maxlength="600">Deine Venue ist für die Karte leider nicht geeignet. Bitte prüf, ob hier vielleicht ein Festival oder eine Produktion statt der Halle eingetragen ist.</textarea>
+    <div class="formbtns"><button type="button" class="btn" id="vaRejBack">Abbrechen</button><button class="btn v" type="submit">Ablehnen &amp; senden</button></div></form>`,"vaask");
+  $("#vaRejBack").onclick=()=>openVenueAdmin(back??_va.q);
+  $("#vaRejF").onsubmit=async ev=>{ev.preventDefault();const b=ev.submitter||$("#vaRejF").querySelector('[type="submit"]');if(b)b.disabled=true;
+    const {data,error}=await sb.rpc("admin_venue_reject",{p_ids:ids,p_msg:$("#vaRejF").msg.value.trim()});
+    if(error){if(b)b.disabled=false;toast(/admin_venue_reject|function|schema cache/i.test(error.message)?"Bitte zuerst supabase/reject_and_suggest.sql ausführen":"Fehler: "+error.message);return}
+    ids.forEach(id=>{const r=_va.rows.find(x=>x.id===id);if(r){r.approved=false;r.rejected=true}});
+    toast(`„${name}“ abgelehnt – Nachricht an ${data||0} Nutzer`);openVenueAdmin(back??_va.q)};
+}
 function vaAsk(ids,name){
   const back=sheetMode==="vaedit"?null:_va.q;
   openSheet("Nutzer um Prüfung bitten",`<p class="hint">Geht an ${ids.length>1?ids.length+" Nutzer":"den Nutzer"} von <b>${esc(name)}</b> – als Benachrichtigung in der Glocke und einmal als Pop-up beim nächsten Öffnen. Er kann die Venue dort direkt bearbeiten.</p>
@@ -383,14 +397,13 @@ document.addEventListener("click",e=>{
     const off=k==="sel"?[]:[...document.querySelectorAll(`.vagroup[data-g="${k}"] [data-va-sel]:not(:checked)`)].flatMap(x=>x.dataset.vaSel.split(","));
     vaMerge(vaUnits(_va.rows.filter(r=>ids.includes(r.id))),off);return}
   const sk=t.closest("[data-va-skip]");if(sk){const g=_va.groups&&_va.groups[+sk.dataset.vaSkip];if(g){const ids=g.flatMap(r=>r.ids);vaMarkDifferent(ids,ids)}sk.closest(".vagroup").remove();return}
+  const rjr=t.closest("[data-va-reject]");if(rjr){const u=_va.review&&_va.review[+rjr.dataset.vaReject];if(u)vaReject(u.ids,u.name);return}
   const ap=t.closest("[data-va-approve],[data-va-reject]");if(ap){const ok=!!ap.dataset.vaApprove;const u=_va.review&&_va.review[+(ap.dataset.vaApprove||ap.dataset.vaReject)];if(!u)return;
     ap.disabled=true;sb.rpc("admin_venue_review",{p_ids:u.ids,p_ok:ok}).then(({error})=>{if(error){toast("Fehler: "+error.message);ap.disabled=false;return}
       toast(ok?`„${u.name}“ freigegeben – jetzt für alle sichtbar`:`„${u.name}“ abgelehnt – bleibt nur beim Nutzer`);
       u.ids.forEach(id=>{const r=_va.rows.find(x=>x.id===id);if(r){r.approved=ok;r.rejected=!ok}});vaRender()});return}
   const rmg=t.closest("[data-va-rmerge]");if(rmg){const u=_va.review[+rmg.dataset.vaRmerge];const o=vaUnits(_va.rows.filter(r=>r.approved!==false)).find(x=>x.ids[0]===rmg.dataset.o);if(u&&o)vaMerge([o,u]);return}
-  const rj=t.closest("[data-va-rej]");if(rj){e.preventDefault();const ids=rj.dataset.vaRej.split(",");rj.disabled=true;
-    sb.rpc("admin_venue_review",{p_ids:ids,p_ok:false}).then(({error})=>{if(error){toast("Fehler: "+error.message);rj.disabled=false;return}
-      toast(`„${rj.dataset.name}“ abgelehnt – nur noch beim Nutzer sichtbar`);ids.forEach(id=>{const r=_va.rows.find(x=>x.id===id);if(r){r.approved=false;r.rejected=true}});vaRender()});return}
+  const rj=t.closest("[data-va-rej]");if(rj){e.preventDefault();vaReject(rj.dataset.vaRej.split(","),rj.dataset.name);return}
   const ask=t.closest("[data-va-ask]");if(ask){e.preventDefault();vaAsk(ask.dataset.vaAsk.split(","),ask.dataset.name);return}
   const ad2=t.closest("[data-va-add]");if(ad2){const u=vaUnits(_va.rows).find(x=>x.ids[0]===ad2.dataset.vaAdd);if(u)_va.basket.push(u);vaRender();return}
   const rm=t.closest("[data-va-rem]");if(rm){_va.basket=_va.basket.filter(x=>x.ids[0]!==rm.dataset.vaRem);vaRender();return}

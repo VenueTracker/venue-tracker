@@ -2315,8 +2315,9 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if
 document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle("on",b.dataset.lang===LANG));
 
 /* ---------- Version & Neuigkeiten ---------- */
-const APP_VERSION="0.9.85";
+const APP_VERSION="0.9.86";
 const CHANGELOG=[
+ {v:"0.9.86",d:"17.12.2026",items:["Freunde-Reiter: „Kollegen, die du kennen könntest“ – Vorschläge aus den Freunden deiner Freunde","Wird eine Venue nicht freigegeben, bekommst du jetzt eine Nachricht mit dem Grund"]},
  {v:"0.9.85",d:"17.12.2026",items:["Graue Punkte erscheinen schon eine Zoomstufe früher"]},
  {v:"0.9.84",d:"17.12.2026",items:["Karte aufgeräumt: graue Punkte (hier waren Kollegen) erscheinen erst, wenn du weiter reinzoomst"]},
  {v:"0.9.83",d:"17.12.2026",items:["Einstellungen: doppelter „Freunde“-Knopf entfernt – Freunde gibt’s im eigenen Reiter"]},
@@ -2716,12 +2717,36 @@ async function renderBuddies(){
     <div class="buddies">
     <div class="formbtns invrow"><button class="btn v invbtn" data-act="shareInvite">${ic("users")} Freunde einladen</button><button class="btn" data-act="inviteQR">${ic("qr")} QR-Code</button></div><div id="invBox"></div>
     <input class="in" id="fq" placeholder="Benutzer suchen …" autocomplete="off" autocapitalize="off" value="${esc(q)}">
-    <div id="fres"></div><div id="fbox"><div class="fempty">Lade …</div></div></div>`;
+    <div id="fres"></div><div id="fsug"></div><div id="fbox"><div class="fempty">Lade …</div></div></div>`;
   let tm=null;$("#fq").oninput=()=>{clearTimeout(tm);tm=setTimeout(searchUsers,300)};if(q.trim())searchUsers();
   if(friends.length&&$("#fbox"))$("#fbox").innerHTML=friendsHtml(); // sofort aus dem Speicher, dann frisch
   const ok=await loadFriends();
   if($("#fbox"))$("#fbox").innerHTML=ok?friendsHtml():`<div class="fempty">Freunde sind in der Datenbank noch nicht eingerichtet.</div>`;
+  loadSuggest();
 }
+/* „Kollegen, die du kennen könntest“: Freunde deiner Freunde, sortiert nach gemeinsamen Freunden */
+let _sug=null,_sugAll=false;
+const sugHidden=()=>new Set(lsGet("vt-sughide-"+(state.user&&state.user.id),[]));
+async function loadSuggest(){
+  if(!state.user||!$("#fsug"))return;
+  const {data,error}=await sb.rpc("friend_suggestions",{lim:20});
+  if(error){_sug=null;if($("#fsug"))$("#fsug").innerHTML="";return}
+  _sug=data||[];drawSuggest();
+}
+function drawSuggest(){
+  const box=$("#fsug");if(!box||!_sug)return;
+  const hid=sugHidden();const list=_sug.filter(u=>!hid.has(u.id)&&!friends.some(f=>f.other_id===u.id));
+  if(!list.length){box.innerHTML="";return}
+  const show=_sugAll?list.slice(0,20):list.slice(0,3);
+  const why=u=>{const n=(u.names||[]).filter(Boolean),rest=u.mutual-n.length;
+    return `${u.mutual} gemeinsame${u.mutual===1?"r":""} Freund${u.mutual===1?"":"e"}: ${esc(n.join(", "))}${rest>0?` +${rest}`:""}`};
+  box.innerHTML=`<div class="secttl">${ic("users")} Kollegen, die du kennen könntest</div><div class="flist sugl">${show.map(u=>`<div class="frow">${avatarHtml(u.avatar_url,u.username)}<span class="fn" data-friend="${u.id}" style="cursor:pointer">${esc(u.username)}<small class="fsub">${why(u)}</small></span><button class="btn sm v" data-fr="add" data-uid="${u.id}">+ Anfrage</button><button class="sugx" data-sugx="${u.id}" aria-label="Ausblenden">✕</button></div>`).join("")}</div>
+    ${list.length>3?`<button class="btn sm sugmore" data-sugmore>${_sugAll?"Weniger anzeigen":`Alle ${Math.min(list.length,20)} anzeigen`}</button>`:""}`;
+}
+document.addEventListener("click",e=>{
+  const x=e.target.closest("[data-sugx]");if(x){const s=sugHidden();s.add(x.dataset.sugx);lsSet("vt-sughide-"+state.user.id,[...s].slice(-300));drawSuggest();return}
+  if(e.target.closest("[data-sugmore]")){_sugAll=!_sugAll;drawSuggest()}
+});
 async function searchUsers(){
   const q=$("#fq").value.trim();const box=$("#fres");if(!box)return;
   if(q.length<2){box.innerHTML="";return}
@@ -2743,6 +2768,7 @@ document.addEventListener("click",async e=>{const b=e.target.closest("[data-fr]"
   if(error){toast(/duplicate|unique/i.test(error.message)?"Es gibt schon eine Anfrage zwischen euch":"Fehler: "+error.message);b.disabled=false;return}
   const inFof=b.closest(".foflist");
   await loadFriends();if($("#fbox"))$("#fbox").innerHTML=friendsHtml();if($("#fq")&&$("#fq").value.trim())searchUsers();
+  if($("#fsug"))drawSuggest();
   if(inFof&&b.isConnected)b.outerHTML=a==="add"?`<span class="ftag">Angefragt</span>`:`<span class="ftag">✓ Freund</span>`;
 });
 $("#uname").onclick=()=>openProfile(state.user&&state.user.id);
@@ -2858,11 +2884,14 @@ function noteHtml(n,i){
   else if(n.type==="venue_check"){const v=state.venues.find(x=>x.id===d.venue_id);
     txt=`<b>Venue Tracker</b>: Bitte prüf deine Venue <b>${esc(d.venue_name||"?")}</b>${d.city?` in ${esc(d.city)}`:""} – stimmen Name, Adresse und Kartenpunkt?${d.msg?`<span class="fbmsg">${esc(d.msg)}</span>`:""}`;
     btn=v?`<button class="btn sm v" data-vc="open" data-id="${esc(v.id)}" data-n="${n.id}">Prüfen</button>`:""}
+  else if(n.type==="venue_rejected"){const v=state.venues.find(x=>x.id===d.venue_id);
+    txt=`<b>Venue Tracker</b>: Deine Venue <b>${esc(d.venue_name||"?")}</b>${d.city?` in ${esc(d.city)}`:""} wurde nicht für alle freigegeben – sie bleibt nur für dich sichtbar.${d.msg?`<span class="fbmsg">${esc(d.msg)}</span>`:""}`;
+    btn=v?`<button class="btn sm v" data-vc="open" data-id="${esc(v.id)}" data-n="${n.id}">Bearbeiten</button>`:""}
   else if(n.type==="venue_rename"){
     txt=d.ok?`<b>Venue Tracker</b>: <b>${esc(d.old||"?")}</b>${d.city?` in ${esc(d.city)}`:""} heißt jetzt <b>${esc(d.new||"?")}</b> – danke für deine Meldung!${d.asked&&d.asked!==d.new?`<small class="nsub">Dein Vorschlag: „${esc(d.asked)}“</small>`:""}`
       :`<b>Venue Tracker</b>: Dein neuer Name „${esc(d.new||"?")}“ für <b>${esc(d.old||"?")}</b> wurde nicht übernommen.${d.msg?`<span class="fbmsg">${esc(d.msg)}</span>`:""}`}
   else if(n.type==="feedback"){txt=`<b>Venue Tracker</b>: Dein Feedback ist erledigt.${d.reply?`<span class="fbmsg">${esc(d.reply)}</span>`:""}${d.feedback?`<small class="nsub">Dein Feedback: „${esc(d.feedback.length>120?d.feedback.slice(0,120)+"…":d.feedback)}“</small>`:""}`}
-  return `<div class="note ${n.read_at?"":"new"} ${n.type==="achievement"?"achn":""}">${n.type==="achievement"?"":(n.type==="feedback"||n.type==="venue_check"||n.type==="venue_rename")?`<span class="fav vt">${ic("check")}</span>`:`<span class="fav"${n.actor?` data-prof="${esc(n.actor)}" role="button"`:""}>${esc((n.username||"?").slice(0,1).toUpperCase())}</span>`}<div class="nbody"><div>${txt}</div><small class="nt">${timeAgo(n.created_at)}</small></div>${btn?`<div class="nbtn">${btn}</div>`:""}<button class="ndel" data-note-del="${n.id}" aria-label="Benachrichtigung löschen">✕</button></div>`;
+  return `<div class="note ${n.read_at?"":"new"} ${n.type==="achievement"?"achn":""}">${n.type==="achievement"?"":(n.type==="feedback"||n.type==="venue_check"||n.type==="venue_rename"||n.type==="venue_rejected")?`<span class="fav vt">${ic("check")}</span>`:`<span class="fav"${n.actor?` data-prof="${esc(n.actor)}" role="button"`:""}>${esc((n.username||"?").slice(0,1).toUpperCase())}</span>`}<div class="nbody"><div>${txt}</div><small class="nt">${timeAgo(n.created_at)}</small></div>${btn?`<div class="nbtn">${btn}</div>`:""}<button class="ndel" data-note-del="${n.id}" aria-label="Benachrichtigung löschen">✕</button></div>`;
 }
 function notesHtml(){return notes.length?notes.map(noteHtml).join("")+(notes.length>1?`<div class="formbtns"><button class="btn" data-note-clear>Alle löschen</button></div>`:""):`<div class="empty"><b>Alles ruhig</b>Hier erscheint es, wenn dich ein Freund als „mit dabei“ einträgt oder dir eine Anfrage schickt.</div>`}
 document.addEventListener("click",async e=>{
