@@ -2314,8 +2314,9 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if
 document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle("on",b.dataset.lang===LANG));
 
 /* ---------- Version & Neuigkeiten ---------- */
-const APP_VERSION="0.9.75";
+const APP_VERSION="0.9.76";
 const CHANGELOG=[
+ {v:"0.9.76",d:"17.12.2026",items:["Reiter „Freunde“ am Computer mittig ausgerichtet"]},
  {v:"0.9.75",d:"17.12.2026",items:["Neuer Reiter „Freunde“ unten in der Leiste: Freundesliste, Anfragen, Suche und Einladen auf einen Tipp"]},
  {v:"0.9.74",d:"17.12.2026",items:["Einmaliger Hinweis: ein Benutzername, unter dem dich Kollegen erkennen, hilft beim Finden von Freunden"]},
  {v:"0.9.73",d:"17.12.2026",items:["Tipp zum Benutzernamen auch unter „Profil bearbeiten“"]},
