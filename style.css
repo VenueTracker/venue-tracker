@@ -27,7 +27,7 @@ main{flex:1;position:relative;overflow:hidden}
 #map{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 35%,#13212e 0%,#0b131c 70%)}
 .map-fallback{position:absolute;inset:0;display:none;align-items:center;justify-content:center;text-align:center;padding:30px;color:#9fb0c0}
 .mapsearch{position:absolute;left:10px;right:10px;top:10px;z-index:4}
-.mapsearch .search{background:rgba(19,31,43,.92);color:#eef3f7;border-color:rgba(255,255,255,.12);box-shadow:0 6px 20px rgba(0,0,0,.35);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.mapsearch .search{background-color:#13202c;color:#eef3f7;border-color:rgba(255,255,255,.14);box-shadow:0 2px 6px rgba(0,0,0,.35)}
 .mapsearch .search::placeholder{color:#8a9bab}
 .mapsearch .search:focus{border-color:rgba(255,255,255,.35)}
 .tourbar{position:absolute;left:10px;right:10px;top:62px;z-index:4;background:var(--venue);color:#fff;border-radius:12px;padding:9px 12px;display:none;align-items:center;gap:10px;font-size:13.5px;box-shadow:0 4px 14px rgba(0,0,0,.15)}
@@ -181,7 +181,7 @@ header .hbtn{border:0;background:var(--card);border:1px solid var(--line);width:
 .leaflet-tooltip.vt-label:before{display:none}
 .mapsearch{display:flex;gap:8px}
 .mapsearch .search{flex:1}
-.mapbtn{flex:none;width:46px;border-radius:12px;border:1px solid rgba(255,255,255,.12);background:rgba(19,31,43,.92);color:#fff;font-size:18px;box-shadow:0 6px 20px rgba(0,0,0,.35)}
+.mapbtn{flex:none;width:46px;border-radius:12px;border:1px solid rgba(255,255,255,.14);background:#13202c;color:#fff;font-size:18px;box-shadow:0 2px 6px rgba(0,0,0,.35)}
 .georesults{display:flex;flex-direction:column;gap:6px;margin-top:8px}
 .geo-item{border:1px solid var(--line);background:#fff;border-radius:10px;padding:8px 10px;text-align:left}
 .geo-item b{display:block;font-size:13.5px}
