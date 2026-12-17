@@ -301,6 +301,7 @@ function setTab(t){tab=t;document.querySelectorAll("nav.tabs button").forEach(b=
   $("#fab").classList.toggle("venue",!SHOW_PLACES||t==="venues");
   if(t==="map"&&map)setTimeout(()=>map.invalidateSize(),30);
   if(t==="friends")loadFeed();
+  if(t==="buddies")renderBuddies();
   if(t==="venues"&&venuesDirty)renderVenues();
   if(typeof tipsForTab==="function")tipsForTab(t);if(typeof renderStarter==="function")renderStarter()}
 $("#fab").onclick=()=>{ if(!SHOW_PLACES||tab==="venues")openAddMenu(); else openPlaceForm(); };
@@ -2313,8 +2314,9 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if
 document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle("on",b.dataset.lang===LANG));
 
 /* ---------- Version & Neuigkeiten ---------- */
-const APP_VERSION="0.9.74";
+const APP_VERSION="0.9.75";
 const CHANGELOG=[
+ {v:"0.9.75",d:"17.12.2026",items:["Neuer Reiter „Freunde“ unten in der Leiste: Freundesliste, Anfragen, Suche und Einladen auf einen Tipp"]},
  {v:"0.9.74",d:"17.12.2026",items:["Einmaliger Hinweis: ein Benutzername, unter dem dich Kollegen erkennen, hilft beim Finden von Freunden"]},
  {v:"0.9.73",d:"17.12.2026",items:["Tipp zum Benutzernamen auch unter „Profil bearbeiten“"]},
  {v:"0.9.72",d:"17.12.2026",items:["Tipp beim Benutzernamen: ein Name, unter dem dich Kollegen erkennen, hilft beim Finden von Freunden"]},
@@ -2680,7 +2682,8 @@ async function loadFriends(){_lfAt=Date.now();setTimeout(()=>{typeof checkAchiev
   if(error){console.warn(error);friends=[];return false}
   const before=JSON.stringify(friends);friends=data||[];renderFriendBadge();if(before!==JSON.stringify(friends)&&state.venues.length)renderVenues();return true;
 }
-function renderFriendBadge(){const n=friends.filter(f=>f.status==="pending"&&f.incoming).length;const el=$("#uname");if(el)el.classList.toggle("req",n>0)}
+function renderFriendBadge(){const n=friends.filter(f=>f.status==="pending"&&f.incoming).length;const el=$("#uname");if(el)el.classList.toggle("req",n>0);
+  const tb=$("#tabBuddies");if(tb)tb.classList.toggle("req",n>0)}
 function friendRow(f){
   const btns=f.status==="accepted"?`<button class="btn sm" data-fr="remove" data-fid="${f.friendship_id}">Entfernen</button>`
     :f.incoming?`<button class="btn sm" data-fr="decline" data-fid="${f.friendship_id}">Ablehnen</button><button class="btn sm v" data-fr="accept" data-fid="${f.friendship_id}">Annehmen</button>`
@@ -2694,14 +2697,20 @@ function friendsHtml(){
     <div class="secttl">${ic("users")} Freunde${acc.length?` (${acc.length})`:""}</div><div class="flist">${acc.map(friendRow).join("")||`<div class="fempty">Noch keine Freunde – such oben nach einem Benutzernamen.</div>`}</div>
     ${out.length?`<div class="secttl">${ic("clock")} Gesendete Anfragen</div><div class="flist">${out.map(friendRow).join("")}</div>`:""}`;
 }
-async function openFriends(){
-  openSheet(getUsername()||"Freunde",`<div class="cityhead">Dein Benutzername: <b>${esc(getUsername()||"–")}</b></div>
+/* Freundesliste: eigener Reiter „Freunde“ unten in der Leiste (früher ein Fenster) */
+async function openFriends(){closeSheet();setTab("buddies")}
+async function renderBuddies(){
+  const el=$("#buddiesView");if(!el)return;
+  const q=($("#fq")||{}).value||"";
+  el.innerHTML=`<div class="feedhead"><b>Freunde</b><small>Dein Benutzername: <b>${esc(getUsername()||"–")}</b></small></div>
+    <div class="buddies">
     <div class="formbtns invrow"><button class="btn v invbtn" data-act="shareInvite">${ic("users")} Freunde einladen</button><button class="btn" data-act="inviteQR">${ic("qr")} QR-Code</button></div><div id="invBox"></div>
-    <input class="in" id="fq" placeholder="Benutzer suchen …" autocomplete="off" autocapitalize="off">
-    <div id="fres"></div><div id="fbox"><div class="fempty">Lade …</div></div>`,"friends");
-  let tm=null;$("#fq").oninput=()=>{clearTimeout(tm);tm=setTimeout(searchUsers,300)};
+    <input class="in" id="fq" placeholder="Benutzer suchen …" autocomplete="off" autocapitalize="off" value="${esc(q)}">
+    <div id="fres"></div><div id="fbox"><div class="fempty">Lade …</div></div></div>`;
+  let tm=null;$("#fq").oninput=()=>{clearTimeout(tm);tm=setTimeout(searchUsers,300)};if(q.trim())searchUsers();
+  if(friends.length&&$("#fbox"))$("#fbox").innerHTML=friendsHtml(); // sofort aus dem Speicher, dann frisch
   const ok=await loadFriends();
-  $("#fbox").innerHTML=ok?friendsHtml():`<div class="fempty">Freunde sind in der Datenbank noch nicht eingerichtet.</div>`;
+  if($("#fbox"))$("#fbox").innerHTML=ok?friendsHtml():`<div class="fempty">Freunde sind in der Datenbank noch nicht eingerichtet.</div>`;
 }
 async function searchUsers(){
   const q=$("#fq").value.trim();const box=$("#fres");if(!box)return;

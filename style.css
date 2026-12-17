@@ -966,3 +966,9 @@ details.more>summary{cursor:pointer;color:var(--muted);font-size:13.5px;font-wei
 [data-prof].fav{cursor:pointer}
 /* Hinweis zum Benutzernamen bei der Registrierung */
 .authhint{margin:-2px 2px 4px;font-size:12.5px;line-height:1.4;color:var(--muted,#9fb0c0);text-align:left}
+/* Reiter „Freunde“ */
+#view-buddies{padding:14px 14px 110px;overflow:auto}
+#view-buddies .buddies{max-width:640px}
+#view-buddies .feedhead small b{display:inline;font-family:inherit;font-size:inherit;color:var(--ink)}
+nav.tabs button.req b{position:relative}
+nav.tabs button.req b::after{content:"";position:absolute;top:-2px;right:-6px;width:9px;height:9px;border-radius:50%;background:#ff5c7a;box-shadow:0 0 0 2px var(--card)}
