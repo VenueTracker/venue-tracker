@@ -2312,8 +2312,9 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if
 document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle("on",b.dataset.lang===LANG));
 
 /* ---------- Version & Neuigkeiten ---------- */
-const APP_VERSION="0.9.68";
+const APP_VERSION="0.9.69";
 const CHANGELOG=[
+ {v:"0.9.69",d:"17.12.2026",items:["Namen antippen öffnet das Profil – in den Benachrichtigungen und bei „Freunde unterwegs“"]},
  {v:"0.9.68",d:"17.12.2026",items:["Admin: neuer Reiter „Gleicher Ort“ – verschieden benannte Venues fast am selben Punkt prüfen"]},
  {v:"0.9.67",d:"17.12.2026",items:["Karte beim Zoomen und Verschieben deutlich flüssiger (Städtenamen werden ohne Neuberechnung der Seite gezeichnet)","Tippen in der Suche reagiert sofort – die Vorschläge kommen direkt danach","Venues der Kollegen laden schneller"]},
  {v:"0.9.66",d:"16.12.2026",items:["Hinweis beim Anlegen neuer Venues: nur den Ort eintragen – Festivals sind Produktionen"]},
@@ -2748,7 +2749,7 @@ function achFeedCard(e,ix){
   const a={...def,lvl:e.lvl,max:def.steps.length};const mine=e.user_id===state.user.id;
   const others=(e.likers||[]).filter(n=>n!==getUsername());
   return `<div class="fcard achcard">${achBadge(a,true,true)}
-    <div class="fbody"><div class="ft"><b>${mine?"Du":esc(e.username)}</b> ${mine?"hast":"hat"} <b>${esc(achName(def))}</b>${a.max>1||def.label?` · ${esc(achTier(e.lvl-1,def))}`:""} erreicht</div>
+    <div class="fbody"><div class="ft">${mine?"<b>Du</b>":profLink(e.user_id,e.username)} ${mine?"hast":"hat"} <b>${esc(achName(def))}</b>${a.max>1||def.label?` · ${esc(achTier(e.lvl-1,def))}`:""} erreicht</div>
       <div class="fm">${esc(achDesc(def,e.val!=null?e.val:def.steps[e.lvl-1]))}</div>
       ${e.likes?`<div class="fm likers">${ic("thumbup")} ${esc(others.slice(0,3).join(", "))}${e.liked?(others.length?" und du":"du"):""}${others.length>3?` +${others.length-3}`:""}</div>`:""}</div>
     ${mine?(e.likes?`<span class="likecnt">${ic("thumbup")} ${e.likes}</span>`:""):`<button class="likebtn ${e.liked?"on":""}" data-achlike="${ix}" aria-label="Daumen hoch">${ic("thumbup")}${e.likes?` <span>${e.likes}</span>`:""}</button>`}</div>`;
@@ -2762,8 +2763,8 @@ function renderFeed(){
   el.innerHTML=[...byDay.entries()].sort((x,y)=>y[0].localeCompare(x[0])).map(([d,list])=>`<div class="secttl">${esc(dayLabel(d))}</div>`+list.map((a,i)=>{
     if(a._ach!=null)return achFeedCard(achFeed[a._ach],a._ach);
     const ix=feed.indexOf(a);const isToday=d===today();
-    return `<div class="fcard" data-feed="${ix}"><span class="fav">${esc((a.username||"?").slice(0,1).toUpperCase())}</span>
-      <div class="fbody"><div class="ft"><b>${esc(a.username)}</b> ${isToday?"ist heute":"war"} ${isToday?"in":"in"} <b>${esc(a.venue_name||"?")}</b></div>
+    return `<div class="fcard" data-feed="${ix}"><span class="fav" data-prof="${esc(a.user_id)}" role="button">${esc((a.username||"?").slice(0,1).toUpperCase())}</span>
+      <div class="fbody"><div class="ft">${profLink(a.user_id,a.username)} ${isToday?"ist heute":"war"} ${isToday?"in":"in"} <b>${esc(a.venue_name||"?")}</b></div>
       <div class="fm">${esc([a.city,a.country].filter(Boolean).join(", "))}</div>
       <div class="ftags">${a.production?`<span class="ftg">${a.kind==="tour"?ic("ticket"):ic("mic")} ${esc(a.production)}</span>`:""}${a.with_me?`<span class="ftg me">${ic("users")} mit dir</span>`:""}</div></div>
       ${a.lat!=null?`<span class="fgo">${ic("map")}</span>`:""}</div>`}).join("")).join("");
@@ -2812,8 +2813,11 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-vc]");if(!
   openVenueForm(v)});
 function renderBell(){const n=notes.filter(x=>!x.read_at).length;const b=$("#bellCnt");if(b){b.textContent=n>9?"9+":n;b.style.display=n?"":"none"}}
 function timeAgo(ts){const m=Math.round((Date.now()-new Date(ts))/60000);if(m<1)return "gerade eben";if(m<60)return `vor ${m} Min.`;const h=Math.round(m/60);if(h<24)return `vor ${h} Std.`;const d=Math.round(h/24);return d===1?"gestern":`vor ${d} Tagen`}
+/* Benutzername antippbar → Profil (Benachrichtigungen, Freunde unterwegs) */
+const profLink=(uid,name)=>uid?`<b class="plink" data-prof="${esc(uid)}" role="button" tabindex="0">${esc(name||"?")}</b>`:`<b>${esc(name||"?")}</b>`;
+document.addEventListener("click",e=>{const p=e.target.closest("[data-prof]");if(!p)return;e.preventDefault();e.stopPropagation();openProfile(p.dataset.prof)},true);
 function noteHtml(n,i){
-  const who=`<b>${esc(n.username||"Jemand")}</b>`,d=n.data||{};let txt="",btn="";
+  const who=n.actor&&n.username?profLink(n.actor,n.username):`<b>${esc(n.username||"Jemand")}</b>`,d=n.data||{};let txt="",btn="";
   if(n.type==="tagged"){txt=`${who} hat dich bei <b>${esc(d.venue_name||"?")}</b>${d.city?` in ${esc(d.city)}`:""} als „mit dabei“ eingetragen.`;
     const mine=(state.venues||[]).find(v=>v.lat!=null&&d.lat!=null&&(distKm(v,d)<0.15||(norm(v.name)===norm(d.venue_name)&&norm(v.city)===norm(d.city))));
     const have=mine&&(mine.gigs||[]).some(g=>g.date===d.date);
@@ -2831,7 +2835,7 @@ function noteHtml(n,i){
     txt=d.ok?`<b>Venue Tracker</b>: <b>${esc(d.old||"?")}</b>${d.city?` in ${esc(d.city)}`:""} heißt jetzt <b>${esc(d.new||"?")}</b> – danke für deine Meldung!${d.asked&&d.asked!==d.new?`<small class="nsub">Dein Vorschlag: „${esc(d.asked)}“</small>`:""}`
       :`<b>Venue Tracker</b>: Dein neuer Name „${esc(d.new||"?")}“ für <b>${esc(d.old||"?")}</b> wurde nicht übernommen.${d.msg?`<span class="fbmsg">${esc(d.msg)}</span>`:""}`}
   else if(n.type==="feedback"){txt=`<b>Venue Tracker</b>: Dein Feedback ist erledigt.${d.reply?`<span class="fbmsg">${esc(d.reply)}</span>`:""}${d.feedback?`<small class="nsub">Dein Feedback: „${esc(d.feedback.length>120?d.feedback.slice(0,120)+"…":d.feedback)}“</small>`:""}`}
-  return `<div class="note ${n.read_at?"":"new"} ${n.type==="achievement"?"achn":""}">${n.type==="achievement"?"":(n.type==="feedback"||n.type==="venue_check"||n.type==="venue_rename")?`<span class="fav vt">${ic("check")}</span>`:`<span class="fav">${esc((n.username||"?").slice(0,1).toUpperCase())}</span>`}<div class="nbody"><div>${txt}</div><small class="nt">${timeAgo(n.created_at)}</small></div>${btn?`<div class="nbtn">${btn}</div>`:""}<button class="ndel" data-note-del="${n.id}" aria-label="Benachrichtigung löschen">✕</button></div>`;
+  return `<div class="note ${n.read_at?"":"new"} ${n.type==="achievement"?"achn":""}">${n.type==="achievement"?"":(n.type==="feedback"||n.type==="venue_check"||n.type==="venue_rename")?`<span class="fav vt">${ic("check")}</span>`:`<span class="fav"${n.actor?` data-prof="${esc(n.actor)}" role="button"`:""}>${esc((n.username||"?").slice(0,1).toUpperCase())}</span>`}<div class="nbody"><div>${txt}</div><small class="nt">${timeAgo(n.created_at)}</small></div>${btn?`<div class="nbtn">${btn}</div>`:""}<button class="ndel" data-note-del="${n.id}" aria-label="Benachrichtigung löschen">✕</button></div>`;
 }
 function notesHtml(){return notes.length?notes.map(noteHtml).join("")+(notes.length>1?`<div class="formbtns"><button class="btn" data-note-clear>Alle löschen</button></div>`:""):`<div class="empty"><b>Alles ruhig</b>Hier erscheint es, wenn dich ein Freund als „mit dabei“ einträgt oder dir eine Anfrage schickt.</div>`}
 document.addEventListener("click",async e=>{
