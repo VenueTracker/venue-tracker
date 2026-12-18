@@ -1737,6 +1737,7 @@ function guessNew(rest){
 }
 let importRows=[];
 let impText="",impFmt="auto";
+const impSaveLbl=n=>n===1?"1 Einsatz speichern":`${n} Einsätze speichern`;
 let impTour=""; // gesetzt, wenn Termine zu einer schon eingetragenen Tour nachgeladen werden
 function impHaveDates(){const d=new Set();const p=(impOpts.prod||"").trim();if(!p)return d;
   for(const v of state.venues)for(const g of v.gigs||[])if((g.production||"").trim()===p&&g.date)d.add(g.date);return d}
@@ -1825,7 +1826,7 @@ function renderImport(){
     ${typeof tpSkipped!=="undefined"&&tpSkipped.length?`<details class="impskip"><summary>${tpSkipped.length} Tag${tpSkipped.length>1?"e":""} aus dem Tourplan übersprungen (frei, Reise, Aufbau, Probe …) – ansehen</summary>
       <small class="pfhint">War doch eine Show dabei? Einfach übernehmen.</small>
       ${tpSkipped.map((l,k)=>`<div class="impskiprow"><span>${esc(l)}</span><button type="button" class="btn sm" data-tpadd="${k}">${ic("plus")} Übernehmen</button></div>`).join("")}</details>`:""}
-    <div class="formbtns"><button class="btn" data-act="impBack">Zurück</button><button class="btn v" data-act="impSave">${ok.filter(r=>r.on).length} Einsätze speichern</button></div>`;
+    <div class="formbtns"><button class="btn" data-act="impBack">Zurück</button><button class="btn v" data-act="impSave">${impSaveLbl(ok.filter(r=>r.on).length)}</button></div>`;
   $("#impKind").onclick=e=>{const b=e.target.closest("[data-ik]");if(!b)return;$("#impKind").querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b))};
   $("#impList").onchange=e=>{const row=e.target.closest("[data-ir]");if(!row)return;const r=importRows[+row.dataset.ir];const f=e.target.dataset.irf;if(f!=="on"&&f!=="date"){r._need=false;row.classList.remove("need")}
     if(f==="on"){r.on=e.target.checked;row.classList.toggle("off",!r.on)}else if(f==="date")r.date=e.target.value;
@@ -1841,7 +1842,7 @@ function renderImport(){
         if(n)toast(`Auch für ${n} weitere${n>1?"":"n"} Termin${n>1?"e":""} übernommen`)}
       renderImport()}
     else if(f==="nname"||f==="ncity"||f==="naddr"){const k={nname:"name",ncity:"city",naddr:"address"}[f];if(r.guess[k]!==e.target.value){r.guess[k]=e.target.value;if(r.guess.lat!=null){r.guess.lat=r.guess.lng=null;r.guess.country=r.guess.country||""}renderImport();return}}
-    const n=importRows.filter(x=>!x.skip&&x.on).length;const sb2=document.querySelector('[data-act="impSave"]');if(sb2)sb2.textContent=`${n} Einsätze speichern`};
+    const n=importRows.filter(x=>!x.skip&&x.on).length;const sb2=document.querySelector('[data-act="impSave"]');if(sb2)sb2.textContent=impSaveLbl(n)};
 }
 // Venues in der Stadt zeigen (eigene, Kollegen, Verzeichnis) + Online-Suche, falls der Name veraltet ist
 function impCity(r){return r.guess.city||(r.sel>=0&&r.cands[r.sel]?r.cands[r.sel].p.city:"")||(r.cands[0]?r.cands[0].p.city:"")}
@@ -1920,7 +1921,7 @@ async function saveImport(){
   if(impSaving)return; // Doppeltippen während der Kartenpunkt-Suche hat Hallen mehrfach angelegt
   const production=($("#impProd").value||"").trim();if(!production){toast("Bitte die Produktion / Tour eintragen");$("#impProd").focus();return}
   impSaving=true;const sbtn=document.querySelector('[data-act="impSave"]');if(sbtn){sbtn.disabled=true;sbtn.textContent="Speichere …"}
-  try{await saveImportInner(production)}finally{impSaving=false;const b2=document.querySelector('[data-act="impSave"]');if(b2&&b2.isConnected){b2.disabled=false;b2.textContent=`${importRows.filter(x=>!x.skip&&x.on).length} Einsätze speichern`}}
+  try{await saveImportInner(production)}finally{impSaving=false;const b2=document.querySelector('[data-act="impSave"]');if(b2&&b2.isConnected){b2.disabled=false;b2.textContent=impSaveLbl(importRows.filter(x=>!x.skip&&x.on).length)}}
 }
 // Termin, der die neue Halle aus Zeile i übernehmen kann: gleiche Stadt, Halle unsicher/unbekannt, nicht selbst Quelle für andere
 function impLinkable(o,i,city){const k=importRows.indexOf(o);if(k===i||!o.on||o.skip)return false;
@@ -2323,9 +2324,9 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if
 document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle("on",b.dataset.lang===LANG));
 
 /* ---------- Version & Neuigkeiten ---------- */
-const APP_VERSION="0.9.91";
+const APP_VERSION="0.9.92";
 const CHANGELOG=[
- {v:"0.9.91",d:"18.12.2026",items:["Tour-Import: Speichern-Knopf zählt nur angehakte Termine"]},
+ {v:"0.9.92",d:"18.12.2026",items:["Tour-Import: Speichern-Knopf zählt nur angehakte Termine"]},
  {v:"0.9.90",d:"18.12.2026",items:["Touren: „Weitere Termine aus Datei / Liste“ – neuen Tourplan hochladen, schon eingetragene Termine werden übersprungen"]},
  {v:"0.9.89",d:"18.12.2026",items:["Admin-Bereich auf dem Handy: nichts mehr abgeschnitten"]},
  {v:"0.9.88",d:"17.12.2026",items:["Karte flüssiger auf dem Handy: Küstenschatten braucht viel weniger Grafikspeicher"]},
