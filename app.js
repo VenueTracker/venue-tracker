@@ -1077,8 +1077,10 @@ function prodFieldHtml(attr,mode,val){
 }
 function prodKind(container){const el=container.querySelector("[data-prodfield]");return el?el.dataset.kind:"single"}
 // „Mit dabei“-Freunde benachrichtigen
+const _notified=new Set(); // in dieser Sitzung schon benachrichtigt (Doppeltippen, mehrere Tage derselben Produktion)
 function notifyCrew(v,gig){
-  const crew=(gig.with||[]);if(!crew.length||!navigator.onLine)return;
+  let crew=(gig.with||[]);if(!crew.length||!navigator.onLine)return;
+  crew=crew.filter(c=>{const k=[c.id,norm(v.name),norm(v.city),gig.production||"",(gig.date||"").slice(0,7)].join("|");if(_notified.has(k))return false;_notified.add(k);return true});if(!crew.length)return;
   const data={venue_name:v.name,city:v.city,country:v.country,address:v.address||"",lat:v.lat,lng:v.lng,date:gig.date,production:gig.production,kind:gig.kind||"single"};
   sb.from("notifications").insert(crew.map(c=>({user_id:c.id,actor:state.user.id,type:"tagged",data}))).then(({error})=>{if(error)console.warn("Benachrichtigung nicht gesendet",error)});
 }
@@ -1547,7 +1549,7 @@ document.addEventListener("click",async e=>{const b=e.target.closest("[data-mg]"
     if(!add.length){toast("Diese Termine gibt es schon");return}
     b.disabled=true;b.textContent="Speichere …";
     try{const n={...v,gigs:[...(v.gigs||[]),...add]};await save("venues",n);mgDraft=null;
-      const recent=add.filter(g=>g.date>=addDays(today(),-10));if(crew.length)recent.forEach(g=>notifyCrew(n,g));
+      const recent=add.filter(g=>g.date>=addDays(today(),-10));if(crew.length&&recent.length)notifyCrew(n,recent[0]); // mehrere Tage = eine Benachrichtigung
       openVenues.add(v.id);closeSheet();toast(`${v.name}: ${add.length} Termin${add.length>1?"e":""} eingetragen · jetzt ${n.gigs.length}×`)}
     catch(_){b.disabled=false;b.textContent="Speichern"}}
   else if(e.target.closest("#mgKind [data-k]")){}
@@ -2353,8 +2355,9 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if
 document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle("on",b.dataset.lang===LANG));
 
 /* ---------- Version & Neuigkeiten ---------- */
-const APP_VERSION="0.9.94";
+const APP_VERSION="0.9.95";
 const CHANGELOG=[
+ {v:"0.9.95",d:"18.12.2026",items:["Keine doppelten Benachrichtigungen mehr: Errungenschaften nur einmal (auch mit Handy + PC), mehrtägige Einsätze nur eine Meldung, alte Doppelte werden zusammengefasst"]},
  {v:"0.9.94",d:"18.12.2026",items:["Schnellerer Start: Kollegen-Venues werden nur noch geladen, wenn sie neu sind oder sich geändert haben"]},
  {v:"0.9.93",d:"18.12.2026",items:["Kollegen-Venues laden schneller: alle Teile gleichzeitig statt nacheinander"]},
  {v:"0.9.92",d:"18.12.2026",items:["Tour-Import: Speichern-Knopf zählt nur angehakte Termine"]},
@@ -2881,10 +2884,23 @@ let notes=[];
 async function loadNotes(){_lnAt=Date.now();
   if(!state.user)return;
   const {data,error}=await sb.rpc("my_notifications");if(error){console.warn(error);return}
-  notes=data||[];renderBell();maybeVenueCheckPopup();
+  notes=dedupeNotes(data||[]);renderBell();maybeVenueCheckPopup();
   // Umbenennung bestätigt/abgelehnt → eigene Daten und Meldungen einmal neu laden
   const k="vt-renseen-"+state.user.id,seen=new Set(lsGet(k,[]));const fresh=notes.filter(x=>x.type==="venue_rename"&&!seen.has(x.id));
   if(fresh.length){fresh.forEach(x=>seen.add(x.id));lsSet(k,[...seen].slice(-100));loadRenames();if(fresh.some(x=>x.data&&x.data.ok))loadAll()}
+}
+/* Doppelte Meldungen nur einmal zeigen: gleiche Art, gleicher Absender, gleicher Inhalt
+   (beim Eintragen: gleiche Venue + Produktion innerhalb von 30 Minuten, z. B. mehrere Tage eines Festivals) */
+function dedupeNotes(list){
+  const seen=new Map(),out=[];
+  for(const n of [...list].sort((a,b)=>String(a.created_at).localeCompare(String(b.created_at)))){
+    const d=n.data||{};let k;
+    if(n.type==="tagged")k=["t",n.actor,norm(d.venue_name||""),norm(d.city||""),d.production||""].join("|");
+    else k=[n.type,n.actor,JSON.stringify(d)].join("|");
+    const prev=seen.get(k);
+    if(prev&&(n.type!=="tagged"||Math.abs(Date.parse(n.created_at)-Date.parse(prev.created_at))<30*60e3)){if(!n.read_at&&prev.read_at)prev.read_at=null;continue}
+    seen.set(k,n);out.push(n)}
+  return out.reverse();
 }
 /* Admin bittet um Überprüfung einer Venue → einmal als Pop-up zeigen */
 function maybeVenueCheckPopup(){

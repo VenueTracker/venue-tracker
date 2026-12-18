@@ -240,6 +240,7 @@ const ONBOARD_EN=[
  {i:"camera",t:"Almost done!",d:"Quickly fill in your <b>profile</b> – picture, trade and qualifications. The full guide is always available in the settings."}
 ];
 const CHANGELOG_EN={
+ "0.9.95":["No more duplicate notifications: achievements only once (also on phone + PC), multi-day gigs send one note, old duplicates are merged"],
  "0.9.94":["Faster start: colleagues’ venues are only loaded when new or changed"],
  "0.9.93":["Colleagues’ venues load faster: all parts at once instead of one after another"],
  "0.9.92":["Tour import: save button counts only ticked dates"],

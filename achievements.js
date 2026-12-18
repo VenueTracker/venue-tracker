@@ -126,15 +126,24 @@ function checkAchievements(){
     const key="vt-ach-"+state.user.id;const cur={};achEval(achStats()).forEach(a=>{if(a.lvl)cur[a.k]=a.lvl});
     achPublish();
     let prev=null;try{prev=JSON.parse(localStorage.getItem(key)||"null")}catch(_){}
-    try{localStorage.setItem(key,JSON.stringify(cur))}catch(_){}
+    // nie herunterstufen: beim Start sind Freunde/Verzeichnis/Profil evtl. noch nicht geladen – sonst „steigt“ die Stufe danach scheinbar neu
+    const keepMax={...(prev||{})};for(const k in cur)keepMax[k]=Math.max(keepMax[k]||0,cur[k]);
+    try{localStorage.setItem(key,JSON.stringify(keepMax))}catch(_){}
     if(!prev)return;
     const fresh=achEval(achStats()).filter(a=>a.lvl>(prev[a.k]||0));
-    if(fresh.length)achCelebrate(fresh);
+    if(fresh.length)achFilterNew(fresh).then(l=>{if(l.length)achCelebrate(l,true)});
   },1500);
 }
-function achCelebrate(list){
+/* Nur Errungenschaften feiern, die es für diesen Nutzer wirklich noch nicht gab.
+   Der „vorher“-Stand liegt pro Gerät – auf Handy und PC (oder nach Neuinstallation) kam dieselbe Stufe sonst doppelt. */
+async function achFilterNew(list){
+  try{const {data,error}=await sb.from("achievement_events").upsert(list.map(a=>({user_id:state.user.id,k:a.k,lvl:a.lvl,val:a.steps[a.lvl-1]})),{onConflict:"user_id,k,lvl",ignoreDuplicates:true}).select("k,lvl");
+    if(error)throw error;const ok=new Set((data||[]).map(r=>r.k+"|"+r.lvl));return list.filter(a=>ok.has(a.k+"|"+a.lvl))}
+  catch(e){console.warn("Errungenschaften-Abgleich nicht möglich",e);return []}
+}
+function achCelebrate(list,logged){
   // für Freunde im Tab „Freunde unterwegs“ sichtbar machen
-  try{sb.from("achievement_events").upsert(list.map(a=>({user_id:state.user.id,k:a.k,lvl:a.lvl,val:a.steps[a.lvl-1]})),{onConflict:"user_id,k,lvl",ignoreDuplicates:true})
+  if(!logged)try{sb.from("achievement_events").upsert(list.map(a=>({user_id:state.user.id,k:a.k,lvl:a.lvl,val:a.steps[a.lvl-1]})),{onConflict:"user_id,k,lvl",ignoreDuplicates:true})
     .then(({error})=>{if(error)console.warn("Errungenschaft nicht im Feed",error)})}catch(_){}
   // auch als Benachrichtigung in der Glocke ablegen
   try{sb.from("notifications").insert(list.map(a=>({user_id:state.user.id,actor:state.user.id,type:"achievement",data:{k:a.k,lvl:a.lvl,val:a.steps[a.lvl-1]}})))
