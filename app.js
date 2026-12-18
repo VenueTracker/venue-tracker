@@ -1825,7 +1825,7 @@ function renderImport(){
     ${typeof tpSkipped!=="undefined"&&tpSkipped.length?`<details class="impskip"><summary>${tpSkipped.length} Tag${tpSkipped.length>1?"e":""} aus dem Tourplan übersprungen (frei, Reise, Aufbau, Probe …) – ansehen</summary>
       <small class="pfhint">War doch eine Show dabei? Einfach übernehmen.</small>
       ${tpSkipped.map((l,k)=>`<div class="impskiprow"><span>${esc(l)}</span><button type="button" class="btn sm" data-tpadd="${k}">${ic("plus")} Übernehmen</button></div>`).join("")}</details>`:""}
-    <div class="formbtns"><button class="btn" data-act="impBack">Zurück</button><button class="btn v" data-act="impSave">${ok.length} Einsätze speichern</button></div>`;
+    <div class="formbtns"><button class="btn" data-act="impBack">Zurück</button><button class="btn v" data-act="impSave">${ok.filter(r=>r.on).length} Einsätze speichern</button></div>`;
   $("#impKind").onclick=e=>{const b=e.target.closest("[data-ik]");if(!b)return;$("#impKind").querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b))};
   $("#impList").onchange=e=>{const row=e.target.closest("[data-ir]");if(!row)return;const r=importRows[+row.dataset.ir];const f=e.target.dataset.irf;if(f!=="on"&&f!=="date"){r._need=false;row.classList.remove("need")}
     if(f==="on"){r.on=e.target.checked;row.classList.toggle("off",!r.on)}else if(f==="date")r.date=e.target.value;
@@ -2323,8 +2323,9 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if
 document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle("on",b.dataset.lang===LANG));
 
 /* ---------- Version & Neuigkeiten ---------- */
-const APP_VERSION="0.9.90";
+const APP_VERSION="0.9.91";
 const CHANGELOG=[
+ {v:"0.9.91",d:"18.12.2026",items:["Tour-Import: Speichern-Knopf zählt nur angehakte Termine"]},
  {v:"0.9.90",d:"18.12.2026",items:["Touren: „Weitere Termine aus Datei / Liste“ – neuen Tourplan hochladen, schon eingetragene Termine werden übersprungen"]},
  {v:"0.9.89",d:"18.12.2026",items:["Admin-Bereich auf dem Handy: nichts mehr abgeschnitten"]},
  {v:"0.9.88",d:"17.12.2026",items:["Karte flüssiger auf dem Handy: Küstenschatten braucht viel weniger Grafikspeicher"]},
