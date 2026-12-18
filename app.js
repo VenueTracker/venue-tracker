@@ -167,31 +167,56 @@ const reviewTag=v=>venueReview[v.id]==="pending"?`<span class="revtag" title="An
 /* ---------- Venues der Kollegen (nur Name & Ort, keine Einsätze) ---------- */
 // Kommt aus der Datenbank-Ansicht public.venue_catalog. Fehlt sie noch, bleibt die Liste einfach leer.
 async function loadCatalog(){
-  const c=lsGet("vt-catalog-"+state.user.id,null);if(c&&!state.catalog.length){state.catalog=c;renderMap();renderLegend()}
+  const uidk=state.user.id;const c=lsGet("vt-catalog-"+uidk,null);if(c&&!state.catalog.length){state.catalog=c;renderMap();renderLegend()}
+  const catSel=()=>"id,mine,name,city,country,address,lat,lng"+(window._catNoFormer?"":",former");
+  const keep=x=>!x.mine&&x.lat!=null&&x.name;
   try{
-    const out=[];let from=0;const t0=performance.now();
-    // „former“ (frühere Namen) gibt es erst nach supabase/venue_rename.sql – sonst ohne laden
-    const sel=()=>"id,mine,name,city,country,address,lat,lng"+(window._catNoFormer?"":",former");
-    const page=f=>sb.from("venue_catalog").select(sel()).order("id").range(f,f+999); // ohne feste Reihenfolge fehlen ab 1000 Venues sonst einzelne
-    // Seite 1 und die Gesamtzahl gleichzeitig holen, danach alle restlichen Seiten auf einmal (statt Seite für Seite)
-    const cnt=sb.from("venue_catalog").select("id",{count:"exact",head:true});
-    let first=await page(0);
-    if(first.error&&!window._catNoFormer&&/former/i.test(first.error.message||"")){window._catNoFormer=true;first=await page(0)}
-    if(first.error)throw first.error;out.push(...first.data);
-    if(first.data.length===1000){
-      let total=0;try{const r=await cnt;total=r.count||0}catch(_){}
-      const pages=Math.max(1,Math.ceil(Math.max(total,((c&&c.length)||0)*1.1)/1000)-1);from=1000;
-      for(;;){const rs=await Promise.all(Array.from({length:pages},(_,i)=>page(from+i*1000)));
-        let done=false;for(const r of rs){if(r.error)throw r.error;out.push(...r.data);if(r.data.length<1000){done=true;break}}
-        if(done)break;from+=pages*1000}
+    const t0=performance.now();let list=null,rows=0;
+    // Schneller Weg: nur die Kurzliste (ID + Fingerabdruck) holen und dann nur neue/geänderte Venues komplett laden.
+    // Fällt auf das komplette Laden zurück, wenn etwas nicht passt (erster Start, SQL fehlt, jeder 25. Start zur Sicherheit).
+    const oldIdx=lsGet("vt-catidx-"+uidk,null);const starts=(lsGet("vt-catstarts",0)||0)+1;lsSet("vt-catstarts",starts);
+    let idx=null;
+    try{const r=await sb.rpc("venue_catalog_index");if(!r.error&&typeof r.data==="string"){idx={};if(r.data)for(const p of r.data.split(",")){const k=p.lastIndexOf(":");idx[p.slice(0,k)]=p.slice(k+1)}}}catch(_){}
+    if(idx&&c&&oldIdx&&starts%25!==0){
+      const changed=Object.keys(idx).filter(id=>oldIdx[id]!==idx[id]);
+      const byId=new Map(c.map(x=>[String(x.id),x]));
+      for(const id of Object.keys(oldIdx))if(!(id in idx))byId.delete(id); // gelöscht / nicht mehr freigegeben
+      for(const id of changed)byId.delete(id);
+      const parts=[];for(let k=0;k<changed.length;k+=150)parts.push(changed.slice(k,k+150));
+      const rs=await Promise.all(parts.map(ids=>sb.from("venue_catalog").select(catSel()).in("id",ids)));
+      let ok=true;for(const r of rs){if(r.error){ok=false;break}for(const x of r.data)if(keep(x))byId.set(String(x.id),x)}
+      if(ok&&byId.size===Object.keys(idx).length){list=[...byId.values()];rows=list.length;window._catDelta=changed.length}
     }
+    if(!list){list=(await loadCatalogFull(c)).filter(keep);rows=list.length;window._catDelta=null}
     // Ladezeit: Mittel der letzten 5 Starts, damit ein einzelner langsamer Moment im Netz keinen Alarm auslöst
     {const ms=Math.round(performance.now()-t0);const h=lsGet("vt-catms",[]).concat(ms).slice(-5);lsSet("vt-catms",h);const so=[...h].sort((a,b)=>a-b);window._catLoadMs=so[Math.floor(so.length/2)];window._catLoadLast=ms}
-    window._catRows=out.length;
-    const t1=performance.now();state.catalog=out.filter(x=>!x.mine&&x.lat!=null&&x.name);lsSet("vt-catalog-"+state.user.id,state.catalog);renderMap();renderLegend();
+    window._catRows=rows+state.venues.length;
+    const t1=performance.now();state.catalog=list;try{localStorage.setItem("vt-catalog-"+uidk,JSON.stringify(list))}catch(_){idx=null} // Katalog nicht gespeichert → Kurzliste auch nicht, sonst passt beides nicht zusammen
+    try{if(idx)lsSet("vt-catidx-"+uidk,idx);else localStorage.removeItem("vt-catidx-"+uidk)}catch(_){} // erst nach dem Katalog speichern
+    renderMap();renderLegend();
     window._mapRenderMs=Math.round(performance.now()-t1);
     if(state.user.id===ADMIN_ID&&typeof healthCheck==="function")setTimeout(healthCheck,1500);
   }catch(e){console.warn("Kollegen-Venues nicht geladen",e)}
+}
+// alle Kollegen-Venues komplett laden (erster Start / Sicherheitsabgleich)
+async function loadCatalogFull(c){
+  const out=[];let from=0;
+  // „former“ (frühere Namen) gibt es erst nach supabase/venue_rename.sql – sonst ohne laden
+  const sel=()=>"id,mine,name,city,country,address,lat,lng"+(window._catNoFormer?"":",former");
+  const page=f=>sb.from("venue_catalog").select(sel()).order("id").range(f,f+999); // ohne feste Reihenfolge fehlen ab 1000 Venues sonst einzelne
+  // Seite 1 und die Gesamtzahl gleichzeitig holen, danach alle restlichen Seiten auf einmal (statt Seite für Seite)
+  const cnt=sb.from("venue_catalog").select("id",{count:"exact",head:true});
+  let first=await page(0);
+  if(first.error&&!window._catNoFormer&&/former/i.test(first.error.message||"")){window._catNoFormer=true;first=await page(0)}
+  if(first.error)throw first.error;out.push(...first.data);
+  if(first.data.length===1000){
+    let total=0;try{const r=await cnt;total=r.count||0}catch(_){}
+    const pages=Math.max(1,Math.ceil(Math.max(total,((c&&c.length)||0)*1.1)/1000)-1);from=1000;
+    for(;;){const rs=await Promise.all(Array.from({length:pages},(_,i)=>page(from+i*1000)));
+      let done=false;for(const r of rs){if(r.error)throw r.error;out.push(...r.data);if(r.data.length<1000){done=true;break}}
+      if(done)break;from+=pages*1000}
+  }
+  return out;
 }
 // Verzeichnis großer Veranstaltungsorte (gepflegt vom Admin)
 async function loadDirectory(){
@@ -2328,8 +2353,9 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if
 document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle("on",b.dataset.lang===LANG));
 
 /* ---------- Version & Neuigkeiten ---------- */
-const APP_VERSION="0.9.93";
+const APP_VERSION="0.9.94";
 const CHANGELOG=[
+ {v:"0.9.94",d:"18.12.2026",items:["Schnellerer Start: Kollegen-Venues werden nur noch geladen, wenn sie neu sind oder sich geändert haben"]},
  {v:"0.9.93",d:"18.12.2026",items:["Kollegen-Venues laden schneller: alle Teile gleichzeitig statt nacheinander"]},
  {v:"0.9.92",d:"18.12.2026",items:["Tour-Import: Speichern-Knopf zählt nur angehakte Termine"]},
  {v:"0.9.90",d:"18.12.2026",items:["Touren: „Weitere Termine aus Datei / Liste“ – neuen Tourplan hochladen, schon eingetragene Termine werden übersprungen"]},
