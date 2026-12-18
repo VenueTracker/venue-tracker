@@ -240,6 +240,7 @@ const ONBOARD_EN=[
  {i:"camera",t:"Almost done!",d:"Quickly fill in your <b>profile</b> – picture, trade and qualifications. The full guide is always available in the settings."}
 ];
 const CHANGELOG_EN={
+ "0.9.93":["Colleagues’ venues load faster: all parts at once instead of one after another"],
  "0.9.92":["Tour import: save button counts only ticked dates"],
  "0.9.90":["Tours: “More dates from file / list” – upload a new tour plan, dates already saved are skipped"],
  "0.9.89":["Admin area on phones: nothing cut off anymore"],

@@ -45,7 +45,7 @@ function healthLevel(d){let lvl=0;const hits=[];for(const [k,y,r,t] of HEALTH){c
 function healthHtml(){const d=healthData(),{lvl,hits}=healthLevel(d);
   const cls=["ok","warn","bad"][lvl];
   return `<div class="health ${cls}" data-noi18n><b>${lvl===0?"✅ System läuft rund":lvl===1?"⚠️ Bald umbauen":"🛑 Umbau nötig"}</b>
-    <small>${d.rows.toLocaleString("de-DE")} Venue-Einträge · Laden ${d.load} ms · Karte ${d.render} ms · Speicher ${d.store} KB</small>
+    <small>${d.rows.toLocaleString("de-DE")} Venue-Einträge · Laden ${d.load} ms${window._catLoadLast&&window._catLoadLast!==d.load?` (zuletzt ${window._catLoadLast} ms)`:""} · Karte ${d.render} ms · Speicher ${d.store} KB</small>
     ${lvl?`<small>${esc(hits.join(" · "))} – Zeit für die gemeinsame Hallen-Liste (ein Eintrag pro Halle statt einer Kopie pro Nutzer).</small>`:""}</div>`}
 function healthCheck(){if(!isAdmin())return;const {lvl,hits}=healthLevel(healthData());if(!lvl)return;
   const k="vt-health-"+lvl+"-"+new Date().toISOString().slice(0,7);if(lsGet(k,null))return;lsSet(k,1); // höchstens einmal pro Monat und Stufe
@@ -228,6 +228,8 @@ async function openVenueAdmin(q){
 }
 function vaRender(){
   const rows=_va.rows;const body=$("#vaBody");if(!body)return;
+  if(rows.length&&"approved" in rows[0]){window._reviewCount=rows.filter(r=>r.approved===false&&!r.rejected).length; // Zähler im Reiter immer frisch
+    const tb=document.querySelector('[data-va-mode="review"]');if(tb)tb.textContent=window._reviewCount?`Zu prüfen (${window._reviewCount})`:"Zu prüfen"}
   if(_va.mode==="review"){
     if(rows.length&&!("approved" in rows[0])){$("#vaInfo").textContent="Bitte zuerst supabase/venue_review.sql in Supabase ausführen.";body.innerHTML="";return}
     const pend=vaUnits(rows.filter(r=>r.approved===false&&!r.rejected)).sort(vaCmp[_va.sort]||vaCmp.rel);
