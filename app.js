@@ -1208,7 +1208,8 @@ document.addEventListener("click",async e=>{
   else if(act==="shareInvite"){shareInvite()}
   else if(act==="inviteQR"){showInviteQR()}
   else if(act==="qrSave"){saveInviteQR()}
-  else if(act==="openImport"){impText="";impOpts={...impOpts,prod:"",crew:[]};if(typeof tpSkipped!=="undefined")tpSkipped=[];openImport()}
+  else if(act==="openImport"){impText="";impTour="";impOpts={...impOpts,prod:"",crew:[]};if(typeof tpSkipped!=="undefined")tpSkipped=[];openImport()}
+  else if(act==="tourImport"){impText="";impTour=b.dataset.p||"";impOpts={...impOpts,prod:impTour,kind:"tour",crew:[]};if(typeof tpSkipped!=="undefined")tpSkipped=[];openImport()}
   else if(act==="quickNew"){openVenueForm(null,null,null,{_gdate:addDays(today(),-1),_kind:"single"})}
   else if(act==="impParse"){parseImport()}
   else if(act==="impBack"){openImport()}
@@ -1736,8 +1737,11 @@ function guessNew(rest){
 }
 let importRows=[];
 let impText="",impFmt="auto";
+let impTour=""; // gesetzt, wenn Termine zu einer schon eingetragenen Tour nachgeladen werden
+function impHaveDates(){const d=new Set();const p=(impOpts.prod||"").trim();if(!p)return d;
+  for(const v of state.venues)for(const g of v.gigs||[])if((g.production||"").trim()===p&&g.date)d.add(g.date);return d}
 function openImport(){
-  openSheet("Vergangene Tour hinzufügen",`<p class="hint">Kopiere Tourdaten (z. B. von der Tour-Webseite, aus einer Mail oder dem Tourplan) hier hinein – <b>eine Zeile pro Termin</b>, mit Datum, Stadt und Halle in beliebiger Reihenfolge.</p>
+  openSheet(impTour?`Termine zu „${impTour}“ hinzufügen`:"Vergangene Tour hinzufügen",`${impTour?`<div class="imptour">${ic("ticket")}<span>Lade den neuen Tourplan hoch oder füge die neuen Termine ein. <b>Termine, die du schon eingetragen hast, werden automatisch übersprungen.</b></span></div>`:""}<p class="hint">Kopiere Tourdaten (z. B. von der Tour-Webseite, aus einer Mail oder dem Tourplan) hier hinein – <b>eine Zeile pro Termin</b>, mit Datum, Stadt und Halle in beliebiger Reihenfolge.</p>
     ${typeof tpButtonHtml==="function"?tpButtonHtml():""}
     <textarea class="in" id="impLines" style="min-height:150px;font-size:13.5px" placeholder="15.03.2025 Hamburg – Barclays Arena&#10;16.03.2025 Berlin, Uber Arena&#10;Sa 18. März 2025 München Olympiahalle&#10;03/21/26 Glasgow – OVO Hydro&#10;Mar 22, 2026 Cardiff Utilita Arena">${esc(impText)}</textarea>
     <div class="row" style="margin-top:8px"><div><label class="f">Jahr, falls nicht angegeben</label><input class="in" id="impYear" type="number" value="${new Date().getFullYear()}"></div>
@@ -1767,6 +1771,7 @@ function parseImport(){
       if(/-02-29$/.test(dt)&&isNaN(Date.parse(dt.slice(0,4)+"-02-29T00:00:00Z")))dt=dt.slice(0,8)+"28";
       r.date=dt}
     prev=r.date}
+  const have=impHaveDates();if(have.size)for(const r of importRows)if(!r.skip&&r.date&&have.has(r.date)){r.have=true;r.on=false}
   renderImport();
 }
 function impRowFromLine(line,y,fmt,pool){const d=parseDateIn(line,y,fmt);if(!d)return {line,skip:true};
@@ -1808,7 +1813,7 @@ function renderImport(){
       :r.sel===-3?`<small class="impok">✓ Neue Halle aus einem anderen Termin – wird nur einmal angelegt</small>`
       :(r.unsure||!r.cands.length?`<button type="button" class="btn sm impnewbtn" data-irnew="${i}">${ic("plus")} Halle fehlt? Neu anlegen</button>`:"")}
       ${r.find?`<div class="impfind">${r.find}</div>`:""}
-      <small class="impline">${esc(r.line)}${r.unsure&&r.sel!==-1?" – bitte Halle prüfen":""}</small></div></div>`}).join("");
+      <small class="impline">${r.have?`<b class="imphave">✓ Schon in „${esc(impOpts.prod)}“ eingetragen</b> `:""}${esc(r.line)}${r.unsure&&r.sel!==-1&&!r.have?" – bitte Halle prüfen":""}</small></div></div>`}).join("");
   $("#sheetTitle").textContent=`${ok.length} Termine erkannt`;
   const slashy=ok.some(r=>/\b\d{1,2}[\/-]\d{1,2}\b/.test(r.line)&&!/\b\d{4}[\/-]/.test(r.line));
   $("#sheetBody").innerHTML=`${skipped?`<div class="trk-warn">${skipped} Zeile${skipped>1?"n":""} ohne erkennbares Datum übersprungen.</div>`:""}
@@ -2060,7 +2065,7 @@ function openTour(name){
   const running=p.name===getCurrentTour();const kl=kmLabel(p.gigs,running);
   openSheet(p.name,`<div class="cityhead">${fmtRange(p.first,p.last)} · ${p.gigs.length} Shows · ${p.venues} Venues · ${p.countries} Land${p.countries>1?"/Länder":""}</div>
     ${kl?`<div class="tourkm">${ic("route")}<b id="tourKm">${kl}</b>${running?`<small>Tour läuft noch</small>`:""}</div>`:""}
-    <div class="formbtns" style="margin:4px 0 6px"><button class="btn" data-act="tourAddShow" data-p="${esc(p.name)}">${ic("plus")} Show</button><button class="btn" data-act="prodEdit" data-p="${esc(p.name)}">${ic("edit")} Bearbeiten</button><button class="btn" data-act="tourCrew" data-p="${esc(p.name)}">${ic("users")} Kollegen</button></div><div class="formbtns" style="margin:0 0 14px"><button class="btn v" data-act="tourMap" data-p="${esc(p.name)}">${ic("map")} Tour auf der Karte zeigen</button></div>
+    <div class="formbtns" style="margin:4px 0 6px"><button class="btn" data-act="tourAddShow" data-p="${esc(p.name)}">${ic("plus")} Show</button><button class="btn" data-act="prodEdit" data-p="${esc(p.name)}">${ic("edit")} Bearbeiten</button><button class="btn" data-act="tourCrew" data-p="${esc(p.name)}">${ic("users")} Kollegen</button></div><div class="formbtns" style="margin:0 0 6px"><button class="btn" data-act="tourImport" data-p="${esc(p.name)}">${ic("folder")} Weitere Termine aus Datei / Liste</button></div><div class="formbtns" style="margin:0 0 14px"><button class="btn v" data-act="tourMap" data-p="${esc(p.name)}">${ic("map")} Tour auf der Karte zeigen</button></div>
     ${!running&&typeof tsCanShare==="function"&&tsCanShare(p)?tsButtonsHtml(p.name):""}
     <ul class="tourlist">${rows}</ul>`,"tour");
   currentTour=p.name;fillKm($("#tourKm"),p.gigs,running);
@@ -2318,8 +2323,9 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if
 document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle("on",b.dataset.lang===LANG));
 
 /* ---------- Version & Neuigkeiten ---------- */
-const APP_VERSION="0.9.89";
+const APP_VERSION="0.9.90";
 const CHANGELOG=[
+ {v:"0.9.90",d:"18.12.2026",items:["Touren: „Weitere Termine aus Datei / Liste“ – neuen Tourplan hochladen, schon eingetragene Termine werden übersprungen"]},
  {v:"0.9.89",d:"18.12.2026",items:["Admin-Bereich auf dem Handy: nichts mehr abgeschnitten"]},
  {v:"0.9.88",d:"17.12.2026",items:["Karte flüssiger auf dem Handy: Küstenschatten braucht viel weniger Grafikspeicher"]},
  {v:"0.9.87",d:"17.12.2026",items:["Neue Venue: deutlicher Hinweis, wenn es die Venue schon gibt – so landet jede Halle nur einmal auf der Karte"]},

@@ -240,6 +240,7 @@ const ONBOARD_EN=[
  {i:"camera",t:"Almost done!",d:"Quickly fill in your <b>profile</b> – picture, trade and qualifications. The full guide is always available in the settings."}
 ];
 const CHANGELOG_EN={
+ "0.9.90":["Tours: “More dates from file / list” – upload a new tour plan, dates already saved are skipped"],
  "0.9.89":["Admin area on phones: nothing cut off anymore"],
  "0.9.88":["Smoother map on phones: coast shadow uses far less graphics memory"],
  "0.9.87":["New venue: clearer warning when the venue already exists – so each hall is on the map only once"],
