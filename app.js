@@ -2355,8 +2355,9 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if
 document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle("on",b.dataset.lang===LANG));
 
 /* ---------- Version & Neuigkeiten ---------- */
-const APP_VERSION="0.9.95";
+const APP_VERSION="0.9.96";
 const CHANGELOG=[
+ {v:"0.9.96",d:"21.12.2026",items:["Der Hinweis „Willkommen auf venuetracker.de“ erscheint nur noch ein einziges Mal"]},
  {v:"0.9.95",d:"18.12.2026",items:["Keine doppelten Benachrichtigungen mehr: Errungenschaften nur einmal (auch mit Handy + PC), mehrtägige Einsätze nur eine Meldung, alte Doppelte werden zusammengefasst"]},
  {v:"0.9.94",d:"18.12.2026",items:["Schnellerer Start: Kollegen-Venues werden nur noch geladen, wenn sie neu sind oder sich geändert haben"]},
  {v:"0.9.93",d:"18.12.2026",items:["Kollegen-Venues laden schneller: alle Teile gleichzeitig statt nacheinander"]},
@@ -3053,7 +3054,7 @@ async function moveCheck(){
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&ON_OLD_HOST&&Date.now()-_mvAt>30*60000)moveCheck()});
 if(MOVED_IN){lsSet("vt-moved-welcome",1);
   const q=new URLSearchParams(location.search);q.delete("moved");history.replaceState(null,"",location.pathname+(q.toString()?"?"+q:""))}
-(function(){const el=document.getElementById("authMoved");if(el&&lsGet("vt-moved-welcome",null))el.innerHTML=mvEn()
+(function(){const el=document.getElementById("authMoved");if(el&&lsGet("vt-moved-welcome",null)&&!lsGet("vt-moved-shown",null))el.innerHTML=mvEn()
   ?"<b>Welcome to venuetracker.de!</b> Venue Tracker has a new address. Please log in once – all your data is still here."
   :"<b>Willkommen auf venuetracker.de!</b> Venue Tracker hat eine neue Adresse. Bitte melde dich einmal neu an – deine Daten sind alle noch da."})();
 /* ---------- Einmaliger Hinweis: Venue = Ort, Festival = Produktion (Dezember 2026) ---------- */
@@ -3099,6 +3100,8 @@ function maybeNameHint(){
   setTimeout(go,5000);
 }
 function maybeMovedWelcome(){if(!lsGet("vt-moved-welcome",null))return;try{localStorage.removeItem("vt-moved-welcome")}catch(_){}
+  // nur ein einziges Mal pro Gerät – auch wenn jemand weiter das alte Symbol benutzt (das leitet jedes Mal mit ?moved=1 um)
+  if(lsGet("vt-moved-shown",null))return;lsSet("vt-moved-shown",1);
   const el=document.getElementById("authMoved");if(el)el.innerHTML="";
   if(matchMedia("(display-mode: standalone)").matches||navigator.standalone)return;
   mvSheet(mvEn()?"Welcome to venuetracker.de":"Willkommen auf venuetracker.de",(mvEn()
