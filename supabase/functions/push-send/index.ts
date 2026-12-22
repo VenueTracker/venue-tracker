@@ -32,18 +32,21 @@ async function vapid() {
 const cat = (t: string) => t === "friend_request" ? "requests" : t === "tagged" ? "tagged" : t === "nearby" ? "nearby" : "other";
 const fmt = (d?: string) => d && /^\d{4}-\d{2}-\d{2}$/.test(d) ? d.slice(8, 10) + "." + d.slice(5, 7) + "." : "";
 
-function text(n: any, who: string, en: boolean): { body: string; url: string } | null {
+// Titel = Name der Person (bei Nachrichten vom Team: „Venue Tracker“), Text = was passiert ist
+function text(n: any, who: string, en: boolean): { title: string; body: string; url: string } | null {
   const d = n.data || {};
-  const at = [d.venue_name, d.city].filter(Boolean).join(en ? " in " : " in ");
+  const at = [d.venue_name, d.city].filter(Boolean).join(" in ");
+  const day = d.date ? " (" + fmt(d.date) + ")" : "";
+  const team = "Venue Tracker";
   switch (n.type) {
-    case "friend_request": return { body: en ? `${who} wants to be your friend.` : `${who} möchte mit dir befreundet sein.`, url: APP + "?open=buddies" };
-    case "friend_accepted": return { body: en ? `${who} accepted your friend request.` : `${who} hat deine Freundschaftsanfrage angenommen.`, url: APP + "?open=buddies" };
-    case "tagged": return { body: en ? `${who} added you as crew at ${at}${d.date ? " (" + fmt(d.date) + ")" : ""}.` : `${who} hat dich bei ${at}${d.date ? " (" + fmt(d.date) + ")" : ""} als „mit dabei“ eingetragen.`, url: APP + "?open=bell" };
-    case "nearby": return { body: en ? `${who} is in ${d.city} right now – ${d.venue_name}.` : `${who} ist gerade auch in ${d.city} – ${d.venue_name}.`, url: APP + "?open=friends" };
-    case "achievement_like": return { body: en ? `${who} likes your achievement.` : `${who} gefällt deine Errungenschaft.`, url: APP + "?open=bell" };
-    case "feedback": return { body: en ? "You have a reply to your feedback." : "Du hast eine Antwort auf dein Feedback.", url: APP + "?open=bell" };
+    case "friend_request": return { title: who, body: en ? "Wants to be your friend." : "Möchte mit dir befreundet sein.", url: APP + "?open=buddies" };
+    case "friend_accepted": return { title: who, body: en ? "Accepted your friend request." : "Hat deine Freundschaftsanfrage angenommen.", url: APP + "?open=buddies" };
+    case "tagged": return { title: who, body: en ? `Added you as crew at ${at}${day}.` : `Hat dich bei ${at}${day} als „mit dabei“ eingetragen.`, url: APP + "?open=bell" };
+    case "nearby": return { title: who, body: en ? `Is in ${d.city} right now – ${d.venue_name}.` : `Ist gerade auch in ${d.city} – ${d.venue_name}.`, url: APP + "?open=friends" };
+    case "achievement_like": return { title: who, body: en ? "Likes your achievement." : "Gefällt deine Errungenschaft.", url: APP + "?open=bell" };
+    case "feedback": return { title: team, body: en ? "You have a reply to your feedback." : "Du hast eine Antwort auf dein Feedback.", url: APP + "?open=bell" };
     case "venue_check": case "venue_rename": case "venue_rejected":
-      return { body: en ? `News about your venue ${d.venue_name || ""}.` : `Neuigkeit zu deiner Venue ${d.venue_name || ""}.`, url: APP + "?open=bell" };
+      return { title: team, body: en ? `News about your venue ${d.venue_name || ""}.` : `Neuigkeit zu deiner Venue ${d.venue_name || ""}.`, url: APP + "?open=bell" };
     default: return null;
   }
 }
@@ -73,7 +76,7 @@ Deno.serve(async (req) => {
     if (!t) return new Response("type", { headers: cors });
 
     webpush.setVapidDetails("mailto:venuetrackerapp@gmx.de", keys.public_key, keys.private_key);
-    const payload = JSON.stringify({ title: "Venue Tracker", body: t.body, url: t.url, tag: n.type + "-" + n.id });
+    const payload = JSON.stringify({ title: t.title, body: t.body, url: t.url, tag: n.type + "-" + n.id });
     let sent = 0;
     for (const s of subs) {
       try {
