@@ -807,13 +807,14 @@ function openSheet(title,html,mode){sheetMode=mode||"form";const sh=$("#sheet");
   const fresh=Date.now()-_tapAt.t<900;const r=sh.getBoundingClientRect();
   const ox=fresh?_tapAt.x:r.left+r.width/2,oy=fresh?_tapAt.y:r.top+r.height/2;sh._origin={x:ox,y:oy};
   sh.style.transformOrigin=`${ox-r.left}px ${oy-r.top}px`;
-  sheetFx(sh,[{transform:"scale(.06)",opacity:0},{transform:"scale(1.012)",opacity:1,offset:.72},{transform:"none",opacity:1}],{duration:360,easing:"cubic-bezier(.2,.8,.25,1)"});
+  // weich: kleiner Größensprung, Deckkraft früh voll, sanft auslaufende Kurve (wie iOS) – ohne Nachfedern
+  sheetFx(sh,[{transform:"scale(.6)",opacity:0},{transform:"scale(.86)",opacity:1,offset:.35},{transform:"none",opacity:1}],{duration:380,easing:"cubic-bezier(.22,1,.36,1)"});
 }
 function closeSheet(){const sh=$("#sheet");$("#fab").classList.remove("open");
   if(sh.classList.contains("on")&&!sh._closing&&sheetMotion()){
     const r=sh.getBoundingClientRect(),o=sh._origin||{x:r.left+r.width/2,y:r.top+r.height/2};
     sh.style.transformOrigin=`${o.x-r.left}px ${o.y-r.top}px`;sh._closing=true;
-    sheetFx(sh,[{transform:"none",opacity:1},{transform:"scale(.06)",opacity:0}],{duration:220,easing:"cubic-bezier(.4,0,.8,.4)"},()=>{if(sh._closing){sh._closing=false;sh.classList.remove("on")}});
+    sheetFx(sh,[{transform:"none",opacity:1},{transform:"scale(.7)",opacity:0}],{duration:200,easing:"cubic-bezier(.4,0,1,1)"},()=>{if(sh._closing){sh._closing=false;sh.classList.remove("on")}});
   }else if(!sh._closing)sh.classList.remove("on");
   $("#scrim").classList.remove("on");currentCity=null;sheetMode=null;sheetBack=[]}
 let _fabOpen=false;
@@ -2417,8 +2418,9 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if
 document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle("on",b.dataset.lang===LANG));
 
 /* ---------- Version & Neuigkeiten ---------- */
-const APP_VERSION="1.0.0";
+const APP_VERSION="1.0.1";
 const CHANGELOG=[
+ {v:"1.0.1",d:"22.12.2026",items:["Fenster öffnen und schließen jetzt deutlich weicher"]},
  {v:"1.0.0",d:"22.12.2026",items:["Neues Fenster-Design: alle Fenster schweben jetzt als Karte in der Mitte und wachsen aus dem Knopf, den du angetippt hast"]},
  {v:"0.9.99",d:"22.12.2026",items:["Das „+“-Menü klappt jetzt direkt aus dem Plus auf und verschwindet wieder darin"]},
  {v:"0.9.98",d:"22.12.2026",items:["Legende auf der Karte nicht mehr von der Leiste verdeckt"]},
