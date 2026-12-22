@@ -1208,7 +1208,10 @@ function readCrew(container){return [...container.querySelectorAll("[data-crew] 
 document.addEventListener("click",e=>{const b=e.target.closest(".cchip");if(b)b.classList.toggle("on")});
 document.addEventListener("input",e=>{const q=e.target.closest&&e.target.closest(".crewq");if(!q)return;const t=norm(q.value);
   q.closest(".crewmore").querySelectorAll(".crewrest .cchip").forEach(c=>c.style.display=!t||norm(c.dataset.cn).includes(t)?"":"none")});
-document.addEventListener("click",e=>{const b=e.target.closest("#routeSeg [data-route]");if(b)setShowRoute(b.dataset.route==="on")});
+/* Schalter mit „Squash“: der Knopf staucht sich beim Umschalten und gleitet rüber */
+function tglHtml(id,on,label){return `<button type="button" class="tgl${on?" on":""}" id="${id}" role="switch" aria-checked="${on}" aria-label="${esc(label||"")}"><span class="tglk"></span></button>`}
+function tglSet(el,on){if(!el)return;el.classList.toggle("on",!!on);el.setAttribute("aria-checked",String(!!on));el.classList.remove("sq");void el.offsetWidth;el.classList.add("sq")}
+document.addEventListener("click",e=>{const b=e.target.closest("#routeTgl");if(b)setShowRoute(!b.classList.contains("on"))});
 function friendName(id,fallback){const f=friends.find(x=>x.other_id===id);return f?f.username:fallback||"?"}
 function crewText(g){return (g.with||[]).map(c=>friendName(c.id,c.name)).join(", ")}
 function sharedGigsHtml(id,name){
@@ -2200,7 +2203,7 @@ function showTourOnMap(name){
   setTimeout(()=>{map.invalidateSize();map.flyToBounds(L.latLngBounds(pts),{paddingTopLeft:[30,120],paddingBottomRight:[30,90],maxZoom:10,duration:.8})},40);
 }
 function showRoute(){return lsGet("vt-showroute",true)!==false}
-function setShowRoute(on){lsSet("vt-showroute",!!on);renderMap();const s=$("#routeSeg");if(s)s.querySelectorAll("button").forEach(b=>b.classList.toggle("on",(b.dataset.route==="on")===!!on))}
+function setShowRoute(on){lsSet("vt-showroute",!!on);tglSet($("#routeTgl"),on);setTimeout(renderMap,30)}
 function renderCurTourChip(ct,cg){const el=$("#curTour");if(!el)return;
   if(!ct||!cg||!cg.length||tab!=="map"){el.classList.remove("on");return}
   const on=showRoute();el.classList.toggle("off",!on);
@@ -2234,7 +2237,7 @@ $("#settingsBtn").onclick=()=>{
     <div class="cityhead">Angemeldet als <b>${esc(getUsername()||"–")}</b> · ${esc(state.user&&state.user.email||"")}</div>
     <div class="secttl">Darstellung</div>
     <div class="langrow"><span>Sprache</span><div class="seg" id="langSeg"><button type="button" data-lang="de" class="${LANG==="de"?"on":""}" data-noi18n>Deutsch</button><button type="button" data-lang="en" class="${LANG==="en"?"on":""}" data-noi18n>English</button></div></div>
-    <div class="langrow"><span>Tourroute auf der Karte</span><div class="seg" id="routeSeg"><button type="button" data-route="on" class="${showRoute()?"on":""}">An</button><button type="button" data-route="off" class="${showRoute()?"":"on"}">Aus</button></div></div>
+    <div class="langrow"><span>Tourroute auf der Karte</span>${tglHtml("routeTgl",showRoute(),"Tourroute auf der Karte")}</div>
     <div class="secttl">Mitteilungen aufs Handy</div>
     <div id="pushBox"></div>
     <div class="secttl">Hilfe</div>
@@ -2445,8 +2448,9 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if
 document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle("on",b.dataset.lang===LANG));
 
 /* ---------- Version & Neuigkeiten ---------- */
-const APP_VERSION="0.10.14";
+const APP_VERSION="0.10.15";
 const CHANGELOG=[
+ {v:"0.10.15",d:"22.12.2026",items:["Neue Schalter für Tourroute und Mitteilungen"]},
  {v:"0.10.14",d:"22.12.2026",items:["Mitteilungen: Einstellungen laden zuverlässig"]},
  {v:"0.10.13",d:"22.12.2026",items:["Mitteilungen aufs Handy: in den Einstellungen an- und ausschalten und auswählen, wofür (Freundschaftsanfragen, eingetragen, Freund in deiner Stadt, alles andere)"]},
  {v:"0.10.12",d:"22.12.2026",items:["Offline-Hinweis: ohne Netz siehst du oben, dass deine Einträge gespeichert werden, sobald du wieder online bist"]},

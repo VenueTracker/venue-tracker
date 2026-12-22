@@ -41,16 +41,16 @@ async function renderPushBox(){
   const denied=Notification.permission==="denied";
   const on=!!(p&&p.enabled&&sub&&Notification.permission==="granted");
   const types=(p&&p.types)||PUSH_TYPES.map(t=>t[0]);
-  box.innerHTML=`<div class="langrow"><span>${en?"Notifications":"Mitteilungen"}</span><div class="seg" id="pushSeg"><button type="button" data-push="on" class="${on?"on":""}">${en?"On":"An"}</button><button type="button" data-push="off" class="${on?"":"on"}">${en?"Off":"Aus"}</button></div></div>
+  box.innerHTML=`<div class="langrow"><span>${en?"Notifications":"Mitteilungen"}</span>${tglHtml("pushTgl",on,en?"Notifications":"Mitteilungen")}</div>
     ${denied?`<p class="hint">${en?"Notifications are blocked in your phone settings for this app.":"Mitteilungen sind in den Handy-Einstellungen für diese App blockiert. Erlaube sie dort, dann hier einschalten."}</p>`:""}
     ${on?`<div class="pushtypes"><label class="pushall"><input type="checkbox" data-pt="all" ${types.length===PUSH_TYPES.length?"checked":""}><span>${en?"Everything":"Alles"}</span></label>
       ${PUSH_TYPES.map(([k,de,e])=>`<label><input type="checkbox" data-pt="${k}" ${types.includes(k)?"checked":""}><span>${en?e:de}${k==="nearby"?`<small>${en?"Your city = “Where are you from?” in your profile, or where you work that day":"Deine Stadt = „Wo kommst du her?“ in deinem Profil, oder wo du am selben Tag arbeitest"}</small>`:""}</span></label>`).join("")}</div>`:""}`;
-  box.querySelectorAll("[data-push]").forEach(b=>b.onclick=async()=>{
-    if((b.dataset.push==="on")===on)return;box.querySelectorAll("[data-push]").forEach(x=>x.disabled=true);
-    try{if(b.dataset.push==="on"){await pushEnable();toast(en?"Notifications on":"Mitteilungen sind an")}else{await pushDisable();toast(en?"Notifications off":"Mitteilungen sind aus")}}
-    catch(e){toast(String(e&&e.message)==="denied"?(en?"Not allowed – please allow notifications for the app in your phone settings":"Nicht erlaubt – bitte in den Handy-Einstellungen Mitteilungen für die App erlauben")
+  const tg=box.querySelector("#pushTgl");
+  tg.onclick=async()=>{const want=!tg.classList.contains("on");tglSet(tg,want);tg.disabled=true;
+    try{if(want){await pushEnable();toast(en?"Notifications on":"Mitteilungen sind an")}else{await pushDisable();toast(en?"Notifications off":"Mitteilungen sind aus")}}
+    catch(e){tglSet(tg,!want);toast(String(e&&e.message)==="denied"?(en?"Not allowed – please allow notifications for the app in your phone settings":"Nicht erlaubt – bitte in den Handy-Einstellungen Mitteilungen für die App erlauben")
       :(en?"Didn't work – please try again":"Hat nicht geklappt – bitte nochmal versuchen"));console.warn("Push",e)}
-    renderPushBox()});
+    setTimeout(renderPushBox,380)};
   box.querySelectorAll("[data-pt]").forEach(c=>c.onchange=async()=>{
     const all=box.querySelector('[data-pt="all"]');
     if(c.dataset.pt==="all")box.querySelectorAll('[data-pt]:not([data-pt="all"])').forEach(x=>x.checked=all.checked);
