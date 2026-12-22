@@ -32,12 +32,12 @@ async function vapid() {
 const cat = (t: string) => t === "friend_request" ? "requests" : t === "tagged" ? "tagged" : t === "nearby" ? "nearby" : "other";
 const fmt = (d?: string) => d && /^\d{4}-\d{2}-\d{2}$/.test(d) ? d.slice(8, 10) + "." + d.slice(5, 7) + "." : "";
 
-// Titel = Name der Person (bei Nachrichten vom Team: „Venue Tracker“), Text = was passiert ist
+// Titel = Name der Person (bei Nachrichten vom Admin: „Admin“), Text = was passiert ist
 function text(n: any, who: string, en: boolean): { title: string; body: string; url: string } | null {
   const d = n.data || {};
   const at = [d.venue_name, d.city].filter(Boolean).join(" in ");
   const day = d.date ? " (" + fmt(d.date) + ")" : "";
-  const team = "Venue Tracker";
+  const team = "Admin";
   switch (n.type) {
     case "friend_request": return { title: who, body: en ? "Wants to be your friend." : "Möchte mit dir befreundet sein.", url: APP + "?open=buddies" };
     case "friend_accepted": return { title: who, body: en ? "Accepted your friend request." : "Hat deine Freundschaftsanfrage angenommen.", url: APP + "?open=buddies" };
