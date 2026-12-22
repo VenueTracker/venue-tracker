@@ -240,6 +240,7 @@ const ONBOARD_EN=[
  {i:"camera",t:"Almost done!",d:"Quickly fill in your <b>profile</b> – picture, trade and qualifications. The full guide is always available in the settings."}
 ];
 const CHANGELOG_EN={
+ "0.10.19":["Small improvements to reports"],
  "0.10.18":["Report and block users – at the bottom of their profile","Manage blocked users in Settings → Account"],
  "0.10.17":["New profile design as a business card: banner matching your trade, stats at a glance","Pick your own banner in “Edit profile”"],
  "0.10.16":["Smooth transitions when switching tabs at the bottom"],

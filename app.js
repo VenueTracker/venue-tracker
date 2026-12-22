@@ -2409,7 +2409,7 @@ $("#authForm").onsubmit=async e=>{
     else{const {error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:redirect});if(error)throw error;authMode="login";renderAuth("Wir haben dir einen Link zum Zurücksetzen geschickt.")}
   }catch(err){
     const m=String(err.message||err);
-    $("#authMsg").textContent=/Invalid login/i.test(m)?"E-Mail oder Passwort falsch.":/not confirmed/i.test(m)?"Bitte bestätige zuerst deine E-Mail-Adresse.":m;
+    $("#authMsg").textContent=/Invalid login/i.test(m)?"E-Mail oder Passwort falsch.":/not confirmed/i.test(m)?"Bitte bestätige zuerst deine E-Mail-Adresse.":/banned/i.test(m)?"Dieses Konto wurde gesperrt. Bei Fragen: venuetrackerapp@gmx.de":m;
   }finally{$("#authGo").disabled=false}
 };
 /* ---------- Benutzername ---------- */
@@ -2464,8 +2464,9 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if
 document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle("on",b.dataset.lang===LANG));
 
 /* ---------- Version & Neuigkeiten ---------- */
-const APP_VERSION="0.10.18";
+const APP_VERSION="0.10.19";
 const CHANGELOG=[
+ {v:"0.10.19",d:"22.12.2026",items:["Kleine Verbesserungen bei Meldungen"]},
  {v:"0.10.18",d:"22.12.2026",items:["Nutzer melden und blockieren – unten im Profil der Person","Blockierte Nutzer verwalten unter Einstellungen → Konto"]},
  {v:"0.10.17",d:"22.12.2026",items:["Neues Profil-Design als Visitenkarte: Banner passend zu deinem Gewerk, Zahlen auf einen Blick","Banner selbst aussuchen unter „Profil bearbeiten“"]},
  {v:"0.10.16",d:"22.12.2026",items:["Weiche Übergänge beim Wechsel zwischen den Reitern unten"]},
@@ -2635,10 +2636,12 @@ async function openFeedbackInbox(){
   if(error){toast("Feedback konnte nicht geladen werden");return}
   const open=data.filter(f=>f.status!=="done"&&!String(f.message||"").startsWith("[Fehler]")).length,errs=data.filter(f=>String(f.message||"").startsWith("[Fehler]")).length;
   const isErr=f=>String(f.message||"").startsWith("[Fehler]");
+  const repBtn=f=>{if(!String(f.message||"").startsWith("[Meldung]"))return "";let j=null;try{j=JSON.parse(f.info||"")}catch(_){}
+    return j&&j.reported_id?`<div class="formbtns" style="margin:8px 0 0"><button class="btn sm" data-prof="${esc(j.reported_id)}">Profil von ${esc(j.reported_name||"?")} ansehen</button></div>`:""};
   const item=f=>`<div class="note fbitem ${f.status==="done"?"done":""} ${isErr(f)?"fberr":""}" data-fbid="${f.id}"><div class="nbody"><b>${esc(f.username||"?")}</b> <small class="nt">${new Date(f.created_at).toLocaleString("de-DE")}</small>
     <div style="white-space:pre-wrap;margin-top:4px">${esc(f.message)}</div>${f.screenshot_url?`<a href="${esc(f.screenshot_url)}" target="_blank" rel="noopener"><img src="${esc(f.screenshot_url)}" style="max-width:100%;max-height:200px;border-radius:10px;margin-top:8px"></a>`:""}
     ${f.status==="done"?`<div class="fbdone">${ic("check")} Erledigt gemeldet${f.resolved_at?` · ${new Date(f.resolved_at).toLocaleDateString("de-DE")}`:""}${f.reply?`<span>„${esc(f.reply)}“</span>`:""}</div>`
-      :isErr(f)?`<pre class="fbinfo">${esc(f.info||"")}</pre>`:`<div class="fbreply"><button class="btn sm v" data-fbres="${f.id}">${ic("check")} Als erledigt melden</button></div>`}</div>
+      :isErr(f)?`<pre class="fbinfo">${esc(f.info||"")}</pre>`:`${repBtn(f)}<div class="fbreply"><button class="btn sm v" data-fbres="${f.id}">${ic("check")} Als erledigt melden</button></div>`}</div>
     <button class="ndel" data-fbdel="${f.id}" aria-label="Löschen">✕</button></div>`;
   openSheet(`Feedback (${open} offen${errs?` · ${errs} Fehler`:""})`,data.length?data.map(item).join(""):`<div class="empty">Noch kein Feedback.</div>`,"form");
 }
