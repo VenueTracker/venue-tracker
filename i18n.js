@@ -240,6 +240,7 @@ const ONBOARD_EN=[
  {i:"camera",t:"Almost done!",d:"Quickly fill in your <b>profile</b> – picture, trade and qualifications. The full guide is always available in the settings."}
 ];
 const CHANGELOG_EN={
+ "0.10.7":["Phone: tidier header – no version number or username. “What’s new” is now in the settings"],
  "0.10.6":["iPhone: header sits a little lower, out of the iOS blur strip"],
  "0.10.5":["Windows no longer reappear as a ghost after closing"],
  "0.10.4":["Windows now close smoothly"],

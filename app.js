@@ -1301,6 +1301,7 @@ document.addEventListener("click",async e=>{
   else if(act==="prodEdit"){openProdEdit(b.dataset.p)}
   else if(act==="prodDel"){deleteProduction(b.dataset.p)}
   else if(act==="changeName"){openNameSheet(false)}
+  else if(act==="changelog"){openChangelog()}
   else if(act==="openFriends"){openFriends()}
   else if(act==="shareInvite"){shareInvite()}
   else if(act==="inviteQR"){showInviteQR()}
@@ -2216,6 +2217,7 @@ $("#settingsBtn").onclick=()=>{
     <div class="langrow"><span>Tourroute auf der Karte</span><div class="seg" id="routeSeg"><button type="button" data-route="on" class="${showRoute()?"on":""}">An</button><button type="button" data-route="off" class="${showRoute()?"":"on"}">Aus</button></div></div>
     <div class="secttl">Hilfe</div>
     <div class="formbtns" style="margin:0 0 6px"><button class="btn v" data-act="openHelp">${ic("inbox")} Anleitung</button><button class="btn" data-act="openOnboard">Einführung ansehen</button></div>
+    <div class="formbtns showphone" style="margin:0 0 6px"><button class="btn" data-act="changelog">Was ist neu · Version ${APP_VERSION}</button></div>
     ${recapEntryHtml()}
     <div class="secttl">Konto</div>
     <div class="formbtns" style="margin:0 0 6px"><button class="btn" data-act="changeName">Benutzernamen ändern</button></div>
@@ -2421,8 +2423,9 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if
 document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle("on",b.dataset.lang===LANG));
 
 /* ---------- Version & Neuigkeiten ---------- */
-const APP_VERSION="0.10.6";
+const APP_VERSION="0.10.7";
 const CHANGELOG=[
+ {v:"0.10.7",d:"22.12.2026",items:["Handy: Kopfzeile aufgeräumt – ohne Versionsnummer und Benutzername. „Was ist neu“ findest du jetzt in den Einstellungen"]},
  {v:"0.10.6",d:"22.12.2026",items:["iPhone: Kopfzeile sitzt etwas tiefer und ist nicht mehr unter dem Unschärfe-Streifen von iOS"]},
  {v:"0.10.5",d:"22.12.2026",items:["Fenster tauchen nach dem Schließen nicht mehr kurz als Schatten auf"]},
  {v:"0.10.4",d:"22.12.2026",items:["Fenster schließen jetzt flüssig"]},
