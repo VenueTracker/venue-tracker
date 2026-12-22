@@ -797,8 +797,8 @@ let _tapAt={x:innerWidth/2,y:innerHeight/2,t:0};
 document.addEventListener("pointerdown",e=>{_tapAt={x:e.clientX,y:e.clientY,t:Date.now()}},true);
 const sheetMotion=()=>!!document.body.animate&&!matchMedia("(prefers-reduced-motion: reduce)").matches;
 function sheetFx(sh,frames,opt,onDone){if(sh._fx){const o=sh._fx;sh._fx=null;try{o.cancel()}catch(_){}}
-  sh.style.transition="none";const fx=sh.animate(frames,opt);sh._fx=fx;
-  const done=()=>{if(sh._fx!==fx)return;sh._fx=null;try{fx.cancel()}catch(_){}if(onDone)onDone();requestAnimationFrame(()=>{if(!sh._fx){sh.style.transition="";sh.style.transformOrigin=""}})};
+  sh.style.transition="none";const fx=sh.animate(frames,{fill:"forwards",...opt});sh._fx=fx; // „forwards“: letztes Bild bleibt stehen, sonst blitzt das Fenster beim Schließen kurz auf
+  const done=()=>{if(sh._fx!==fx)return;sh._fx=null;if(onDone)onDone();try{fx.cancel()}catch(_){}requestAnimationFrame(()=>{if(!sh._fx){sh.style.transition="";sh.style.transformOrigin=""}})};
   fx.onfinish=done;setTimeout(done,(opt.duration||300)+120)} // Sicherheitsnetz, falls die Animation nicht läuft (App im Hintergrund)
 function openSheet(title,html,mode){sheetMode=mode||"form";const sh=$("#sheet");const was=sh.classList.contains("on")&&!sh._closing;
   sh._closing=false;if(!_fabOpen)$("#fab").classList.remove("open");
@@ -2418,8 +2418,9 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if
 document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle("on",b.dataset.lang===LANG));
 
 /* ---------- Version & Neuigkeiten ---------- */
-const APP_VERSION="1.0.1";
+const APP_VERSION="1.0.2";
 const CHANGELOG=[
+ {v:"1.0.2",d:"22.12.2026",items:["Fenster blitzen beim Schließen nicht mehr kurz auf"]},
  {v:"1.0.1",d:"22.12.2026",items:["Fenster öffnen und schließen jetzt deutlich weicher"]},
  {v:"1.0.0",d:"22.12.2026",items:["Neues Fenster-Design: alle Fenster schweben jetzt als Karte in der Mitte und wachsen aus dem Knopf, den du angetippt hast"]},
  {v:"0.9.99",d:"22.12.2026",items:["Das „+“-Menü klappt jetzt direkt aus dem Plus auf und verschwindet wieder darin"]},
