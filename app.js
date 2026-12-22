@@ -798,7 +798,9 @@ document.addEventListener("pointerdown",e=>{_tapAt={x:e.clientX,y:e.clientY,t:Da
 const sheetMotion=()=>!!document.body.animate&&!matchMedia("(prefers-reduced-motion: reduce)").matches;
 function sheetFx(sh,frames,opt,onDone){if(sh._fx){const o=sh._fx;sh._fx=null;try{o.cancel()}catch(_){}}
   sh.style.transition="none";const fx=sh.animate(frames,{fill:"forwards",...opt});sh._fx=fx; // „forwards“: letztes Bild bleibt stehen, sonst blitzt das Fenster beim Schließen kurz auf
-  const done=()=>{if(sh._fx!==fx)return;sh._fx=null;if(onDone)onDone();try{fx.cancel()}catch(_){}requestAnimationFrame(()=>{if(!sh._fx){sh.style.transition="";sh.style.transformOrigin=""}})};
+  const done=()=>{if(sh._fx!==fx)return;sh._fx=null;if(onDone)onDone();try{fx.cancel()}catch(_){}
+    void getComputedStyle(sh).opacity; // Endzustand sofort übernehmen, solange die CSS-Überblendung aus ist – sonst blendet das Fenster nach dem Schließen nochmal als „Geist“ aus
+    requestAnimationFrame(()=>{if(!sh._fx){sh.style.transition="";sh.style.transformOrigin=""}})};
   fx.onfinish=done;setTimeout(done,(opt.duration||300)+120)} // Sicherheitsnetz, falls die Animation nicht läuft (App im Hintergrund)
 function openSheet(title,html,mode){sheetMode=mode||"form";const sh=$("#sheet");const was=sh.classList.contains("on")&&!sh._closing;
   sh._closing=false;if(!_fabOpen)$("#fab").classList.remove("open");
@@ -2419,8 +2421,9 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if
 document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle("on",b.dataset.lang===LANG));
 
 /* ---------- Version & Neuigkeiten ---------- */
-const APP_VERSION="0.10.4";
+const APP_VERSION="0.10.5";
 const CHANGELOG=[
+ {v:"0.10.5",d:"22.12.2026",items:["Fenster tauchen nach dem Schließen nicht mehr kurz als Schatten auf"]},
  {v:"0.10.4",d:"22.12.2026",items:["Fenster schließen jetzt flüssig"]},
  {v:"0.10.3",d:"22.12.2026",items:["Feedback-Knopf und Legende links unten überlappen nicht mehr"]},
  {v:"0.10.2",d:"22.12.2026",items:["Fenster blitzen beim Schließen nicht mehr kurz auf"]},
