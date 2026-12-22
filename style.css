@@ -1041,3 +1041,7 @@ header{padding-top:calc(12px + var(--safe-top) + min(var(--safe-top),20px))}
   header .uname .unametext{display:none}
   .showphone{display:flex}
 }
+/* Profilbild oben genauso groß wie Glocke und Einstellungen */
+header .uname .hav{width:36px;height:36px}
+header .uname .hletter{display:grid;place-items:center;font-size:15px}
+header .uname{padding:0}

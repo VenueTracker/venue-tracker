@@ -2423,8 +2423,9 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if
 document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle("on",b.dataset.lang===LANG));
 
 /* ---------- Version & Neuigkeiten ---------- */
-const APP_VERSION="0.10.7";
+const APP_VERSION="0.10.8";
 const CHANGELOG=[
+ {v:"0.10.8",d:"22.12.2026",items:["Profilbild oben so groß wie Glocke und Einstellungen"]},
  {v:"0.10.7",d:"22.12.2026",items:["Handy: Kopfzeile aufgeräumt – ohne Versionsnummer und Benutzername. „Was ist neu“ findest du jetzt in den Einstellungen"]},
  {v:"0.10.6",d:"22.12.2026",items:["iPhone: Kopfzeile sitzt etwas tiefer und ist nicht mehr unter dem Unschärfe-Streifen von iOS"]},
  {v:"0.10.5",d:"22.12.2026",items:["Fenster tauchen nach dem Schließen nicht mehr kurz als Schatten auf"]},
