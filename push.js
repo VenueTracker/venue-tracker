@@ -11,12 +11,13 @@ const pushStandalone=()=>matchMedia("(display-mode: standalone)").matches||navig
 const pushPossible=()=>pushSupported()&&(!pushIOS()||pushStandalone());
 function pushKeyBytes(b64){const p="=".repeat((4-b64.length%4)%4);const s=atob((b64+p).replace(/-/g,"+").replace(/_/g,"/"));return Uint8Array.from(s,c=>c.charCodeAt(0))}
 async function pushPrefs(){const {data}=await sb.from("push_prefs").select("enabled,types").eq("user_id",state.user.id).maybeSingle();return data}
-async function pushSub(){try{const reg=await navigator.serviceWorker.ready;return await reg.pushManager.getSubscription()}catch(_){return null}}
+const swReady=()=>Promise.race([navigator.serviceWorker.ready,new Promise((_,j)=>setTimeout(()=>j(new Error("nosw")),4000))]); // ohne Hintergrund-Dienst nicht ewig warten
+async function pushSub(){try{const reg=await swReady();return await reg.pushManager.getSubscription()}catch(_){return null}}
 async function pushSavePrefs(p){const {error}=await sb.from("push_prefs").upsert({user_id:state.user.id,lang:pushEN()?"en":"de",updated_at:new Date().toISOString(),...p});if(error)throw error}
 async function pushEnable(types){
   if(!pushPossible())throw new Error("unsupported");
   const perm=await Notification.requestPermission();if(perm!=="granted")throw new Error("denied");
-  const reg=await navigator.serviceWorker.ready;
+  const reg=await swReady();
   let sub=await reg.pushManager.getSubscription();
   if(!sub){const r=await fetch(PUSH_FN+"?op=key");if(!r.ok)throw new Error("key");const {key}=await r.json();
     sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:pushKeyBytes(key)})}

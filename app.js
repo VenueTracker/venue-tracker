@@ -2445,8 +2445,9 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if
 document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle("on",b.dataset.lang===LANG));
 
 /* ---------- Version & Neuigkeiten ---------- */
-const APP_VERSION="0.10.13";
+const APP_VERSION="0.10.14";
 const CHANGELOG=[
+ {v:"0.10.14",d:"22.12.2026",items:["Mitteilungen: Einstellungen laden zuverlässig"]},
  {v:"0.10.13",d:"22.12.2026",items:["Mitteilungen aufs Handy: in den Einstellungen an- und ausschalten und auswählen, wofür (Freundschaftsanfragen, eingetragen, Freund in deiner Stadt, alles andere)"]},
  {v:"0.10.12",d:"22.12.2026",items:["Offline-Hinweis: ohne Netz siehst du oben, dass deine Einträge gespeichert werden, sobald du wieder online bist"]},
  {v:"0.10.11",d:"22.12.2026",items:["Handy: große Fenster bleiben unter der Statusleiste und über der Reiter-Leiste"]},
