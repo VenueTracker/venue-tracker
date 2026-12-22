@@ -2276,7 +2276,7 @@ $("#settingsBtn").onclick=()=>{
     <p class="hint">iPhone: In Safari auf „Teilen“ → „Zum Home-Bildschirm“. Android: Im Chrome-Menü „App installieren“.</p>
     </details>
     <div class="formbtns" style="margin-top:14px"><button class="btn danger" id="logoutGo">Abmelden</button></div>
-    <div class="legalrow"><a href="impressum.html" target="_blank" rel="noopener">Impressum</a><a href="privacy.html" target="_blank" rel="noopener">Datenschutz</a><button type="button" class="linkbtn" data-act="deleteAccount">Konto löschen</button></div>`,"settings");
+    <div class="legalrow"><a href="impressum.html" target="_blank" rel="noopener">Impressum</a><a href="privacy.html" target="_blank" rel="noopener">Datenschutz</a><a href="terms.html" target="_blank" rel="noopener">Nutzungsbedingungen</a><button type="button" class="linkbtn" data-act="deleteAccount">Konto löschen</button></div>`,"settings");
   $("#impFile").onchange=async ev=>{const f=ev.target.files[0];if(f)$("#impText").value=await f.text()};
   $("#impGo").onclick=async()=>{let obj;const raw=$("#impText").value.trim();
     try{obj=JSON.parse(raw)}catch(err){$("#impErr").textContent="Der Text ist unvollständig oder kein Daten-Text ("+raw.length+" Zeichen). Bitte nochmal komplett kopieren.";return}
@@ -2387,7 +2387,7 @@ function renderAuth(msg){
   $("#authTitle").textContent=authMode==="login"?"Anmelden":authMode==="signup"?"Konto erstellen":"Passwort zurücksetzen";
   const ib=$("#authInvite");if(ib)ib.innerHTML=inviter?`<b>${esc(inviter.username)}</b> hat dich eingeladen. ${authMode==="signup"?"Erstell dir ein Konto – danach seid ihr direkt Freunde.":"Melde dich an, um die Einladung anzunehmen."}`:"";
   $("#authPw").style.display=authMode==="reset"?"none":"";
-  $("#authUser").style.display=authMode==="signup"?"":"none";$("#authUser").required=authMode==="signup";const uh=$("#authUserHint");if(uh)uh.style.display=authMode==="signup"?"":"none";
+  $("#authUser").style.display=authMode==="signup"?"":"none";$("#authUser").required=authMode==="signup";const uh=$("#authUserHint");if(uh)uh.style.display=authMode==="signup"?"":"none";const at=$("#authTerms");if(at)at.style.display=authMode==="signup"?"":"none";
   $("#authGo").textContent=authMode==="login"?"Anmelden":authMode==="signup"?"Registrieren":"Link senden";
   $("#authSwitch").innerHTML=authMode==="login"?'Noch kein Konto? <a href="#" data-m="signup">Registrieren</a> · <a href="#" data-m="reset">Passwort vergessen</a>':'<a href="#" data-m="login">Zurück zur Anmeldung</a>';
   $("#authMsg").textContent=msg||"";
@@ -2464,8 +2464,9 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if
 document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle("on",b.dataset.lang===LANG));
 
 /* ---------- Version & Neuigkeiten ---------- */
-const APP_VERSION="0.10.19";
+const APP_VERSION="0.10.20";
 const CHANGELOG=[
+ {v:"0.10.20",d:"22.12.2026",items:["Nutzungsbedingungen – zu finden in den Einstellungen ganz unten"]},
  {v:"0.10.19",d:"22.12.2026",items:["Kleine Verbesserungen bei Meldungen"]},
  {v:"0.10.18",d:"22.12.2026",items:["Nutzer melden und blockieren – unten im Profil der Person","Blockierte Nutzer verwalten unter Einstellungen → Konto"]},
  {v:"0.10.17",d:"22.12.2026",items:["Neues Profil-Design als Visitenkarte: Banner passend zu deinem Gewerk, Zahlen auf einen Blick","Banner selbst aussuchen unter „Profil bearbeiten“"]},
@@ -3136,6 +3137,7 @@ async function onSession(session){
     state.user=session.user;$("#auth").classList.remove("on");renderUname();
     if(first){state.places=[];state.venues=[];loadAll();ensureUsername();loadFriends().then(handleInvite);loadNotes();loadMyProfile();maybeOnboard();if(typeof maybeWhatsNew==="function")maybeWhatsNew();if(typeof maybePlusInfo==="function")maybePlusInfo();if(typeof maybeAdminMsg==="function")maybeAdminMsg();if(typeof maybeRecapPopup==="function")maybeRecapPopup();maybeMovedWelcome();maybeVenueHint();maybeNameHint()}
     if(first&&typeof maybePushAsk==="function")maybePushAsk();
+    if(first)maybeTermsInfo(session.user);
   }else{state.user=null;renderUname();renderAuth();
     if(lsGet("vt-invite",null)&&!inviter)resolvePendingInvite().then(i=>{if(i&&!state.user){authMode="signup";renderAuth()}});}
 }
@@ -3180,6 +3182,12 @@ async function moveProbe(){try{const r=await fetch(NEW_ORIGIN+"/manifest.webmani
 const homeHowto=()=>mvEn()
   ?`<ul class="mvlist"><li><b>iPhone:</b> in Safari tap <b>Share → Add to Home Screen</b></li><li><b>Android:</b> Chrome menu <b>⋮ → Install app</b></li></ul><p class="hint">You can delete the old icon afterwards.</p>`
   :`<ul class="mvlist"><li><b>iPhone:</b> in Safari auf <b>Teilen → Zum Home-Bildschirm</b></li><li><b>Android:</b> im Chrome-Menü <b>⋮ → App installieren</b></li></ul><p class="hint">Das alte Symbol kannst du danach löschen.</p>`;
+// Bestehende Konten: einmal auf die neuen Nutzungsbedingungen hinweisen
+function maybeTermsInfo(u){try{const k="vt-terms-"+u.id;if(lsGet(k,null))return;lsSet(k,1);
+  if(!u.created_at||new Date(u.created_at)>new Date("2026-12-22T18:00:00+01:00"))return; // Neue haben beim Registrieren zugestimmt
+  setTimeout(()=>mvSheet(mvEn()?"Terms of use":"Nutzungsbedingungen",mvEn()
+    ?`<p>Venue Tracker now has terms of use – mainly: treat each other with respect. Insults, harassment and fake profiles are not allowed; you can report or block people from their profile.</p><p><a href="terms.html" target="_blank" rel="noopener">Read the terms of use</a></p><p class="hint">By continuing to use the app you accept them.</p>`
+    :`<p>Venue Tracker hat jetzt Nutzungsbedingungen – im Kern: respektvoll miteinander umgehen. Beleidigungen, Belästigung und Fake-Profile sind nicht erlaubt; über das Profil kannst du Leute melden oder blockieren.</p><p><a href="terms.html" target="_blank" rel="noopener">Nutzungsbedingungen lesen</a></p><p class="hint">Wenn du die App weiter nutzt, akzeptierst du sie.</p>`),6000)}catch(_){}}
 function mvSheet(title,html){const go=()=>{if(sheetBusy()){setTimeout(go,4000);return}openSheet(title,html+`<div class="formbtns"><button class="btn v" type="button" onclick="closeSheet()">${mvEn()?"Got it":"Alles klar"}</button></div>`,"info")};setTimeout(go,2500)}
 let _mvBusy=false,_mvAt=0;
 async function moveCheck(){

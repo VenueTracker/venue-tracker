@@ -240,6 +240,7 @@ const ONBOARD_EN=[
  {i:"camera",t:"Almost done!",d:"Quickly fill in your <b>profile</b> – picture, trade and qualifications. The full guide is always available in the settings."}
 ];
 const CHANGELOG_EN={
+ "0.10.20":["Terms of use – at the bottom of the settings"],
  "0.10.19":["Small improvements to reports"],
  "0.10.18":["Report and block users – at the bottom of their profile","Manage blocked users in Settings → Account"],
  "0.10.17":["New profile design as a business card: banner matching your trade, stats at a glance","Pick your own banner in “Edit profile”"],
@@ -368,3 +369,5 @@ const CHANGELOG_EN={
 };
 Object.assign(I18N_EN,{"Profil-Banner":"Profile banner","„Automatisch“ passt sich deinem ersten Gewerk an.":"“Automatic” follows your first trade."});
 Object.assign(I18N_EN,{"Melden":"Report","Blockieren":"Block","Blockierte Nutzer":"Blocked users","Blockierung aufheben":"Unblock","Aufheben":"Unblock","Was ist los?":"What's wrong?","Details":"Details","Was ist passiert?":"What happened?","Meldung senden":"Send report","Beleidigung oder Belästigung":"Insults or harassment","Unangemessenes Profilbild oder Text":"Inappropriate profile picture or text","Fake-Profil oder Spam":"Fake profile or spam","Etwas anderes":"Something else","Du hast niemanden blockiert.":"You haven't blocked anyone.","Dieses Profil ist nicht verfügbar.":"This profile is not available.","Bitte einen Grund auswählen":"Please choose a reason","Danke für deine Meldung – wir schauen uns das an.":"Thanks for your report – we'll look into it.","Diese Personen sehen dich nicht in der Suche und können dir keine Anfragen schicken.":"These people don't see you in search and can't send you requests."});
+Object.assign(I18N_EN,{"Nutzungsbedingungen":"Terms of use"});
+Object.assign(I18N_EN,{"Mit „Registrieren“ akzeptierst du die":"By tapping “Sign up” you accept the","und die":"and the","Datenschutzerklärung":"privacy policy"});
