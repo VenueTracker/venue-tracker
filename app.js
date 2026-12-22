@@ -792,13 +792,14 @@ function renderLegend(){
 
 /* ---------- Sheet ---------- */
 let sheetMode=null;
-function openSheet(title,html,mode){sheetMode=mode||"form";const sh=$("#sheet");if(sh._fx){sh._fx.cancel();sh._fx=null}if(!_fabOpen&&sh.dataset.fab){delete sh.dataset.fab;$("#fab").classList.remove("open")}
+function openSheet(title,html,mode){sheetMode=mode||"form";const sh=$("#sheet");if(sh._fx){sh._fx.cancel();sh._fx=null;if(!_fabOpen){sh.style.transition="";sh.style.transformOrigin=""}}if(!_fabOpen&&sh.dataset.fab){delete sh.dataset.fab;$("#fab").classList.remove("open")}
   $("#sheetTitle").textContent=title;$("#sheetBody").innerHTML=html;sh.classList.add("on");$("#scrim").classList.add("on");$("#sheetBody").scrollTop=0}
 function closeSheet(){const sh=$("#sheet");
   if(sh.dataset.fab&&sh.classList.contains("on")&&sh.animate&&!matchMedia("(prefers-reduced-motion: reduce)").matches){ // zurück ins + schrumpfen
     delete sh.dataset.fab;$("#fab").classList.remove("open");const o=fabOrigin(sh);sh.style.transformOrigin=o;sh.style.transition="none";
     const fx=sh.animate([{transform:"none",opacity:1},{transform:"scale(.06)",opacity:0}],{duration:240,easing:"cubic-bezier(.4,0,.8,.4)"});sh._fx=fx;
-    fx.onfinish=()=>{if(sh._fx!==fx)return;sh._fx=null;sh.classList.remove("on");requestAnimationFrame(()=>{sh.style.transition="";sh.style.transformOrigin=""})}}
+    const done=()=>{if(sh._fx!==fx)return;sh._fx=null;try{fx.cancel()}catch(_){}sh.classList.remove("on");setTimeout(()=>{sh.style.transition="";sh.style.transformOrigin=""},30)};
+    fx.onfinish=done;setTimeout(done,320)}  // Sicherheitsnetz: falls die Animation nicht läuft (App im Hintergrund), trotzdem schließen
   else{delete sh.dataset.fab;$("#fab").classList.remove("open");sh.classList.remove("on")}
   $("#scrim").classList.remove("on");currentCity=null;sheetMode=null;sheetBack=[]}
 /* „Origin-aware“: das Menü vom + aufklappen lassen */
@@ -811,7 +812,8 @@ function openFromFab(fn){
   sh.dataset.fab="1";$("#fab").classList.add("open");
   sh.style.transformOrigin=fabOrigin(sh);
   const fx=sh.animate([{transform:"scale(.06)",opacity:0,borderRadius:"40px"},{transform:"scale(1.015)",opacity:1,offset:.75},{transform:"none",opacity:1}],{duration:380,easing:"cubic-bezier(.2,.8,.25,1)"});sh._fx=fx;
-  fx.onfinish=fx.oncancel=()=>{if(sh._fx===fx)sh._fx=null;sh.style.transition="";sh.style.transformOrigin=""};
+  const done=()=>{if(sh._fx!==fx)return;sh._fx=null;try{fx.cancel()}catch(_){}sh.style.transition="";sh.style.transformOrigin=""};
+  fx.onfinish=done;setTimeout(done,450);
 }
 /* Zurück-Stapel: Freundesliste → Profil eines Freundes → ✕ führt zurück zur Liste */
 let sheetBack=[];
