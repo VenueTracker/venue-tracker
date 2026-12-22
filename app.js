@@ -88,8 +88,26 @@ function lsGet(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d
 function lsSet(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
 function cacheSave(){lsSet(cacheKey(),{places:state.places,venues:state.venues,at:Date.now()})}
 function setStatus(t,warn){const s=$("#status");s.textContent=t;s.classList.toggle("warn",!!warn)}
+/* Offline-Hinweis: oranger Balken ohne Netz (mit Zahl wartender Änderungen), grün „Wieder online“, wenn alles gespeichert ist */
+const NB_OFF='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 2l20 20M8.5 16.5a5 5 0 0 1 7 0M5 12.9a10 10 0 0 1 5.2-2.8M19 12.9a10 10 0 0 0-2.3-1.6M2 8.8a15 15 0 0 1 4.2-2.7M22 8.8A15 15 0 0 0 10.7 5"/><circle cx="12" cy="20" r="1" fill="currentColor"/></svg>';
+const NB_OK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>';
+let _nbOffline=false,_nbPending=0,_nbT=0;
+function netbar(cls,html){let n=document.getElementById("netbar");if(!n){n=document.createElement("div");n.id="netbar";n.className="netbar";n.setAttribute("role","status");n.setAttribute("data-noi18n","");document.body.appendChild(n)}
+  clearTimeout(_nbT);if(!cls){n.classList.remove("on");return}
+  const h=document.querySelector("header");n.style.top=((h?h.getBoundingClientRect().bottom:0)+10)+"px";
+  n.className="netbar on "+(cls==="ok"?"ok":"");n.innerHTML=html;
+  if(cls==="ok")_nbT=setTimeout(()=>n.classList.remove("on"),3500)}
+function netbarUpdate(ob){
+  if(!state.user){netbar(null);return}
+  const en=typeof LANG!=="undefined"&&LANG==="en",k=ob.length;
+  if(!navigator.onLine){_nbOffline=true;_nbPending=Math.max(_nbPending,k);
+    netbar("off",NB_OFF+(k?`<span>${en?`Offline · ${k} change${k>1?"s":""} waiting`:`Offline · ${k} Änderung${k>1?"en":""} warten`}<small>${en?"Saved automatically as soon as you're back online":"Werden automatisch gespeichert, sobald du wieder Netz hast"}</small></span>`
+      :`<span>${en?"Offline – your entries will be saved as soon as you're back online":"Offline – deine Einträge werden gespeichert, sobald du wieder Netz hast"}</span>`));return}
+  if(_nbOffline&&!k){const n=_nbPending;_nbOffline=false;_nbPending=0;
+    netbar("ok",NB_OK+`<span>${en?(n?`Back online – ${n} change${n>1?"s":""} saved`:"Back online"):(n?`Wieder online – ${n} Änderung${n>1?"en":""} gespeichert`:"Wieder online")}</span>`)}
+}
 function countStatus(){
-  const ob=lsGet(outboxKey(),[]);
+  const ob=lsGet(outboxKey(),[]);netbarUpdate(ob);
   if(ob.length) setStatus(navigator.onLine?`${ob.length} Änderung${ob.length>1?"en":""} werden gespeichert …`:`Offline · ${ob.length} Änderung${ob.length>1?"en":""} warten`,true);
   else setStatus(navigator.onLine?(SHOW_PLACES?`${state.places.length} Orte · ${state.venues.length} Venues`:""):"Offline",!navigator.onLine);
 }
@@ -2423,8 +2441,9 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if
 document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle("on",b.dataset.lang===LANG));
 
 /* ---------- Version & Neuigkeiten ---------- */
-const APP_VERSION="0.10.11";
+const APP_VERSION="0.10.12";
 const CHANGELOG=[
+ {v:"0.10.12",d:"22.12.2026",items:["Offline-Hinweis: ohne Netz siehst du oben, dass deine Einträge gespeichert werden, sobald du wieder online bist"]},
  {v:"0.10.11",d:"22.12.2026",items:["Handy: große Fenster bleiben unter der Statusleiste und über der Reiter-Leiste"]},
  {v:"0.10.10",d:"22.12.2026",items:["Scrollbalken in Lila passend zum Design"]},
  {v:"0.10.9",d:"22.12.2026",items:["Auch am PC: Kopfzeile ohne Versionsnummer und Benutzername"]},

@@ -1055,3 +1055,12 @@ header .uname{padding:0}
 :root{--sh-top:calc(var(--safe-top) + min(var(--safe-top),20px) + 12px);--sh-bot:calc(var(--safe-bottom) + 12px)}
 @media (max-width:719px){:root{--sh-bot:calc(var(--safe-bottom) + 92px)}}
 .sheet{top:var(--sh-top);bottom:var(--sh-bot);max-height:calc(100% - var(--sh-top) - var(--sh-bot))}
+/* Offline-Hinweis */
+.netbar{position:fixed;left:14px;right:14px;margin:0 auto;width:-webkit-fit-content;width:fit-content;top:70px;transform:translateY(-12px);opacity:0;z-index:30;pointer-events:none;
+  display:flex;align-items:center;gap:9px;padding:9px 14px 9px 11px;border-radius:18px;font:600 13.5px/1.3 "DM Sans",sans-serif;
+  background:rgba(58,44,14,.96);color:#ffd27a;border:1px solid rgba(255,190,80,.45);box-shadow:0 10px 30px rgba(0,0,0,.45);
+  transition:opacity .3s ease,transform .35s cubic-bezier(.22,1,.36,1)}
+.netbar.on{opacity:1;transform:none}
+.netbar.ok{background:rgba(16,52,34,.96);color:#8ff0b4;border-color:rgba(110,220,150,.45)}
+.netbar svg{flex:none;width:17px;height:17px}
+.netbar small{display:block;font-weight:500;opacity:.85;font-size:12px}

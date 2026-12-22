@@ -240,6 +240,7 @@ const ONBOARD_EN=[
  {i:"camera",t:"Almost done!",d:"Quickly fill in your <b>profile</b> – picture, trade and qualifications. The full guide is always available in the settings."}
 ];
 const CHANGELOG_EN={
+ "0.10.12":["Offline notice: without a connection you see at the top that your entries will be saved once you are back online"],
  "0.10.11":["Phone: large windows stay below the status bar and above the tab bar"],
  "0.10.10":["Scrollbars in purple to match the design"],
  "0.10.9":["On desktop too: header without version number and username"],
