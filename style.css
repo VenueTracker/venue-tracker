@@ -1042,3 +1042,11 @@ header .uname .unametext{display:none}
 header .uname .hav{width:36px;height:36px}
 header .uname .hletter{display:grid;place-items:center;font-size:15px}
 header .uname{padding:0}
+/* Scrollbalken im Farbschema: schmal, lila Griff auf durchsichtiger Spur */
+*{scrollbar-width:thin;scrollbar-color:rgba(155,107,255,.55) transparent}
+::-webkit-scrollbar{width:8px;height:8px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:rgba(155,107,255,.45);border-radius:999px;border:2px solid transparent;background-clip:padding-box}
+::-webkit-scrollbar-thumb:hover{background:rgba(181,140,255,.75);background-clip:padding-box}
+::-webkit-scrollbar-corner{background:transparent}
+.chips{scrollbar-width:none}

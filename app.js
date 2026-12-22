@@ -2423,8 +2423,9 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if
 document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle("on",b.dataset.lang===LANG));
 
 /* ---------- Version & Neuigkeiten ---------- */
-const APP_VERSION="0.10.9";
+const APP_VERSION="0.10.10";
 const CHANGELOG=[
+ {v:"0.10.10",d:"22.12.2026",items:["Scrollbalken in Lila passend zum Design"]},
  {v:"0.10.9",d:"22.12.2026",items:["Auch am PC: Kopfzeile ohne Versionsnummer und Benutzername"]},
  {v:"0.10.8",d:"22.12.2026",items:["Profilbild oben so groß wie Glocke und Einstellungen"]},
  {v:"0.10.7",d:"22.12.2026",items:["Handy: Kopfzeile aufgeräumt – ohne Versionsnummer und Benutzername. „Was ist neu“ findest du jetzt in den Einstellungen"]},
