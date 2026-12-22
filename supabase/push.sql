@@ -124,3 +124,10 @@ end $$;
 drop trigger if exists venues_nearby on public.venues;
 create trigger venues_nearby after insert or update on public.venues
   for each row execute function public.venues_nearby();
+
+-- 8) Rechte für den Dienst „push-send“ (läuft mit dem internen Dienst-Zugang service_role)
+grant select, insert on public.push_vapid to service_role;
+grant select, update on public.notifications to service_role;
+grant select, delete on public.push_subscriptions to service_role;
+grant select on public.push_prefs to service_role;
+grant select on public.profiles to service_role;

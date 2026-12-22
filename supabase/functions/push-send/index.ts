@@ -5,18 +5,28 @@
 import webpush from "npm:web-push@3.6.7";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
-const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+// Dienst-Schlüssel stellt Supabase automatisch bereit (alter oder neuer Name)
+function secretKey(): string {
+  const k = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || Deno.env.get("SUPABASE_SECRET_KEY");
+  if (k) return k;
+  try { const m = JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") || "{}"); const v = Object.values(m)[0]; if (v) return String(v); } catch (_) { /* */ }
+  throw new Error("kein Dienst-Schlüssel");
+}
+console.log("env", ["SUPABASE_SERVICE_ROLE_KEY", "SUPABASE_SECRET_KEY", "SUPABASE_SECRET_KEYS"].map((k) => k + ":" + (Deno.env.get(k) ? "ja" : "nein")).join(" "));
+const sb = createClient(Deno.env.get("SUPABASE_URL")!, secretKey());
 const APP = "https://venuetracker.de/";
 const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "content-type" };
 
 async function vapid() {
-  let { data } = await sb.from("push_vapid").select("public_key,private_key").eq("id", 1).maybeSingle();
-  if (!data) {
-    const k = webpush.generateVAPIDKeys();
-    await sb.from("push_vapid").insert({ id: 1, public_key: k.publicKey, private_key: k.privateKey });
-    ({ data } = await sb.from("push_vapid").select("public_key,private_key").eq("id", 1).single());
-  }
-  return data!;
+  const r = await sb.from("push_vapid").select("public_key,private_key").eq("id", 1).maybeSingle();
+  if (r.error) throw new Error("vapid lesen: " + r.error.message);
+  if (r.data) return r.data;
+  const k = webpush.generateVAPIDKeys();
+  const w = await sb.from("push_vapid").insert({ id: 1, public_key: k.publicKey, private_key: k.privateKey });
+  if (w.error && !/duplicate/i.test(w.error.message)) throw new Error("vapid speichern: " + w.error.message);
+  const r2 = await sb.from("push_vapid").select("public_key,private_key").eq("id", 1).single();
+  if (r2.error) throw new Error("vapid lesen 2: " + r2.error.message);
+  return r2.data;
 }
 
 const cat = (t: string) => t === "friend_request" ? "requests" : t === "tagged" ? "tagged" : t === "nearby" ? "nearby" : "other";
@@ -77,6 +87,6 @@ Deno.serve(async (req) => {
     return new Response(JSON.stringify({ sent }), { headers: { ...cors, "Content-Type": "application/json" } });
   } catch (e) {
     console.error(e);
-    return new Response("error", { status: 500, headers: cors });
+    return new Response("error: " + (e instanceof Error ? e.message : String(e)), { status: 500, headers: cors });
   }
 });
