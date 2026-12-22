@@ -2423,8 +2423,9 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if
 document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle("on",b.dataset.lang===LANG));
 
 /* ---------- Version & Neuigkeiten ---------- */
-const APP_VERSION="0.10.10";
+const APP_VERSION="0.10.11";
 const CHANGELOG=[
+ {v:"0.10.11",d:"22.12.2026",items:["Handy: große Fenster bleiben unter der Statusleiste und über der Reiter-Leiste"]},
  {v:"0.10.10",d:"22.12.2026",items:["Scrollbalken in Lila passend zum Design"]},
  {v:"0.10.9",d:"22.12.2026",items:["Auch am PC: Kopfzeile ohne Versionsnummer und Benutzername"]},
  {v:"0.10.8",d:"22.12.2026",items:["Profilbild oben so groß wie Glocke und Einstellungen"]},

@@ -1050,3 +1050,8 @@ header .uname{padding:0}
 ::-webkit-scrollbar-thumb:hover{background:rgba(181,140,255,.75);background-clip:padding-box}
 ::-webkit-scrollbar-corner{background:transparent}
 .chips{scrollbar-width:none}
+/* Fenster auf dem Handy: nicht in den Unschärfe-Streifen oben und nicht über die Leiste unten –
+   sie bleiben zwischen Kopfzeilen-Höhe und Reiter-Leiste und scrollen innen */
+:root{--sh-top:calc(var(--safe-top) + min(var(--safe-top),20px) + 12px);--sh-bot:calc(var(--safe-bottom) + 12px)}
+@media (max-width:719px){:root{--sh-bot:calc(var(--safe-bottom) + 92px)}}
+.sheet{top:var(--sh-top);bottom:var(--sh-bot);max-height:calc(100% - var(--sh-top) - var(--sh-bot))}
