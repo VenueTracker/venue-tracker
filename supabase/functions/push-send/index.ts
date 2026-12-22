@@ -1,0 +1,82 @@
+// Venue Tracker – Dienst „push-send“: verschickt Glocken-Nachrichten als Push-Mitteilung aufs Handy.
+// GET  …/push-send?op=key  → öffentlicher Schlüssel für die App (erzeugt das Schlüsselpaar beim ersten Mal selbst)
+// POST …/push-send {id}    → wird von der Datenbank bei jeder neuen Glocken-Nachricht aufgerufen
+// Einstellung im Dashboard: „Enforce JWT verification“ AUS (die Datenbank ruft ohne Anmeldung auf).
+import webpush from "npm:web-push@3.6.7";
+import { createClient } from "npm:@supabase/supabase-js@2";
+
+const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+const APP = "https://venuetracker.de/";
+const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "content-type" };
+
+async function vapid() {
+  let { data } = await sb.from("push_vapid").select("public_key,private_key").eq("id", 1).maybeSingle();
+  if (!data) {
+    const k = webpush.generateVAPIDKeys();
+    await sb.from("push_vapid").insert({ id: 1, public_key: k.publicKey, private_key: k.privateKey });
+    ({ data } = await sb.from("push_vapid").select("public_key,private_key").eq("id", 1).single());
+  }
+  return data!;
+}
+
+const cat = (t: string) => t === "friend_request" ? "requests" : t === "tagged" ? "tagged" : t === "nearby" ? "nearby" : "other";
+const fmt = (d?: string) => d && /^\d{4}-\d{2}-\d{2}$/.test(d) ? d.slice(8, 10) + "." + d.slice(5, 7) + "." : "";
+
+function text(n: any, who: string, en: boolean): { body: string; url: string } | null {
+  const d = n.data || {};
+  const at = [d.venue_name, d.city].filter(Boolean).join(en ? " in " : " in ");
+  switch (n.type) {
+    case "friend_request": return { body: en ? `${who} wants to be your friend.` : `${who} möchte mit dir befreundet sein.`, url: APP + "?open=buddies" };
+    case "friend_accepted": return { body: en ? `${who} accepted your friend request.` : `${who} hat deine Freundschaftsanfrage angenommen.`, url: APP + "?open=buddies" };
+    case "tagged": return { body: en ? `${who} added you as crew at ${at}${d.date ? " (" + fmt(d.date) + ")" : ""}.` : `${who} hat dich bei ${at}${d.date ? " (" + fmt(d.date) + ")" : ""} als „mit dabei“ eingetragen.`, url: APP + "?open=bell" };
+    case "nearby": return { body: en ? `${who} is in ${d.city} right now – ${d.venue_name}.` : `${who} ist gerade auch in ${d.city} – ${d.venue_name}.`, url: APP + "?open=friends" };
+    case "achievement_like": return { body: en ? `${who} likes your achievement.` : `${who} gefällt deine Errungenschaft.`, url: APP + "?open=bell" };
+    case "feedback": return { body: en ? "You have a reply to your feedback." : "Du hast eine Antwort auf dein Feedback.", url: APP + "?open=bell" };
+    case "venue_check": case "venue_rename": case "venue_rejected":
+      return { body: en ? `News about your venue ${d.venue_name || ""}.` : `Neuigkeit zu deiner Venue ${d.venue_name || ""}.`, url: APP + "?open=bell" };
+    default: return null;
+  }
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  try {
+    const url = new URL(req.url);
+    const keys = await vapid();
+    if (req.method === "GET" && url.searchParams.get("op") === "key")
+      return new Response(JSON.stringify({ key: keys.public_key }), { headers: { ...cors, "Content-Type": "application/json" } });
+    if (req.method !== "POST") return new Response("nope", { status: 405, headers: cors });
+
+    const { id } = await req.json();
+    // genau einmal: nur wenn noch nicht verschickt
+    const { data: n } = await sb.from("notifications").update({ pushed_at: new Date().toISOString() })
+      .eq("id", id).is("pushed_at", null).select("id,user_id,actor,type,data").maybeSingle();
+    if (!n || n.actor === n.user_id) return new Response("skip", { headers: cors });
+
+    const { data: pref } = await sb.from("push_prefs").select("enabled,types,lang").eq("user_id", n.user_id).maybeSingle();
+    if (!pref || !pref.enabled || !(pref.types || []).includes(cat(n.type))) return new Response("off", { headers: cors });
+    const { data: subs } = await sb.from("push_subscriptions").select("endpoint,p256dh,auth").eq("user_id", n.user_id);
+    if (!subs || !subs.length) return new Response("nosub", { headers: cors });
+
+    const { data: p } = await sb.from("profiles").select("username").eq("id", n.actor).maybeSingle();
+    const t = text(n, (p && p.username) || "Jemand", pref.lang === "en");
+    if (!t) return new Response("type", { headers: cors });
+
+    webpush.setVapidDetails("mailto:venuetrackerapp@gmx.de", keys.public_key, keys.private_key);
+    const payload = JSON.stringify({ title: "Venue Tracker", body: t.body, url: t.url, tag: n.type + "-" + n.id });
+    let sent = 0;
+    for (const s of subs) {
+      try {
+        await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload, { TTL: 86400 });
+        sent++;
+      } catch (e: any) {
+        if (e && (e.statusCode === 404 || e.statusCode === 410)) await sb.from("push_subscriptions").delete().eq("endpoint", s.endpoint);
+        else console.error("push", e && e.statusCode, e && e.body);
+      }
+    }
+    return new Response(JSON.stringify({ sent }), { headers: { ...cors, "Content-Type": "application/json" } });
+  } catch (e) {
+    console.error(e);
+    return new Response("error", { status: 500, headers: cors });
+  }
+});

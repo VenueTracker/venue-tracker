@@ -1320,6 +1320,7 @@ document.addEventListener("click",async e=>{
   else if(act==="prodDel"){deleteProduction(b.dataset.p)}
   else if(act==="changeName"){openNameSheet(false)}
   else if(act==="changelog"){openChangelog()}
+  else if(act==="openFeedTab"){closeSheet();setTab("friends")}
   else if(act==="openFriends"){openFriends()}
   else if(act==="shareInvite"){shareInvite()}
   else if(act==="inviteQR"){showInviteQR()}
@@ -2228,11 +2229,14 @@ document.addEventListener("click",async e=>{
 
 /* ---------- Einstellungen ---------- */
 $("#settingsBtn").onclick=()=>{
+  setTimeout(()=>{if(typeof renderPushBox==="function")renderPushBox()},0);
   openSheet("Einstellungen",`
     <div class="cityhead">Angemeldet als <b>${esc(getUsername()||"–")}</b> · ${esc(state.user&&state.user.email||"")}</div>
     <div class="secttl">Darstellung</div>
     <div class="langrow"><span>Sprache</span><div class="seg" id="langSeg"><button type="button" data-lang="de" class="${LANG==="de"?"on":""}" data-noi18n>Deutsch</button><button type="button" data-lang="en" class="${LANG==="en"?"on":""}" data-noi18n>English</button></div></div>
     <div class="langrow"><span>Tourroute auf der Karte</span><div class="seg" id="routeSeg"><button type="button" data-route="on" class="${showRoute()?"on":""}">An</button><button type="button" data-route="off" class="${showRoute()?"":"on"}">Aus</button></div></div>
+    <div class="secttl">Mitteilungen aufs Handy</div>
+    <div id="pushBox"></div>
     <div class="secttl">Hilfe</div>
     <div class="formbtns" style="margin:0 0 6px"><button class="btn v" data-act="openHelp">${ic("inbox")} Anleitung</button><button class="btn" data-act="openOnboard">Einführung ansehen</button></div>
     <div class="formbtns" style="margin:0 0 6px"><button class="btn" data-act="changelog">Was ist neu · Version ${APP_VERSION}</button></div>
@@ -2441,8 +2445,9 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if
 document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle("on",b.dataset.lang===LANG));
 
 /* ---------- Version & Neuigkeiten ---------- */
-const APP_VERSION="0.10.12";
+const APP_VERSION="0.10.13";
 const CHANGELOG=[
+ {v:"0.10.13",d:"22.12.2026",items:["Mitteilungen aufs Handy: in den Einstellungen an- und ausschalten und auswählen, wofür (Freundschaftsanfragen, eingetragen, Freund in deiner Stadt, alles andere)"]},
  {v:"0.10.12",d:"22.12.2026",items:["Offline-Hinweis: ohne Netz siehst du oben, dass deine Einträge gespeichert werden, sobald du wieder online bist"]},
  {v:"0.10.11",d:"22.12.2026",items:["Handy: große Fenster bleiben unter der Statusleiste und über der Reiter-Leiste"]},
  {v:"0.10.10",d:"22.12.2026",items:["Scrollbalken in Lila passend zum Design"]},
@@ -3042,6 +3047,8 @@ function noteHtml(n,i){
     txt+=`<small class="nsub">${d.date?fmtDate(d.date):""}${d.production?` · ${esc(d.production)}`:""}</small>`}
   else if(n.type==="friend_request"){txt=`${who} möchte mit dir befreundet sein.`;btn=`<button class="btn sm v" data-act="openFriends">Ansehen</button>`}
   else if(n.type==="friend_accepted"){txt=`${who} hat deine Freundschaftsanfrage angenommen.`}
+  else if(n.type==="nearby"){txt=`${who} ist gerade auch in <b>${esc(d.city||"?")}</b> – ${esc(d.venue_name||"")}.`;btn=`<button class="btn sm" data-act="openFeedTab">Ansehen</button>`;
+    txt+=`<small class="nsub">${d.date?fmtDate(d.date):""}${d.production?` · ${esc(d.production)}`:""}</small>`}
   else if(n.type==="achievement_like"){const def=typeof ACH_DEFS!=="undefined"&&ACH_DEFS.find(x=>x.k===d.k);
     txt=`${who} gefällt deine Errungenschaft <b>${def?esc(achName(def)):"?"}</b>${def&&(def.steps.length>1||def.label)?` · ${esc(achTier((d.lvl||1)-1,def))}`:""} ${ic("thumbup")}`}
   else if(n.type==="achievement"){txt=typeof achNoteHtml==="function"?achNoteHtml(d):"Neue Errungenschaft"}
@@ -3087,6 +3094,7 @@ async function onSession(session){
     const first=!state.user||state.user.id!==session.user.id;
     state.user=session.user;$("#auth").classList.remove("on");renderUname();
     if(first){state.places=[];state.venues=[];loadAll();ensureUsername();loadFriends().then(handleInvite);loadNotes();loadMyProfile();maybeOnboard();if(typeof maybeWhatsNew==="function")maybeWhatsNew();if(typeof maybePlusInfo==="function")maybePlusInfo();if(typeof maybeAdminMsg==="function")maybeAdminMsg();if(typeof maybeRecapPopup==="function")maybeRecapPopup();maybeMovedWelcome();maybeVenueHint();maybeNameHint()}
+    if(first&&typeof maybePushAsk==="function")maybePushAsk();
   }else{state.user=null;renderUname();renderAuth();
     if(lsGet("vt-invite",null)&&!inviter)resolvePendingInvite().then(i=>{if(i&&!state.user){authMode="signup";renderAuth()}});}
 }

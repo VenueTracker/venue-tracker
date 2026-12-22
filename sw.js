@@ -1,6 +1,6 @@
 // Venue Tracker – Offline-Unterstützung
-const V="vt-v236";
-const CORE=["./","./index.html","./style.css","./app.js","./gazetteer.js","./namefilter.js","./icons.js","./aliases.js","./i18n.js","./recap.js","./qr.js","./achievements.js","./whatsnew.js","./starter.js","./tourshare.js","./dupes.js","./admin.js","./planimport.js","./crew.js","./fonts/dmsans-var.woff","./fonts/fraunces-600.woff2","./config.js","./manifest.webmanifest","./icons/icon-192.png","./icons/icon-512.png"];
+const V="vt-v237";
+const CORE=["./","./index.html","./style.css","./app.js","./gazetteer.js","./namefilter.js","./icons.js","./aliases.js","./i18n.js","./recap.js","./qr.js","./achievements.js","./whatsnew.js","./starter.js","./tourshare.js","./dupes.js","./admin.js","./planimport.js","./crew.js","./push.js","./fonts/dmsans-var.woff","./fonts/fraunces-600.woff2","./config.js","./manifest.webmanifest","./icons/icon-192.png","./icons/icon-512.png"];
 // Fremd-Bibliotheken und Weltkarte ändern sich nicht: eigener Cache, der bei App-Updates erhalten bleibt (spart ~1 MB pro Update)
 const CORE_URLS=new Set(CORE.map(p=>new URL(p,self.location).href));
 const LIB="vt-lib-1";
@@ -53,3 +53,13 @@ function appFetch(e,same){
       return r})
     .catch(()=>caches.match(e.request).then(h=>h||caches.match("./index.html")));
 }
+
+// Push-Mitteilungen: anzeigen und beim Antippen die App an der passenden Stelle öffnen
+self.addEventListener("push",e=>{let d={};try{d=e.data?e.data.json():{}}catch(_){d={body:e.data&&e.data.text()}}
+  e.waitUntil(self.registration.showNotification(d.title||"Venue Tracker",{body:d.body||"",tag:d.tag,data:{url:d.url||"./"},icon:"./icons/icon-192.png",badge:"./icons/icon-192.png"}))});
+self.addEventListener("notificationclick",e=>{e.notification.close();const url=(e.notification.data&&e.notification.data.url)||"./";
+  const open=(new URL(url,self.location).searchParams.get("open"))||"";
+  e.waitUntil(self.clients.matchAll({type:"window",includeUncontrolled:true}).then(cs=>{
+    const c=cs.find(x=>new URL(x.url).origin===self.location.origin);
+    if(c){c.postMessage({type:"vt-open",open});return c.focus()}
+    return self.clients.openWindow(url)}))});
