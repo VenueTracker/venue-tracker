@@ -993,3 +993,13 @@ nav.tabs button.req b::after{content:"";position:absolute;top:-2px;right:-6px;wi
 .imptour{display:flex;gap:10px;align-items:flex-start;background:rgba(143,91,255,.12);border:1px solid rgba(143,91,255,.35);border-radius:12px;padding:10px 12px;margin:0 0 10px;font-size:14px;line-height:1.4}
 .imptour .ic{flex:none;margin-top:2px;color:#c9a6ff}
 .imphave{color:#7ddc9a;font-weight:700}
+
+/* Reiter unten: ovale „Pille“ hinter dem aktiven Reiter, gleitet beim Wechseln / Wischen */
+nav.tabs{padding:6px 8px calc(6px + var(--safe-bottom))}
+nav.tabs button{position:relative;z-index:1;padding:7px 4px;justify-content:center;border-radius:999px;-webkit-tap-highlight-color:transparent;transition:color .2s}
+nav.tabs .tabpill{position:absolute;z-index:0;top:6px;left:0;height:0;width:0;border-radius:999px;pointer-events:none;
+  background:linear-gradient(180deg,rgba(143,91,255,.30),rgba(143,91,255,.18));border:1px solid rgba(181,140,255,.45);
+  box-shadow:0 0 18px rgba(143,91,255,.28),inset 0 1px 0 rgba(255,255,255,.08);
+  transition:transform .42s cubic-bezier(.22,1.25,.36,1),width .42s cubic-bezier(.22,1.25,.36,1),height .3s ease;will-change:transform}
+nav.tabs.dragging .tabpill{transition:none}
+nav.tabs.dragging button.hover{color:#fff}

@@ -326,7 +326,42 @@ function exportData(){
 let tab="map";
 if(!SHOW_PLACES){const b=document.querySelector('nav.tabs [data-tab="places"]');if(b)b.hidden=true;$("#fab").classList.add("venue")}
 document.querySelectorAll("nav.tabs button").forEach(b=>b.onclick=()=>setTab(b.dataset.tab));
-function setTab(t){tab=t;document.querySelectorAll("nav.tabs button").forEach(b=>b.classList.toggle("active",b.dataset.tab===t));
+/* Pille positionieren + „Tap, Pill, Glide“: antippen springt, mit dem Finger über die Leiste ziehen lässt die Pille mitgleiten */
+function tabPill(){
+  const nav=document.querySelector("nav.tabs");if(!nav)return null;
+  let p=nav.querySelector(".tabpill");if(!p){p=document.createElement("span");p.className="tabpill";nav.prepend(p)}
+  return {nav,p,btns:[...nav.querySelectorAll("button")].filter(b=>!b.hidden&&b.offsetParent!==null)};
+}
+function placePill(target,instant){
+  const t=tabPill();if(!t)return;const b=target||t.nav.querySelector("button.active");if(!b)return;
+  const nr=t.nav.getBoundingClientRect(),br=b.getBoundingClientRect();
+  if(instant)t.p.style.transition="none";
+  t.p.style.width=(br.width-8)+"px";t.p.style.height=br.height+"px";t.p.style.top=(br.top-nr.top)+"px";
+  t.p.style.transform=`translateX(${br.left-nr.left+4}px)`;
+  if(instant){void t.p.offsetWidth;t.p.style.transition=""}
+}
+(function(){
+  const nav=document.querySelector("nav.tabs");if(!nav)return;
+  let drag=null,suppress=false;
+  const under=x=>{const t=tabPill();return t.btns.find(b=>{const r=b.getBoundingClientRect();return x>=r.left&&x<=r.right})||null};
+  nav.addEventListener("pointerdown",e=>{if(e.button)return;drag={x:e.clientX,moved:false,id:e.pointerId}});
+  nav.addEventListener("pointermove",e=>{if(!drag||e.pointerId!==drag.id)return;
+    if(!drag.moved&&Math.abs(e.clientX-drag.x)<8)return;
+    if(!drag.moved){drag.moved=true;nav.classList.add("dragging");try{nav.setPointerCapture(e.pointerId)}catch(_){}}
+    const t=tabPill();const nr=nav.getBoundingClientRect();const w=parseFloat(t.p.style.width)||0;
+    const x=Math.max(nr.left+8,Math.min(nr.right-8-w,e.clientX-w/2));t.p.style.transform=`translateX(${x-nr.left}px)`;
+    const h=under(e.clientX);t.btns.forEach(b=>b.classList.toggle("hover",b===h))});
+  const end=e=>{if(!drag)return;const d=drag;drag=null;if(!d.moved)return;
+    nav.classList.remove("dragging");const h=under(e.clientX);tabPill().btns.forEach(b=>b.classList.remove("hover"));
+    suppress=true;setTimeout(()=>suppress=false,350);
+    if(h&&h.dataset.tab!==tab){setTab(h.dataset.tab)}else placePill()};
+  nav.addEventListener("pointerup",end);nav.addEventListener("pointercancel",e=>{if(drag&&drag.moved){drag=null;nav.classList.remove("dragging");placePill()}else drag=null});
+  nav.addEventListener("click",e=>{if(suppress){e.stopPropagation();e.preventDefault()}},true);
+  addEventListener("resize",()=>placePill(null,true));
+  if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>placePill(null,true));
+  setTimeout(()=>placePill(null,true),50);
+})();
+function setTab(t){tab=t;document.querySelectorAll("nav.tabs button").forEach(b=>b.classList.toggle("active",b.dataset.tab===t));placePill();
   document.querySelectorAll(".view").forEach(v=>v.classList.toggle("active",v.id==="view-"+t));
   $("#fab").classList.toggle("venue",!SHOW_PLACES||t==="venues");
   if(t==="map"&&map)setTimeout(()=>map.invalidateSize(),30);
@@ -2355,8 +2390,9 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if
 document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle("on",b.dataset.lang===LANG));
 
 /* ---------- Version & Neuigkeiten ---------- */
-const APP_VERSION="0.9.96";
+const APP_VERSION="0.9.97";
 const CHANGELOG=[
+ {v:"0.9.97",d:"22.12.2026",items:["Neue Leiste unten: der aktive Reiter sitzt in einer Pille, die beim Wechseln gleitet – oder mit dem Finger über die Leiste wischen"]},
  {v:"0.9.96",d:"21.12.2026",items:["Der Hinweis „Willkommen auf venuetracker.de“ erscheint nur noch ein einziges Mal"]},
  {v:"0.9.95",d:"18.12.2026",items:["Keine doppelten Benachrichtigungen mehr: Errungenschaften nur einmal (auch mit Handy + PC), mehrtägige Einsätze nur eine Meldung, alte Doppelte werden zusammengefasst"]},
  {v:"0.9.94",d:"18.12.2026",items:["Schnellerer Start: Kollegen-Venues werden nur noch geladen, wenn sie neu sind oder sich geändert haben"]},
