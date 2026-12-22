@@ -1064,3 +1064,5 @@ header .uname{padding:0}
 .netbar.ok{background:rgba(16,52,34,.96);color:#8ff0b4;border-color:rgba(110,220,150,.45)}
 .netbar svg{flex:none;width:17px;height:17px}
 .netbar small{display:block;font-weight:500;opacity:.85;font-size:12px}
+/* der kleine Status-Text in der Kopfzeile ist durch den Offline-Hinweis ersetzt */
+header .status{display:none}
