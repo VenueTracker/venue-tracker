@@ -1024,3 +1024,4 @@ nav.tabs.dragging button.hover{color:#fff}
 .scrim{display:block;opacity:0;visibility:hidden;transition:opacity .28s ease,visibility 0s linear .28s}
 .scrim.on{opacity:1;visibility:visible;transition:opacity .28s ease,visibility 0s}
 nav.tabs{-webkit-backdrop-filter:none;backdrop-filter:none;background:rgba(11,19,28,.97)}
+.scrim{pointer-events:none}.scrim.on{pointer-events:auto}
