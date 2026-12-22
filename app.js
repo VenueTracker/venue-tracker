@@ -814,7 +814,8 @@ function closeSheet(){const sh=$("#sheet");$("#fab").classList.remove("open");
   if(sh.classList.contains("on")&&!sh._closing&&sheetMotion()){
     const r=sh.getBoundingClientRect(),o=sh._origin||{x:r.left+r.width/2,y:r.top+r.height/2};
     sh.style.transformOrigin=`${o.x-r.left}px ${o.y-r.top}px`;sh._closing=true;
-    sheetFx(sh,[{transform:"none",opacity:1},{transform:"scale(.7)",opacity:0}],{duration:200,easing:"cubic-bezier(.4,0,1,1)"},()=>{if(sh._closing){sh._closing=false;sh.classList.remove("on")}});
+    // kurz und leicht: nur wenig schrumpfen, schnell ausblenden, sanft auslaufend (kein abruptes Ende)
+    sheetFx(sh,[{transform:"none",opacity:1},{transform:"scale(.92)",opacity:0}],{duration:170,easing:"cubic-bezier(.3,0,.2,1)"},()=>{if(sh._closing){sh._closing=false;sh.classList.remove("on")}});
   }else if(!sh._closing)sh.classList.remove("on");
   $("#scrim").classList.remove("on");currentCity=null;sheetMode=null;sheetBack=[]}
 let _fabOpen=false;
@@ -2418,8 +2419,9 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if
 document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle("on",b.dataset.lang===LANG));
 
 /* ---------- Version & Neuigkeiten ---------- */
-const APP_VERSION="0.10.3";
+const APP_VERSION="0.10.4";
 const CHANGELOG=[
+ {v:"0.10.4",d:"22.12.2026",items:["Fenster schließen jetzt flüssig"]},
  {v:"0.10.3",d:"22.12.2026",items:["Feedback-Knopf und Legende links unten überlappen nicht mehr"]},
  {v:"0.10.2",d:"22.12.2026",items:["Fenster blitzen beim Schließen nicht mehr kurz auf"]},
  {v:"0.10.1",d:"22.12.2026",items:["Fenster öffnen und schließen jetzt deutlich weicher"]},

@@ -1027,3 +1027,6 @@ nav.tabs{-webkit-backdrop-filter:none;backdrop-filter:none;background:rgba(11,19
 .scrim{pointer-events:none}.scrim.on{pointer-events:auto}
 /* Feedback-Knopf über der Legende (beide links unten), mit Abstand */
 .fbbtn{bottom:calc(124px + var(--safe-bottom))}
+/* Schließen flüssiger: Abdunkeln schneller und auf eigener Grafikebene */
+.scrim{will-change:opacity;transition:opacity .18s ease,visibility 0s linear .18s}
+.scrim.on{transition:opacity .25s ease,visibility 0s}
