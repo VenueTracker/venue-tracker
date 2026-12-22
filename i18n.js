@@ -240,6 +240,7 @@ const ONBOARD_EN=[
  {i:"camera",t:"Almost done!",d:"Quickly fill in your <b>profile</b> – picture, trade and qualifications. The full guide is always available in the settings."}
 ];
 const CHANGELOG_EN={
+ "1.0.0":["New window design: all windows now float as a card in the middle and grow out of the button you tapped"],
  "0.9.99":["The “+” menu now opens out of the plus button and shrinks back into it"],
  "0.9.98":["Map legend no longer hidden behind the bar"],
  "0.9.97":["New bottom bar: the active tab sits in a pill that glides when you switch – or swipe your finger along the bar"],

@@ -369,7 +369,7 @@ function setTab(t){tab=t;document.querySelectorAll("nav.tabs button").forEach(b=
   if(t==="buddies")renderBuddies();
   if(t==="venues"&&venuesDirty)renderVenues();
   if(typeof tipsForTab==="function")tipsForTab(t);if(typeof renderStarter==="function")renderStarter()}
-$("#fab").onclick=()=>{ if($("#sheet").dataset.fab&&$("#sheet").classList.contains("on")){closeSheet();return} openFromFab(()=>{ if(!SHOW_PLACES||tab==="venues")openAddMenu(); else openPlaceForm(); }); };
+$("#fab").onclick=()=>{ if($("#fab").classList.contains("open")&&$("#sheet").classList.contains("on")){closeSheet();return} openFromFab(()=>{ if(!SHOW_PLACES||tab==="venues")openAddMenu(); else openPlaceForm(); }); };
 
 
 /* ---------- Karte (Leaflet + OpenStreetMap/CARTO) ---------- */
@@ -792,29 +792,35 @@ function renderLegend(){
 
 /* ---------- Sheet ---------- */
 let sheetMode=null;
-function openSheet(title,html,mode){sheetMode=mode||"form";const sh=$("#sheet");if(sh._fx){sh._fx.cancel();sh._fx=null;if(!_fabOpen){sh.style.transition="";sh.style.transformOrigin=""}}if(!_fabOpen&&sh.dataset.fab){delete sh.dataset.fab;$("#fab").classList.remove("open")}
-  $("#sheetTitle").textContent=title;$("#sheetBody").innerHTML=html;sh.classList.add("on");$("#scrim").classList.add("on");$("#sheetBody").scrollTop=0}
-function closeSheet(){const sh=$("#sheet");
-  if(sh.dataset.fab&&sh.classList.contains("on")&&sh.animate&&!matchMedia("(prefers-reduced-motion: reduce)").matches){ // zurück ins + schrumpfen
-    delete sh.dataset.fab;$("#fab").classList.remove("open");const o=fabOrigin(sh);sh.style.transformOrigin=o;sh.style.transition="none";
-    const fx=sh.animate([{transform:"none",opacity:1},{transform:"scale(.06)",opacity:0}],{duration:240,easing:"cubic-bezier(.4,0,.8,.4)"});sh._fx=fx;
-    const done=()=>{if(sh._fx!==fx)return;sh._fx=null;try{fx.cancel()}catch(_){}sh.classList.remove("on");setTimeout(()=>{sh.style.transition="";sh.style.transformOrigin=""},30)};
-    fx.onfinish=done;setTimeout(done,320)}  // Sicherheitsnetz: falls die Animation nicht läuft (App im Hintergrund), trotzdem schließen
-  else{delete sh.dataset.fab;$("#fab").classList.remove("open");sh.classList.remove("on")}
-  $("#scrim").classList.remove("on");currentCity=null;sheetMode=null;sheetBack=[]}
-/* „Origin-aware“: das Menü vom + aufklappen lassen */
-let _fabOpen=false;
-function fabOrigin(sh){const f=$("#fab").getBoundingClientRect(),r=sh.getBoundingClientRect();return `${f.left+f.width/2-r.left}px ${f.top+f.height/2-r.top}px`}
-function openFromFab(fn){
-  const sh=$("#sheet");if(!sh.animate||matchMedia("(prefers-reduced-motion: reduce)").matches){fn();return}
-  if(sh._fx){sh._fx.cancel();sh._fx=null}
-  sh.style.transition="none";_fabOpen=true;try{fn()}finally{_fabOpen=false}
-  sh.dataset.fab="1";$("#fab").classList.add("open");
-  sh.style.transformOrigin=fabOrigin(sh);
-  const fx=sh.animate([{transform:"scale(.06)",opacity:0,borderRadius:"40px"},{transform:"scale(1.015)",opacity:1,offset:.75},{transform:"none",opacity:1}],{duration:380,easing:"cubic-bezier(.2,.8,.25,1)"});sh._fx=fx;
-  const done=()=>{if(sh._fx!==fx)return;sh._fx=null;try{fx.cancel()}catch(_){}sh.style.transition="";sh.style.transformOrigin=""};
-  fx.onfinish=done;setTimeout(done,450);
+/* Fenster: schwebende Karte in der Mitte, „origin-aware“ – wächst aus dem Knopf, der sie geöffnet hat, und schrumpft dorthin zurück */
+let _tapAt={x:innerWidth/2,y:innerHeight/2,t:0};
+document.addEventListener("pointerdown",e=>{_tapAt={x:e.clientX,y:e.clientY,t:Date.now()}},true);
+const sheetMotion=()=>!!document.body.animate&&!matchMedia("(prefers-reduced-motion: reduce)").matches;
+function sheetFx(sh,frames,opt,onDone){if(sh._fx){const o=sh._fx;sh._fx=null;try{o.cancel()}catch(_){}}
+  sh.style.transition="none";const fx=sh.animate(frames,opt);sh._fx=fx;
+  const done=()=>{if(sh._fx!==fx)return;sh._fx=null;try{fx.cancel()}catch(_){}if(onDone)onDone();requestAnimationFrame(()=>{if(!sh._fx){sh.style.transition="";sh.style.transformOrigin=""}})};
+  fx.onfinish=done;setTimeout(done,(opt.duration||300)+120)} // Sicherheitsnetz, falls die Animation nicht läuft (App im Hintergrund)
+function openSheet(title,html,mode){sheetMode=mode||"form";const sh=$("#sheet");const was=sh.classList.contains("on")&&!sh._closing;
+  sh._closing=false;if(!_fabOpen)$("#fab").classList.remove("open");
+  $("#sheetTitle").textContent=title;$("#sheetBody").innerHTML=html;sh.classList.add("on");$("#scrim").classList.add("on");$("#sheetBody").scrollTop=0;
+  if(was||!sheetMotion())return;
+  const fresh=Date.now()-_tapAt.t<900;const r=sh.getBoundingClientRect();
+  const ox=fresh?_tapAt.x:r.left+r.width/2,oy=fresh?_tapAt.y:r.top+r.height/2;sh._origin={x:ox,y:oy};
+  sh.style.transformOrigin=`${ox-r.left}px ${oy-r.top}px`;
+  sheetFx(sh,[{transform:"scale(.06)",opacity:0},{transform:"scale(1.012)",opacity:1,offset:.72},{transform:"none",opacity:1}],{duration:360,easing:"cubic-bezier(.2,.8,.25,1)"});
 }
+function closeSheet(){const sh=$("#sheet");$("#fab").classList.remove("open");
+  if(sh.classList.contains("on")&&!sh._closing&&sheetMotion()){
+    const r=sh.getBoundingClientRect(),o=sh._origin||{x:r.left+r.width/2,y:r.top+r.height/2};
+    sh.style.transformOrigin=`${o.x-r.left}px ${o.y-r.top}px`;sh._closing=true;
+    sheetFx(sh,[{transform:"none",opacity:1},{transform:"scale(.06)",opacity:0}],{duration:220,easing:"cubic-bezier(.4,0,.8,.4)"},()=>{if(sh._closing){sh._closing=false;sh.classList.remove("on")}});
+  }else if(!sh._closing)sh.classList.remove("on");
+  $("#scrim").classList.remove("on");currentCity=null;sheetMode=null;sheetBack=[]}
+let _fabOpen=false;
+function openFromFab(fn){_fabOpen=true;try{fn()}finally{_fabOpen=false}$("#fab").classList.add("open")}
+/* Tastatur auf dem Handy: Fenster im sichtbaren Bereich über der Tastatur zentrieren */
+if(window.visualViewport){const vv=visualViewport;const fit=()=>{const sh=$("#sheet");if(!sh)return;const kb=Math.max(0,innerHeight-vv.height-vv.offsetTop);
+  sh.style.bottom=kb>80?kb+"px":"";sh.style.top=kb>80?vv.offsetTop+"px":""};vv.addEventListener("resize",fit);vv.addEventListener("scroll",fit)}
 /* Zurück-Stapel: Freundesliste → Profil eines Freundes → ✕ führt zurück zur Liste */
 let sheetBack=[];
 $("#sheetClose").onclick=()=>{if(sheetBack.length&&sheetMode==="profile"){const fn=sheetBack.pop();const keep=sheetBack;fn();sheetBack=keep}else closeSheet()};
@@ -2411,8 +2417,9 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if
 document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle("on",b.dataset.lang===LANG));
 
 /* ---------- Version & Neuigkeiten ---------- */
-const APP_VERSION="0.9.99";
+const APP_VERSION="1.0.0";
 const CHANGELOG=[
+ {v:"1.0.0",d:"22.12.2026",items:["Neues Fenster-Design: alle Fenster schweben jetzt als Karte in der Mitte und wachsen aus dem Knopf, den du angetippt hast"]},
  {v:"0.9.99",d:"22.12.2026",items:["Das „+“-Menü klappt jetzt direkt aus dem Plus auf und verschwindet wieder darin"]},
  {v:"0.9.98",d:"22.12.2026",items:["Legende auf der Karte nicht mehr von der Leiste verdeckt"]},
  {v:"0.9.97",d:"22.12.2026",items:["Neue Leiste unten: der aktive Reiter sitzt in einer Pille, die beim Wechseln gleitet – oder mit dem Finger über die Leiste wischen"]},
