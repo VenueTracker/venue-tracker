@@ -240,6 +240,7 @@ const ONBOARD_EN=[
  {i:"camera",t:"Almost done!",d:"Quickly fill in your <b>profile</b> – picture, trade and qualifications. The full guide is always available in the settings."}
 ];
 const CHANGELOG_EN={
+ "0.10.16":["Smooth transitions when switching tabs at the bottom"],
  "0.10.15":["New switches for tour route and notifications"],
  "0.10.14":["Notifications: settings load reliably"],
  "0.10.13":["Notifications on your phone: turn them on/off in the settings and choose what for (friend requests, added to a show, friend in your city, everything else)"],

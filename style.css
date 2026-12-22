@@ -1089,3 +1089,5 @@ header .status{display:none}
 @keyframes tglsq{0%{transform:scaleX(1)}35%{transform:scaleX(1.35) scaleY(.82)}70%{transform:scaleX(.92) scaleY(1.06)}100%{transform:none}}
 .tgl:disabled{opacity:.7;cursor:default}
 .langrow .tgl{margin-left:auto}
+/* Reiterwechsel: der alte Reiter bleibt während des Rausgleitens sichtbar, ohne Tipps abzufangen */
+.view.leaving{display:block;pointer-events:none;z-index:1}

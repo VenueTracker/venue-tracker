@@ -379,14 +379,30 @@ function placePill(target,instant){
   if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>placePill(null,true));
   setTimeout(()=>placePill(null,true),50);
 })();
-function setTab(t){tab=t;document.querySelectorAll("nav.tabs button").forEach(b=>b.classList.toggle("active",b.dataset.tab===t));placePill();
+function setTab(t){const prev=tab;tab=t;document.querySelectorAll("nav.tabs button").forEach(b=>b.classList.toggle("active",b.dataset.tab===t));placePill();
+  const vOld=document.getElementById("view-"+prev),vNew=document.getElementById("view-"+t);
   document.querySelectorAll(".view").forEach(v=>v.classList.toggle("active",v.id==="view-"+t));
+  tabSlide(prev,t,vOld,vNew);
   $("#fab").classList.toggle("venue",!SHOW_PLACES||t==="venues");
   if(t==="map"&&map)setTimeout(()=>map.invalidateSize(),30);
   if(t==="friends")loadFeed();
   if(t==="buddies")renderBuddies();
   if(t==="venues"&&venuesDirty)renderVenues();
   if(typeof tipsForTab==="function")tipsForTab(t);if(typeof renderStarter==="function")renderStarter()}
+/* Reiterwechsel: alter Inhalt gleitet in Richtung der Pille raus, neuer kommt von der anderen Seite rein */
+function tabSlide(prev,t,vOld,vNew){
+  if(!vNew||!vOld||vOld===vNew||!vNew.animate||matchMedia("(prefers-reduced-motion: reduce)").matches)return;
+  const order=[...document.querySelectorAll("nav.tabs button")].filter(b=>!b.hidden).map(b=>b.dataset.tab);
+  const dir=order.indexOf(t)>order.indexOf(prev)?1:-1,dx=Math.min(56,innerWidth*.12);
+  const ease="cubic-bezier(.22,1,.36,1)";
+  if(vOld._fx){try{vOld._fx.cancel()}catch(_){}}if(vNew._fx){try{vNew._fx.cancel()}catch(_){}vNew._fx=null}vNew.classList.remove("leaving"); // schnell hin und zurück: nichts hängen lassen
+  vOld.classList.add("leaving");
+  const out=vOld.animate([{transform:"none",opacity:1},{transform:`translateX(${-dir*dx}px)`,opacity:0}],{duration:200,easing:"cubic-bezier(.4,0,1,1)",fill:"forwards"});vOld._fx=out;
+  const inn=vNew.animate([{transform:`translateX(${dir*dx}px)`,opacity:0},{transform:"none",opacity:1}],{duration:320,easing:ease});vNew._fx=inn;
+  const done=()=>{if(vOld._fx!==out)return;vOld._fx=null;vOld.classList.remove("leaving");try{out.cancel()}catch(_){}};
+  out.onfinish=done;setTimeout(done,320); // Sicherheitsnetz
+  inn.onfinish=()=>{if(vNew._fx===inn)vNew._fx=null;if(t==="map"&&typeof map!=="undefined"&&map)map.invalidateSize()};
+}
 $("#fab").onclick=()=>{ if($("#fab").classList.contains("open")&&$("#sheet").classList.contains("on")){closeSheet();return} openFromFab(()=>{ if(!SHOW_PLACES||tab==="venues")openAddMenu(); else openPlaceForm(); }); };
 
 
@@ -2448,8 +2464,9 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if
 document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle("on",b.dataset.lang===LANG));
 
 /* ---------- Version & Neuigkeiten ---------- */
-const APP_VERSION="0.10.15";
+const APP_VERSION="0.10.16";
 const CHANGELOG=[
+ {v:"0.10.16",d:"22.12.2026",items:["Weiche Übergänge beim Wechsel zwischen den Reitern unten"]},
  {v:"0.10.15",d:"22.12.2026",items:["Neue Schalter für Tourroute und Mitteilungen"]},
  {v:"0.10.14",d:"22.12.2026",items:["Mitteilungen: Einstellungen laden zuverlässig"]},
  {v:"0.10.13",d:"22.12.2026",items:["Mitteilungen aufs Handy: in den Einstellungen an- und ausschalten und auswählen, wofür (Freundschaftsanfragen, eingetragen, Freund in deiner Stadt, alles andere)"]},
