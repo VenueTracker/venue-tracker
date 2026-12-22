@@ -1030,3 +1030,6 @@ nav.tabs{-webkit-backdrop-filter:none;backdrop-filter:none;background:rgba(11,19
 /* Schließen flüssiger: Abdunkeln schneller und auf eigener Grafikebene */
 .scrim{will-change:opacity;transition:opacity .18s ease,visibility 0s linear .18s}
 .scrim.on{transition:opacity .25s ease,visibility 0s}
+/* iPhone (Homescreen-App): Kopfzeile etwas tiefer, raus aus dem Unschärfe-Streifen von iOS unter der Statusleiste.
+   min(): nur bei Geräten mit Statusleisten-Abstand, am PC bleibt alles wie es ist */
+header{padding-top:calc(12px + var(--safe-top) + min(var(--safe-top),20px))}

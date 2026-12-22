@@ -2421,8 +2421,9 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if
 document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle("on",b.dataset.lang===LANG));
 
 /* ---------- Version & Neuigkeiten ---------- */
-const APP_VERSION="0.10.5";
+const APP_VERSION="0.10.6";
 const CHANGELOG=[
+ {v:"0.10.6",d:"22.12.2026",items:["iPhone: Kopfzeile sitzt etwas tiefer und ist nicht mehr unter dem Unschärfe-Streifen von iOS"]},
  {v:"0.10.5",d:"22.12.2026",items:["Fenster tauchen nach dem Schließen nicht mehr kurz als Schatten auf"]},
  {v:"0.10.4",d:"22.12.2026",items:["Fenster schließen jetzt flüssig"]},
  {v:"0.10.3",d:"22.12.2026",items:["Feedback-Knopf und Legende links unten überlappen nicht mehr"]},
