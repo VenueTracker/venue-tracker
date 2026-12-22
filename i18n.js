@@ -240,6 +240,7 @@ const ONBOARD_EN=[
  {i:"camera",t:"Almost done!",d:"Quickly fill in your <b>profile</b> – picture, trade and qualifications. The full guide is always available in the settings."}
 ];
 const CHANGELOG_EN={
+ "0.10.3":["Feedback button and legend no longer overlap at the bottom left"],
  "0.10.2":["Windows no longer flash briefly when closing"],
  "0.10.1":["Windows now open and close much more smoothly"],
  "0.10.0":["New window design: all windows now float as a card in the middle and grow out of the button you tapped"],

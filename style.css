@@ -1025,3 +1025,5 @@ nav.tabs.dragging button.hover{color:#fff}
 .scrim.on{opacity:1;visibility:visible;transition:opacity .28s ease,visibility 0s}
 nav.tabs{-webkit-backdrop-filter:none;backdrop-filter:none;background:rgba(11,19,28,.97)}
 .scrim{pointer-events:none}.scrim.on{pointer-events:auto}
+/* Feedback-Knopf über der Legende (beide links unten), mit Abstand */
+.fbbtn{bottom:calc(124px + var(--safe-bottom))}

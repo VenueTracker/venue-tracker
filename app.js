@@ -2418,8 +2418,9 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if
 document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle("on",b.dataset.lang===LANG));
 
 /* ---------- Version & Neuigkeiten ---------- */
-const APP_VERSION="0.10.2";
+const APP_VERSION="0.10.3";
 const CHANGELOG=[
+ {v:"0.10.3",d:"22.12.2026",items:["Feedback-Knopf und Legende links unten überlappen nicht mehr"]},
  {v:"0.10.2",d:"22.12.2026",items:["Fenster blitzen beim Schließen nicht mehr kurz auf"]},
  {v:"0.10.1",d:"22.12.2026",items:["Fenster öffnen und schließen jetzt deutlich weicher"]},
  {v:"0.10.0",d:"22.12.2026",items:["Neues Fenster-Design: alle Fenster schweben jetzt als Karte in der Mitte und wachsen aus dem Knopf, den du angetippt hast"]},
