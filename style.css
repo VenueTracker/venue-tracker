@@ -1033,14 +1033,11 @@ nav.tabs{-webkit-backdrop-filter:none;backdrop-filter:none;background:rgba(11,19
 /* iPhone (Homescreen-App): Kopfzeile etwas tiefer, raus aus dem Unschärfe-Streifen von iOS unter der Statusleiste.
    min(): nur bei Geräten mit Statusleisten-Abstand, am PC bleibt alles wie es ist */
 header{padding-top:calc(12px + var(--safe-top) + min(var(--safe-top),20px))}
-/* Handy: Kopfzeile aufgeräumt – ohne Versionsnummer und Benutzernamen (nur Profilbild) */
-.showphone{display:none}
-@media (max-width:600px){
-  header .verbadge{display:none}
-  header h1{margin-right:auto}
-  header .uname .unametext{display:none}
-  .showphone{display:flex}
-}
+/* Kopfzeile aufgeräumt (Handy und PC) – ohne Versionsnummer und Benutzernamen, nur Profilbild.
+   „Was ist neu“ steht dafür in den Einstellungen */
+header .verbadge{display:none}
+header h1{margin-right:auto}
+header .uname .unametext{display:none}
 /* Profilbild oben genauso groß wie Glocke und Einstellungen */
 header .uname .hav{width:36px;height:36px}
 header .uname .hletter{display:grid;place-items:center;font-size:15px}
