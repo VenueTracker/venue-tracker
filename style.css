@@ -1003,3 +1003,6 @@ nav.tabs .tabpill{position:absolute;z-index:0;top:6px;left:0;height:0;width:0;bo
   transition:transform .42s cubic-bezier(.22,1.25,.36,1),width .42s cubic-bezier(.22,1.25,.36,1),height .3s ease;will-change:transform}
 nav.tabs.dragging .tabpill{transition:none}
 nav.tabs.dragging button.hover{color:#fff}
+/* Leiste ist mit der Pille etwas höher – Legende und Karten-Hinweis darüber halten */
+.legend{bottom:calc(86px + var(--safe-bottom))}
+.leaflet-bottom.leaflet-right{bottom:calc(78px + var(--safe-bottom))}

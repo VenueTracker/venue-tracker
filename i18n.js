@@ -240,6 +240,7 @@ const ONBOARD_EN=[
  {i:"camera",t:"Almost done!",d:"Quickly fill in your <b>profile</b> – picture, trade and qualifications. The full guide is always available in the settings."}
 ];
 const CHANGELOG_EN={
+ "0.9.98":["Map legend no longer hidden behind the bar"],
  "0.9.97":["New bottom bar: the active tab sits in a pill that glides when you switch – or swipe your finger along the bar"],
  "0.9.96":["The “Welcome to venuetracker.de” notice now appears only once"],
  "0.9.95":["No more duplicate notifications: achievements only once (also on phone + PC), multi-day gigs send one note, old duplicates are merged"],

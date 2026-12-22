@@ -2390,8 +2390,9 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if
 document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle("on",b.dataset.lang===LANG));
 
 /* ---------- Version & Neuigkeiten ---------- */
-const APP_VERSION="0.9.97";
+const APP_VERSION="0.9.98";
 const CHANGELOG=[
+ {v:"0.9.98",d:"22.12.2026",items:["Legende auf der Karte nicht mehr von der Leiste verdeckt"]},
  {v:"0.9.97",d:"22.12.2026",items:["Neue Leiste unten: der aktive Reiter sitzt in einer Pille, die beim Wechseln gleitet – oder mit dem Finger über die Leiste wischen"]},
  {v:"0.9.96",d:"21.12.2026",items:["Der Hinweis „Willkommen auf venuetracker.de“ erscheint nur noch ein einziges Mal"]},
  {v:"0.9.95",d:"18.12.2026",items:["Keine doppelten Benachrichtigungen mehr: Errungenschaften nur einmal (auch mit Handy + PC), mehrtägige Einsätze nur eine Meldung, alte Doppelte werden zusammengefasst"]},
