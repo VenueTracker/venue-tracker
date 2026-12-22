@@ -2418,11 +2418,11 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if
 document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle("on",b.dataset.lang===LANG));
 
 /* ---------- Version & Neuigkeiten ---------- */
-const APP_VERSION="1.0.2";
+const APP_VERSION="0.1.2";
 const CHANGELOG=[
- {v:"1.0.2",d:"22.12.2026",items:["Fenster blitzen beim Schließen nicht mehr kurz auf"]},
- {v:"1.0.1",d:"22.12.2026",items:["Fenster öffnen und schließen jetzt deutlich weicher"]},
- {v:"1.0.0",d:"22.12.2026",items:["Neues Fenster-Design: alle Fenster schweben jetzt als Karte in der Mitte und wachsen aus dem Knopf, den du angetippt hast"]},
+ {v:"0.1.2",d:"22.12.2026",items:["Fenster blitzen beim Schließen nicht mehr kurz auf"]},
+ {v:"0.1.1",d:"22.12.2026",items:["Fenster öffnen und schließen jetzt deutlich weicher"]},
+ {v:"0.1.0",d:"22.12.2026",items:["Neues Fenster-Design: alle Fenster schweben jetzt als Karte in der Mitte und wachsen aus dem Knopf, den du angetippt hast"]},
  {v:"0.9.99",d:"22.12.2026",items:["Das „+“-Menü klappt jetzt direkt aus dem Plus auf und verschwindet wieder darin"]},
  {v:"0.9.98",d:"22.12.2026",items:["Legende auf der Karte nicht mehr von der Leiste verdeckt"]},
  {v:"0.9.97",d:"22.12.2026",items:["Neue Leiste unten: der aktive Reiter sitzt in einer Pille, die beim Wechseln gleitet – oder mit dem Finger über die Leiste wischen"]},
