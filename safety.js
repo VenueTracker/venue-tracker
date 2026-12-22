@@ -19,7 +19,7 @@ function openReportDlg(uid,name){
     <div class="formbtns"><button type="button" class="btn" data-act="fbCancel">Abbrechen</button><button type="submit" class="btn v">Meldung senden</button></div></form>`,"form");
   const f=$("#repf");
   $("#repBlock").onclick=()=>{const t=$("#repBlock");tglSet(t,!t.classList.contains("on"))};
-  f.querySelectorAll('[data-single="reason"] .cchip').forEach(b=>b.addEventListener("click",()=>{f.querySelectorAll('[data-single="reason"] .cchip').forEach(x=>x.classList.toggle("on",x===b))}));
+  f.querySelectorAll('[data-single="reason"] .cchip').forEach(b=>b.addEventListener("click",()=>setTimeout(()=>{f.querySelectorAll('[data-single="reason"] .cchip').forEach(x=>x.classList.toggle("on",x===b))})));
   f.onsubmit=async e=>{e.preventDefault();const r=f.querySelector('[data-single="reason"] .cchip.on');
     if(!r){toast("Bitte einen Grund auswählen");return}
     const btn=f.querySelector('[type=submit]');btn.disabled=true;
