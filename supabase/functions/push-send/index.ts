@@ -47,6 +47,7 @@ function text(n: any, who: string, en: boolean): { title: string; body: string; 
     case "feedback": return { title: team, body: en ? "You have a reply to your feedback." : "Du hast eine Antwort auf dein Feedback.", url: APP + "?open=bell" };
     case "venue_check": case "venue_rename": case "venue_rejected":
       return { title: team, body: en ? `News about your venue ${d.venue_name || ""}.` : `Neuigkeit zu deiner Venue ${d.venue_name || ""}.`, url: APP + "?open=bell" };
+    case "user_report": return { title: en ? "Report" : "Meldung", body: en ? `${who} reported ${d.reported_name || "?"}: ${d.reason || ""}` : `${who} hat ${d.reported_name || "?"} gemeldet: ${d.reason || ""}`, url: APP + "?open=bell" };
     default: return null;
   }
 }

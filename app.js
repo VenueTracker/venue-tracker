@@ -2261,7 +2261,7 @@ $("#settingsBtn").onclick=()=>{
     <div class="formbtns" style="margin:0 0 6px"><button class="btn" data-act="changelog">Was ist neu · Version ${APP_VERSION}</button></div>
     ${recapEntryHtml()}
     <div class="secttl">Konto</div>
-    <div class="formbtns" style="margin:0 0 6px"><button class="btn" data-act="changeName">Benutzernamen ändern</button></div>
+    <div class="formbtns" style="margin:0 0 6px"><button class="btn" data-act="changeName">Benutzernamen ändern</button><button class="btn" data-safety="list">${ic("ban")} Blockierte Nutzer</button></div>
     ${state.user&&state.user.id===ADMIN_ID?`<div class="formbtns" style="margin:0 0 6px"><button class="btn" data-act="fbInbox">${ic("inbox")} Feedback-Postfach</button><button class="btn" data-act="venueAdmin">${ic("arena")} Admin: Venues${window._reviewCount?` <span class="revcount">${window._reviewCount}</span>`:""}</button></div>`:""}
     <details class="more"><summary>Mehr: Backup, App installieren</summary>
     <div class="secttl">Backup-Datei einspielen</div>
@@ -2464,8 +2464,9 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if
 document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle("on",b.dataset.lang===LANG));
 
 /* ---------- Version & Neuigkeiten ---------- */
-const APP_VERSION="0.10.17";
+const APP_VERSION="0.10.18";
 const CHANGELOG=[
+ {v:"0.10.18",d:"22.12.2026",items:["Nutzer melden und blockieren – unten im Profil der Person","Blockierte Nutzer verwalten unter Einstellungen → Konto"]},
  {v:"0.10.17",d:"22.12.2026",items:["Neues Profil-Design als Visitenkarte: Banner passend zu deinem Gewerk, Zahlen auf einen Blick","Banner selbst aussuchen unter „Profil bearbeiten“"]},
  {v:"0.10.16",d:"22.12.2026",items:["Weiche Übergänge beim Wechsel zwischen den Reitern unten"]},
  {v:"0.10.15",d:"22.12.2026",items:["Neue Schalter für Tourroute und Mitteilungen"]},
@@ -2645,7 +2646,8 @@ document.addEventListener("click",async e=>{const d=e.target.closest("[data-fbde
   if(!await confirmDlg("Feedback löschen?","Löschen"))return;await sb.from("feedback").delete().eq("id",+d.dataset.fbdel);d.closest(".note").remove()});
 document.addEventListener("click",async e=>{
   const r=e.target.closest("[data-fbres]");
-  if(r){const box=r.closest(".fbreply");box.innerHTML=`<textarea class="in" rows="3" maxlength="1000" data-fbtxt>Danke für dein Feedback! Das ist jetzt behoben – lade die App einmal neu, dann ist es da.</textarea>
+  if(r){const box=r.closest(".fbreply");const isRep=/^\[Meldung\]/.test(r.closest(".fbitem")?.querySelector("[style*='pre-wrap']")?.textContent||"");
+    box.innerHTML=`<textarea class="in" rows="3" maxlength="1000" data-fbtxt>${isRep?"Danke für deine Meldung! Wir haben uns darum gekümmert.":"Danke für dein Feedback! Das ist jetzt behoben – lade die App einmal neu, dann ist es da."}</textarea>
       <div class="formbtns" style="margin-top:6px"><button class="btn sm" data-fbcancel>Abbrechen</button><button class="btn sm v" data-fbsend="${r.dataset.fbres}">Senden</button></div>`;
     const t=box.querySelector("textarea");t.focus();t.select();return}
   if(e.target.closest("[data-fbcancel]")){openFeedbackInbox();return}
@@ -2763,7 +2765,9 @@ async function openProfile(uid){
   if(!uid)return;_profUid=uid;const mine=uid===state.user.id;
   openSheet(mine?"Mein Profil":"Profil",`<div class="fempty">Lade …</div>`,"profile");
   const [p,achSt]=await Promise.all([fetchProfile(uid),!mine&&typeof achFetchFriend==="function"?achFetchFriend(uid):null]);
-  if(!p){$("#sheetBody").innerHTML=`<div class="empty">Profile sind in der Datenbank noch nicht eingerichtet.</div>`;return}
+  if(!mine&&typeof loadBlocks==="function"){await loadBlocks();if(isBlockedByMe(uid)){const bl=(window._blockList||[]).find(x=>x.id===uid);
+    $("#sheetTitle").textContent=bl?bl.username:"Profil";$("#sheetBody").innerHTML=blockedProfileHtml(uid,bl&&bl.username);return}}
+  if(!p){$("#sheetBody").innerHTML=`<div class="empty">${mine?"Profile sind in der Datenbank noch nicht eingerichtet.":"Dieses Profil ist nicht verfügbar."}</div>`;return}
   if(achSt)p.achStats=achSt;
   if(mine)myProfile=p;
   const st=mine?ownStats():{venues:p.venues,gigs:p.gigs,countries:p.countries,tours:p.tours};
@@ -2789,6 +2793,7 @@ async function openProfile(uid){
   }else h+=`<div class="fempty" style="text-align:center">Nur Freunde sehen das ganze Profil.</div>`;
   if(mine)h+=`<div class="formbtns"><button class="btn v" data-act="editProfile">Profil bearbeiten</button></div>`; // Freunde/Einladen/QR stehen jetzt im Reiter „Freunde“
   else if(p.is_friend)h+=`<div class="secttl">${ic("users")} Gemeinsame Einsätze</div>${sharedGigsHtml(uid,p.username)}<div id="fof"></div>`;
+  if(!mine&&typeof safetyBtnsHtml==="function")h+=safetyBtnsHtml(uid,p.username);
   $("#sheetTitle").textContent=mine?"Mein Profil":p.username;$("#sheetBody").innerHTML=h;
   if(mine&&typeof tipOnce==="function")setTimeout(()=>tipOnce("ach",".achsec","Deine Errungenschaften – antippen zum Aufklappen. Für Venues, Shows, Touren und mehr gibt es Abzeichen.","Your achievements – tap to expand. Earn badges for venues, shows, tours and more."),600);
   const fi=$("#avFile");if(fi)fi.onchange=()=>{if(fi.files[0])uploadAvatar(fi.files[0])};
@@ -3084,6 +3089,7 @@ function noteHtml(n,i){
   else if(n.type==="achievement_like"){const def=typeof ACH_DEFS!=="undefined"&&ACH_DEFS.find(x=>x.k===d.k);
     txt=`${who} gefällt deine Errungenschaft <b>${def?esc(achName(def)):"?"}</b>${def&&(def.steps.length>1||def.label)?` · ${esc(achTier((d.lvl||1)-1,def))}`:""} ${ic("thumbup")}`}
   else if(n.type==="achievement"){txt=typeof achNoteHtml==="function"?achNoteHtml(d):"Neue Errungenschaft"}
+  else if(n.type==="user_report"){txt=`<b>Meldung</b>: ${who} hat <b>${esc(d.reported_name||"?")}</b> gemeldet – ${esc(d.reason||"")}`;btn=`<button class="btn sm v" data-act="fbInbox">Postfach</button>`}
   else if(n.type==="venue_check"){const v=state.venues.find(x=>x.id===d.venue_id);
     txt=`<b>Venue Tracker</b>: Bitte prüf deine Venue <b>${esc(d.venue_name||"?")}</b>${d.city?` in ${esc(d.city)}`:""} – stimmen Name, Adresse und Kartenpunkt?${d.msg?`<span class="fbmsg">${esc(d.msg)}</span>`:""}`;
     btn=v?`<button class="btn sm v" data-vc="open" data-id="${esc(v.id)}" data-n="${n.id}">Prüfen</button>`:""}
