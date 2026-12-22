@@ -1,6 +1,6 @@
 // Venue Tracker – Offline-Unterstützung
-const V="vt-v240";
-const CORE=["./","./index.html","./style.css","./app.js","./gazetteer.js","./namefilter.js","./icons.js","./aliases.js","./i18n.js","./recap.js","./qr.js","./achievements.js","./whatsnew.js","./starter.js","./tourshare.js","./dupes.js","./admin.js","./planimport.js","./crew.js","./push.js","./fonts/dmsans-var.woff","./fonts/fraunces-600.woff2","./config.js","./manifest.webmanifest","./icons/icon-192.png","./icons/icon-512.png"];
+const V="vt-v241";
+const CORE=["./","./index.html","./style.css","./app.js","./gazetteer.js","./namefilter.js","./icons.js","./aliases.js","./i18n.js","./recap.js","./qr.js","./achievements.js","./whatsnew.js","./starter.js","./tourshare.js","./dupes.js","./admin.js","./planimport.js","./crew.js","./banners.js","./push.js","./fonts/dmsans-var.woff","./fonts/fraunces-600.woff2","./config.js","./manifest.webmanifest","./icons/icon-192.png","./icons/icon-512.png"];
 // Fremd-Bibliotheken und Weltkarte ändern sich nicht: eigener Cache, der bei App-Updates erhalten bleibt (spart ~1 MB pro Update)
 const CORE_URLS=new Set(CORE.map(p=>new URL(p,self.location).href));
 const LIB="vt-lib-1";

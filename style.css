@@ -1091,3 +1091,25 @@ header .status{display:none}
 .langrow .tgl{margin-left:auto}
 /* Reiterwechsel: der alte Reiter bleibt während des Rausgleitens sichtbar, ohne Tipps abzufangen */
 .view.leaving{display:block;pointer-events:none;z-index:1}
+/* Profil als Visitenkarte: Banner je Gewerk, Bild überlappend, Zahlen in der Karte */
+.profilecard.vcard{position:relative;margin:0 -16px 14px;padding:0 16px 18px;border-radius:0 0 22px 22px;background:linear-gradient(180deg,rgba(143,91,255,.10),rgba(143,91,255,0) 70%);overflow:hidden}
+.pban{height:118px;margin:0 -16px;position:relative;background:linear-gradient(120deg,#4a2396 0%,#7d47e6 50%,#b07cff 100%);overflow:hidden}
+.pban.stars{background:radial-gradient(circle at 20% 30%,rgba(255,255,255,.2) 0 2px,transparent 3px),radial-gradient(circle at 70% 60%,rgba(255,255,255,.16) 0 2px,transparent 3px),radial-gradient(circle at 45% 80%,rgba(255,255,255,.12) 0 2px,transparent 3px),radial-gradient(circle at 85% 25%,rgba(255,255,255,.18) 0 2px,transparent 3px),linear-gradient(120deg,#4a2396 0%,#7d47e6 50%,#b07cff 100%)}
+.pbansvg{position:absolute;inset:0;width:100%;height:100%}
+.pbansvg *{vector-effect:non-scaling-stroke}
+.vcard .pav{margin-top:-56px;width:98px}
+.vcard .fav.big{border:5px solid #111d2a;box-shadow:0 8px 24px rgba(0,0,0,.45);box-sizing:content-box}
+.vcard .pavbtn{right:-2px;bottom:2px}
+.vcard .pname{margin-top:4px}
+.vcard .psubs{display:flex;justify-content:center;gap:4px 14px;flex-wrap:wrap;margin:4px 0 12px}
+.vcard .psubs:empty{display:none}
+.vcard .psub{margin:2px 0}
+.vcard .pstats{margin:16px 0 0}
+.vcard .pstats>div{background:rgba(143,91,255,.12);border-color:rgba(181,140,255,.3)}
+.vcard .pstats b{font-size:28px;background:linear-gradient(135deg,#fff,#d6c2ff);-webkit-background-clip:text;background-clip:text;color:transparent}
+/* Auswahl im „Profil bearbeiten“ */
+.bnpick{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:4px}
+.bnopt{display:flex;flex-direction:column;gap:4px;padding:4px 4px 6px;border-radius:12px;background:rgba(255,255,255,.04);border:2px solid transparent;color:#c3cfdb;font:600 12px "DM Sans",sans-serif;cursor:pointer;min-width:0}
+.bnopt .pban{height:44px;margin:0;border-radius:8px}
+.bnopt span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bnopt.on{border-color:#a678ff;background:rgba(143,91,255,.16);color:#fff}

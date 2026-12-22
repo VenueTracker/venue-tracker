@@ -2464,8 +2464,9 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if
 document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle("on",b.dataset.lang===LANG));
 
 /* ---------- Version & Neuigkeiten ---------- */
-const APP_VERSION="0.10.16";
+const APP_VERSION="0.10.17";
 const CHANGELOG=[
+ {v:"0.10.17",d:"22.12.2026",items:["Neues Profil-Design als Visitenkarte: Banner passend zu deinem Gewerk, Zahlen auf einen Blick","Banner selbst aussuchen unter „Profil bearbeiten“"]},
  {v:"0.10.16",d:"22.12.2026",items:["Weiche Übergänge beim Wechsel zwischen den Reitern unten"]},
  {v:"0.10.15",d:"22.12.2026",items:["Neue Schalter für Tourroute und Mitteilungen"]},
  {v:"0.10.14",d:"22.12.2026",items:["Mitteilungen: Einstellungen laden zuverlässig"]},
@@ -2767,17 +2768,18 @@ async function openProfile(uid){
   if(mine)myProfile=p;
   const st=mine?ownStats():{venues:p.venues,gigs:p.gigs,countries:p.countries,tours:p.tours};
   const full=mine||p.is_friend;
-  let h=`<div class="profilecard">
+  const bk=full&&typeof bannerKey==="function"?bannerKey(p):"stars";
+  let h=`<div class="profilecard vcard">${typeof bannerHtml==="function"?bannerHtml(bk):""}
     <div class="pav">${avatarHtml(p.avatar_url,p.username,"big")}${mine?`<label class="pavbtn" title="Profilbild ändern">${ic("camera")}<input type="file" accept="image/*" id="avFile" hidden></label>`:""}</div>
     <div class="pname">${esc(p.username)}</div>${specialBadgesHtml(uid)}
-    ${full&&p.hometown?`<div class="psub">${ic("pin")} aus ${esc(p.hometown)}</div>`:`<div class="psub"></div>`}
-    ${full&&p.employment?`<div class="psub">${ic("briefcase")} ${p.employment==="freelance"?"Selbstständig":(p.company?`bei <b>${esc(p.company)}</b>`:"Bei einer Firma angestellt")+(p.employment==="both"?" · nebenbei selbstständig":"")}</div>`:""}
-    ${full&&p.instagram?`<a class="insta" href="https://www.instagram.com/${encodeURIComponent(p.instagram)}/" target="_blank" rel="noopener">${ic("instagram")} @${esc(p.instagram)}</a>`:""}</div>`;
+    <div class="psubs">${full&&p.hometown?`<div class="psub">${ic("pin")} aus ${esc(p.hometown)}</div>`:""}
+    ${full&&p.employment?`<div class="psub">${ic("briefcase")} ${p.employment==="freelance"?"Selbstständig":(p.company?`bei <b>${esc(p.company)}</b>`:"Bei einer Firma angestellt")+(p.employment==="both"?" · nebenbei selbstständig":"")}</div>`:""}</div>
+    ${full&&p.instagram?`<a class="insta" href="https://www.instagram.com/${encodeURIComponent(p.instagram)}/" target="_blank" rel="noopener">${ic("instagram")} @${esc(p.instagram)}</a>`:""}
+    ${full?`<div class="pstats"><div><b>${st.venues??"–"}</b><span>Venues</span></div><div><b>${st.gigs??"–"}</b><span>Einsätze</span></div><div><b>${st.countries??"–"}</b><span>Länder</span></div><div><b>${st.tours??"–"}</b><span>Touren</span></div></div>`:""}</div>`;
   const ct=mine?getCurrentTour():(p.current_tour||"");
   if(full&&ct)h+=`<div class="ontour">${ic("ticket")}<div style="flex:1;min-width:0"><small>${mine?"Du bist gerade auf Tour":"Gerade auf Tour"}</small><b>${esc(ct)}</b></div>${mine?`<button class="btn sm" data-act="endTour">Tour vorbei</button>`:""}</div>`;
   if(mine)h+=recapEntryHtml();
   if(mine&&!ct)h+=`<div class="formbtns" style="margin:0 0 10px"><button class="btn" data-act="startTourDlg">${ic("ticket")} Ich bin gerade auf Tour …</button></div>`;
-  if(full)h+=`<div class="pstats"><div><b>${st.venues??"–"}</b><span>Venues</span></div><div><b>${st.gigs??"–"}</b><span>Einsätze</span></div><div><b>${st.countries??"–"}</b><span>Länder</span></div><div><b>${st.tours??"–"}</b><span>Touren</span></div></div>`;
   if(mine&&typeof profileProgressHtml==="function")h+=profileProgressHtml(p);
   if(full&&typeof achSectionHtml==="function")h+=achSectionHtml(mine,{...p,...st});
   if(full){
@@ -2830,6 +2832,9 @@ function openProfileEdit(){
     <p class="hint" style="margin:4px 0 0">Tipp: Wähl einen Namen, unter dem dich Kollegen erkennen – z. B. Vor- und Nachname wie „max.mustermann“ statt nur „Max“. So finden dich deine Freunde leichter.</p>
     <label class="f">Gewerk <small class="pfhint" style="display:inline">(mehrere möglich)</small></label>
     ${tradeGroupsHtml(p.trades)}
+    <label class="f">Profil-Banner</label>
+    <div class="bnpick" id="bnPick">${typeof BANNER_KEYS!=="undefined"?[["",`Automatisch`],...BANNER_KEYS.map(k=>[k,bannerLabel(k)])].map(([k,l])=>`<button type="button" class="bnopt ${(p.banner||"")===k?"on":""}" data-bn="${k}">${bannerHtml(k||bannerAuto(p.trades))}<span>${esc(l)}</span></button>`).join(""):""}</div>
+    <small class="pfhint">„Automatisch“ passt sich deinem ersten Gewerk an.</small>
     <label class="f">Qualifikationen</label>
     <div class="crew-field" data-multi="quals">${[...QUALS,...extra].map(t=>`<button type="button" class="cchip ${(p.quals||[]).includes(t)?"on":""}" data-v="${esc(t)}">${esc(t)}</button>`).join("")}</div>
     <div class="row" style="margin-top:8px"><input class="in" id="qualNew" placeholder="Andere Qualifikation …" maxlength="40"><button type="button" class="btn" id="qualAdd" style="flex:none">Hinzufügen</button></div>
@@ -2843,6 +2848,10 @@ function openProfileEdit(){
     <label class="f">Über mich <small class="pfhint" style="display:inline">(optional)</small></label><textarea class="in" name="bio" maxlength="400" placeholder="z. B. seit 2015 on the road, Schwerpunkt Arenatouren …">${esc(p.bio||"")}</textarea>
     <div class="formbtns"><button type="button" class="btn" data-act="backProfile">Abbrechen</button><button type="submit" class="btn v">Speichern</button></div></form>`,"form");
   const form=$("#pf2");
+  form.querySelectorAll(".bnopt").forEach(b=>b.addEventListener("click",()=>{form.querySelectorAll(".bnopt").forEach(x=>x.classList.toggle("on",x===b))}));
+  const bnAutoUpd=()=>{const a=form.querySelector('.bnopt[data-bn=""] .pban');if(!a||typeof bannerAuto!=="function")return;
+    const k=bannerAuto([...form.querySelectorAll('[data-multi="trades"] .cchip.on')].map(b=>b.dataset.v));a.outerHTML=bannerHtml(k)};
+  form.querySelectorAll('[data-multi="trades"] .cchip').forEach(b=>b.addEventListener("click",()=>setTimeout(bnAutoUpd)));
   const empSel=()=>[...form.querySelectorAll('[data-single="employment"] .cchip.on')].map(b=>b.dataset.v);
   form.querySelectorAll('[data-single="employment"] .cchip').forEach(b=>b.addEventListener("click",()=>setTimeout(()=>{
     $("#companyWrap").hidden=!empSel().includes("employed")})));
@@ -2853,6 +2862,7 @@ function openProfileEdit(){
     let insta=(val.instagram||"").trim().replace(/^@/,"").replace(/^https?:\/\/(www\.)?instagram\.com\//i,"").replace(/[\/?#].*$/,"");
     if(insta&&!/^[A-Za-z0-9._]{1,30}$/.test(insta)){toast("Instagram-Name: nur Buchstaben, Zahlen, Punkt und Unterstrich");return}
     const upd={trades:pick("trades"),quals:pick("quals"),hometown:(val.hometown||"").trim(),bio:(val.bio||"").trim(),instagram:insta};
+    {const b=form.querySelector(".bnopt.on");if(b)upd.banner=b.dataset.bn;}
     {const e=empSel();upd.employment=e.length===2?"both":(e[0]||"");}
     upd.company=upd.employment==="employed"||upd.employment==="both"?(val.company||"").trim():"";
     const bad=[upd.hometown,upd.bio,upd.company,...upd.quals].map(t=>t&&typeof checkUsername==="function"?offensive(t):false).some(Boolean);

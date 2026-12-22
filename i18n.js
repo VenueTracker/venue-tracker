@@ -240,6 +240,7 @@ const ONBOARD_EN=[
  {i:"camera",t:"Almost done!",d:"Quickly fill in your <b>profile</b> – picture, trade and qualifications. The full guide is always available in the settings."}
 ];
 const CHANGELOG_EN={
+ "0.10.17":["New profile design as a business card: banner matching your trade, stats at a glance","Pick your own banner in “Edit profile”"],
  "0.10.16":["Smooth transitions when switching tabs at the bottom"],
  "0.10.15":["New switches for tour route and notifications"],
  "0.10.14":["Notifications: settings load reliably"],
@@ -363,3 +364,4 @@ const CHANGELOG_EN={
  "0.2.0":["Import of existing data and backup download","Detailed error messages on import","Map tiles from OpenStreetMap"],
  "0.1.0":["First version as a web app: map, venues, tours, login, works offline"]
 };
+Object.assign(I18N_EN,{"Profil-Banner":"Profile banner","„Automatisch“ passt sich deinem ersten Gewerk an.":"“Automatic” follows your first trade."});
