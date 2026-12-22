@@ -1006,3 +1006,6 @@ nav.tabs.dragging button.hover{color:#fff}
 /* Leiste ist mit der Pille etwas höher – Legende und Karten-Hinweis darüber halten */
 .legend{bottom:calc(86px + var(--safe-bottom))}
 .leaflet-bottom.leaflet-right{bottom:calc(78px + var(--safe-bottom))}
+/* + dreht sich zum ×, solange das Menü offen ist */
+.fab{transition:transform .3s cubic-bezier(.2,.8,.25,1),box-shadow .2s}
+.fab.open{transform:rotate(45deg)}
