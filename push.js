@@ -43,8 +43,8 @@ async function renderPushBox(){
   const types=(p&&p.types)||PUSH_TYPES.map(t=>t[0]);
   box.innerHTML=`<div class="langrow"><span>${en?"Notifications":"Mitteilungen"}</span>${tglHtml("pushTgl",on,en?"Notifications":"Mitteilungen")}</div>
     ${denied?`<p class="hint">${en?"Notifications are blocked in your phone settings for this app.":"Mitteilungen sind in den Handy-Einstellungen für diese App blockiert. Erlaube sie dort, dann hier einschalten."}</p>`:""}
-    ${on?`<div class="pushtypes"><label class="pushall"><input type="checkbox" data-pt="all" ${types.length===PUSH_TYPES.length?"checked":""}><span>${en?"Everything":"Alles"}</span></label>
-      ${PUSH_TYPES.map(([k,de,e])=>`<label><input type="checkbox" data-pt="${k}" ${types.includes(k)?"checked":""}><span>${en?e:de}${k==="nearby"?`<small>${en?"Your city = “Where are you from?” in your profile, or where you work that day":"Deine Stadt = „Wo kommst du her?“ in deinem Profil, oder wo du am selben Tag arbeitest"}</small>`:""}</span></label>`).join("")}</div>`:""}`;
+    ${on?`<details class="pushdet"><summary><span>${en?"What to send":"Was du bekommst"}</span><b class="pushsum">${pushSumTxt(types,en)}</b>${ic("chevronDown")}</summary><div class="pushtypes"><label class="pushall"><input type="checkbox" data-pt="all" ${types.length===PUSH_TYPES.length?"checked":""}><span>${en?"Everything":"Alles"}</span></label>
+      ${PUSH_TYPES.map(([k,de,e])=>`<label><input type="checkbox" data-pt="${k}" ${types.includes(k)?"checked":""}><span>${en?e:de}${k==="nearby"?`<small>${en?"Your city = “Where are you from?” in your profile, or where you work that day":"Deine Stadt = „Wo kommst du her?“ in deinem Profil, oder wo du am selben Tag arbeitest"}</small>`:""}</span></label>`).join("")}</div></details>`:""}`;
   const tg=box.querySelector("#pushTgl");
   tg.onclick=async()=>{const want=!tg.classList.contains("on");tglSet(tg,want);tg.disabled=true;
     try{if(want){await pushEnable();toast(en?"Notifications on":"Mitteilungen sind an")}else{await pushDisable();toast(en?"Notifications off":"Mitteilungen sind aus")}}
@@ -56,8 +56,10 @@ async function renderPushBox(){
     if(c.dataset.pt==="all")box.querySelectorAll('[data-pt]:not([data-pt="all"])').forEach(x=>x.checked=all.checked);
     else all.checked=[...box.querySelectorAll('[data-pt]:not([data-pt="all"])')].every(x=>x.checked);
     const t=[...box.querySelectorAll('[data-pt]:not([data-pt="all"])')].filter(x=>x.checked).map(x=>x.dataset.pt);
+    const sm=box.querySelector(".pushsum");if(sm)sm.textContent=pushSumTxt(t,en);
     try{await pushSavePrefs({types:t,enabled:t.length>0});if(!t.length){await pushDisable();renderPushBox()}}catch(e){toast(en?"Couldn't save":"Konnte nicht gespeichert werden")}});
 }
+function pushSumTxt(t,en){const n=t.length,N=PUSH_TYPES.length;return n>=N?(en?"Everything":"Alles"):n===0?(en?"Nothing":"Nichts"):(en?`${n} of ${N}`:`${n} von ${N}`)}
 /* Einmalige Frage (nur wo Mitteilungen möglich sind, nicht bei ganz neuen Konten) */
 function maybePushAsk(){
   if(!state.user||!pushPossible()||Notification.permission!=="default")return;

@@ -240,6 +240,7 @@ const ONBOARD_EN=[
  {i:"camera",t:"Almost done!",d:"Quickly fill in your <b>profile</b> – picture, trade and qualifications. The full guide is always available in the settings."}
 ];
 const CHANGELOG_EN={
+ "0.10.21":["Settings: notification choices now collapsible"],
  "0.10.20":["Terms of use – at the bottom of the settings"],
  "0.10.19":["Small improvements to reports"],
  "0.10.18":["Report and block users – at the bottom of their profile","Manage blocked users in Settings → Account"],

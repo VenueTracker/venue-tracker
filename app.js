@@ -2464,8 +2464,9 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if
 document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle("on",b.dataset.lang===LANG));
 
 /* ---------- Version & Neuigkeiten ---------- */
-const APP_VERSION="0.10.20";
+const APP_VERSION="0.10.21";
 const CHANGELOG=[
+ {v:"0.10.21",d:"27.12.2026",items:["Einstellungen: Auswahl der Mitteilungen zum Ausklappen"]},
  {v:"0.10.20",d:"22.12.2026",items:["Nutzungsbedingungen – zu finden in den Einstellungen ganz unten"]},
  {v:"0.10.19",d:"22.12.2026",items:["Kleine Verbesserungen bei Meldungen"]},
  {v:"0.10.18",d:"22.12.2026",items:["Nutzer melden und blockieren – unten im Profil der Person","Blockierte Nutzer verwalten unter Einstellungen → Konto"]},

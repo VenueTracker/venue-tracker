@@ -1123,3 +1123,13 @@ header .status{display:none}
 .blockedbox b{font-size:16px}.blockedbox span{color:#9fb0c2;font-size:14px;line-height:1.45;margin-bottom:8px}
 .psafety .linkbtn.admban{color:#ff8a80}
 .authterms{margin:2px 2px 0;font-size:12.5px;line-height:1.45;color:#9fb0c0;text-align:center}.authterms a{color:#c9a7ff}
+/* Mitteilungs-Auswahl zum Ausklappen */
+.pushdet{margin:6px 0 10px;border:1px solid var(--line);border-radius:14px;background:rgba(255,255,255,.02)}
+.pushdet summary{display:flex;align-items:center;gap:10px;padding:12px 14px;cursor:pointer;list-style:none;font-size:14.5px;color:#dde6ee;font-weight:600}
+.pushdet summary::-webkit-details-marker{display:none}
+.pushdet summary>span{flex:1}
+.pushdet .pushsum{font-weight:600;color:#c9a7ff;font-size:13.5px}
+.pushdet summary .ic{width:18px;height:18px;color:#8fa0b2;transition:transform .2s}
+.pushdet[open] summary .ic{transform:rotate(180deg)}
+.pushdet[open] summary{border-bottom:1px solid var(--line)}
+.pushdet .pushtypes{margin:4px 4px 6px}
