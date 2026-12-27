@@ -89,23 +89,28 @@ function achSectionHtml(mine,p){
       <span class="achprev">${prev}</span><small>${got} / ${all}</small><span class="caret">▶</span></summary>
     <div class="achgrid">${sorted.map(a=>achBadge(a,false,false,mine?"data-ach":"data-achf")).join("")}</div></details>`;
 }
+/* Aus dem Profil geöffnet → X führt zurück ins Profil (an dieselbe Stelle) */
+function achBackFromProfile(){if(sheetMode!=="profile"||typeof _profUid==="undefined"||!_profUid)return null;
+  const u=_profUid,sc=$("#sheetBody").scrollTop;return async()=>{await openProfile(u);const d=document.querySelector("#sheetBody .achsec");if(d)d.open=true;$("#sheetBody").scrollTop=sc}}
 /* Detail zu einem Abzeichen */
 document.addEventListener("click",e=>{const b=e.target.closest("[data-ach]");if(!b)return;
-  const a=achEval(achStats()).find(x=>x.k===b.dataset.ach);if(!a)return;const en=ACH_EN();
+  const a=achEval(achStats()).find(x=>x.k===b.dataset.ach);if(!a)return;const en=ACH_EN();const back=achBackFromProfile();
   const lines=a.steps.map((s,i)=>`<div class="achstep ${a.val>=s?"ok":""}"><span class="achdot" style="--c:${ACH_TIERS[Math.min(i,5)]}"></span><span>${a.max>1?achTier(i)+": ":""}${achDesc(a,s)}</span>${a.val>=s?ic("check"):""}</div>`).join("");
   const f=x=>Number(x).toLocaleString(en?"en-GB":"de-DE");
   openSheet(achName(a),`<div data-noi18n><div class="achbig">${achBadge(a,true,true)}</div>
     <p class="achnow">${en?"Your status":"Dein Stand"}: <b>${f(a.val)}</b>${a.next?` · ${en?"next level at":"nächste Stufe bei"} <b>${f(a.next)}</b>`:` · ${en?"all levels reached":"alle Stufen erreicht"} 🎉`}</p>${lines}</div>`,"form");
+  if(back)$("#sheet")._back=back;
 });
 
 /* Detail zu einem Abzeichen eines Kollegen (Stand aus seinem Profil) */
 document.addEventListener("click",e=>{const b=e.target.closest("[data-achf]");if(!b||!window._achF)return;
-  const a=window._achF.list.find(x=>x.k===b.dataset.achf);if(!a)return;const en=ACH_EN();const who=window._achF.name;
+  const a=window._achF.list.find(x=>x.k===b.dataset.achf);if(!a)return;const en=ACH_EN();const who=window._achF.name;const back=achBackFromProfile();
   const lines=a.steps.map((s,i)=>`<div class="achstep ${a.val>=s?"ok":""}"><span class="achdot" style="--c:${ACH_TIERS[Math.min(i,5)]}"></span><span>${a.max>1?achTier(i)+": ":""}${achDesc(a,s)}</span>${a.val>=s?ic("check"):""}</div>`).join("");
   const f=x=>Number(x).toLocaleString(en?"en-GB":"de-DE");const uid=typeof _profUid!=="undefined"?_profUid:null;
   openSheet(achName(a),`<div data-noi18n><div class="achbig">${achBadge(a,true,true)}</div>
     <p class="achnow">${en?"Status of":"Stand von"} ${esc(who)}: <b>${f(a.val)}</b>${a.next?` · ${en?"next level at":"nächste Stufe bei"} <b>${f(a.next)}</b>`:` · ${en?"all levels reached":"alle Stufen erreicht"} 🎉`}</p>${lines}
     ${uid?`<div class="formbtns"><button type="button" class="btn" data-prof="${esc(uid)}">${en?"Back to profile":"Zurück zum Profil"}</button></div>`:""}</div>`,"form");
+  if(back)$("#sheet")._back=back;
 });
 /* Eigene Kennzahlen für Freunde hinterlegen (nur Zahlen, keine Venues oder Einsätze) – nur wenn sich etwas geändert hat */
 let _achPubOff=false;

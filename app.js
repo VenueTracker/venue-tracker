@@ -838,7 +838,7 @@ function sheetFx(sh,frames,opt,onDone){if(sh._fx){const o=sh._fx;sh._fx=null;try
     void getComputedStyle(sh).opacity; // Endzustand sofort übernehmen, solange die CSS-Überblendung aus ist – sonst blendet das Fenster nach dem Schließen nochmal als „Geist“ aus
     requestAnimationFrame(()=>{if(!sh._fx){sh.style.transition="";sh.style.transformOrigin=""}})};
   fx.onfinish=done;setTimeout(done,(opt.duration||300)+120)} // Sicherheitsnetz, falls die Animation nicht läuft (App im Hintergrund)
-function openSheet(title,html,mode){sheetMode=mode||"form";const sh=$("#sheet");const was=sh.classList.contains("on")&&!sh._closing;
+function openSheet(title,html,mode){sheetMode=mode||"form";const sh=$("#sheet");sh._back=null;const was=sh.classList.contains("on")&&!sh._closing;
   sh._closing=false;if(!_fabOpen)$("#fab").classList.remove("open");
   $("#sheetTitle").textContent=title;$("#sheetBody").innerHTML=html;sh.classList.add("on");$("#scrim").classList.add("on");$("#sheetBody").scrollTop=0;
   if(was||!sheetMotion())return;
@@ -863,7 +863,7 @@ if(window.visualViewport){const vv=visualViewport;const fit=()=>{const sh=$("#sh
   sh.style.bottom=kb>80?kb+"px":"";sh.style.top=kb>80?vv.offsetTop+"px":""};vv.addEventListener("resize",fit);vv.addEventListener("scroll",fit)}
 /* Zurück-Stapel: Freundesliste → Profil eines Freundes → ✕ führt zurück zur Liste */
 let sheetBack=[];
-$("#sheetClose").onclick=()=>{if(sheetBack.length&&sheetMode==="profile"){const fn=sheetBack.pop();const keep=sheetBack;fn();sheetBack=keep}else closeSheet()};
+$("#sheetClose").onclick=()=>{const sh=$("#sheet");if(sh._back){const f=sh._back;sh._back=null;f();return}if(sheetBack.length&&sheetMode==="profile"){const fn=sheetBack.pop();const keep=sheetBack;fn();sheetBack=keep}else closeSheet()};
 /* Tab / Shift+Tab: von Eingabefeld zu Eingabefeld springen (Hilfsknöpfe, Vorschläge, Chips werden übersprungen),
    am Ende zu den Speichern-Knöpfen, dann wieder nach oben – Fokus bleibt im offenen Fenster */
 document.addEventListener("keydown",e=>{
@@ -2466,8 +2466,9 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if
 document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle("on",b.dataset.lang===LANG));
 
 /* ---------- Version & Neuigkeiten ---------- */
-const APP_VERSION="0.10.22";
+const APP_VERSION="0.10.23";
 const CHANGELOG=[
+ {v:"0.10.23",d:"27.12.2026",items:["Errungenschaft im Profil schließen führt zurück ins Profil"]},
  {v:"0.10.22",d:"27.12.2026",items:["Verschiedene Hallen am selben Ort (z. B. Stadthalle D und F) werden nicht mehr zusammengelegt"]},
  {v:"0.10.21",d:"27.12.2026",items:["Einstellungen: Auswahl der Mitteilungen zum Ausklappen"]},
  {v:"0.10.20",d:"22.12.2026",items:["Nutzungsbedingungen – zu finden in den Einstellungen ganz unten"]},

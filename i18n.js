@@ -240,6 +240,7 @@ const ONBOARD_EN=[
  {i:"camera",t:"Almost done!",d:"Quickly fill in your <b>profile</b> – picture, trade and qualifications. The full guide is always available in the settings."}
 ];
 const CHANGELOG_EN={
+ "0.10.23":["Closing an achievement in a profile takes you back to the profile"],
  "0.10.22":["Different halls at the same place (e.g. Stadthalle D and F) are no longer merged"],
  "0.10.21":["Settings: notification choices now collapsible"],
  "0.10.20":["Terms of use – at the bottom of the settings"],
