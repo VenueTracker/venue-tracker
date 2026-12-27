@@ -263,7 +263,9 @@ function otherVenues(){
   const idx=new Map(),names=new Set();
   const addIdx=p=>{if(p.lat==null||!isFinite(p.lat))return;const k=cell(p);if(!idx.has(k))idx.set(k,[]);idx.get(k).push(p);names.add(norm(p.name)+"|"+norm(p.city))};
   const near=p=>{if(p.lat==null||!isFinite(p.lat))return null;const r=Math.floor(p.lat*50),c=Math.floor(p.lng*50);
-    for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){const l=idx.get((r+i)+":"+(c+j));const q=l&&l.find(q=>distKm(q,p)<0.15);if(q)return q}return null};
+    for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){const l=idx.get((r+i)+":"+(c+j));const q=l&&l.find(q=>distKm(q,p)<0.15&&!otherHall(q,p));if(q)return q}return null};
+  // verschiedene Hallen am selben Ort („Stadthalle D“ / „Stadthalle F“, „Halle 1“ / „Halle 2“) nicht zusammenlegen
+  const otherHall=(a,b)=>typeof dupHallLetter==="function"&&(dupHallLetter(a.name||"",b.name||"")||dupDigits(a.name||"")!==dupDigits(b.name||""));
   altNames=new Map();const addAlt=(o,n)=>{if(!o||!n||norm(n)===norm(o.name))return;const a=altNames.get(o)||[];if(!a.some(x=>norm(x)===norm(n))){a.push(n);altNames.set(o,a)}};
   vs.forEach(addIdx);
   const out=[];
@@ -2464,8 +2466,9 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if
 document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle("on",b.dataset.lang===LANG));
 
 /* ---------- Version & Neuigkeiten ---------- */
-const APP_VERSION="0.10.21";
+const APP_VERSION="0.10.22";
 const CHANGELOG=[
+ {v:"0.10.22",d:"27.12.2026",items:["Verschiedene Hallen am selben Ort (z. B. Stadthalle D und F) werden nicht mehr zusammengelegt"]},
  {v:"0.10.21",d:"27.12.2026",items:["Einstellungen: Auswahl der Mitteilungen zum Ausklappen"]},
  {v:"0.10.20",d:"22.12.2026",items:["Nutzungsbedingungen – zu finden in den Einstellungen ganz unten"]},
  {v:"0.10.19",d:"22.12.2026",items:["Kleine Verbesserungen bei Meldungen"]},
