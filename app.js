@@ -620,7 +620,8 @@ function fzScoreP(query,P){
   const qt=fzToks(query);if(!qt.length)return 0;const qc=qt.join("");
   const {flat,name,nameC,joined}=P;if(!flat.length)return Infinity;
   if(nameC.startsWith(qc))return 0;                         // „olympia halle“ → Olympiahalle
-  if(qc.length>=4&&joined.some(j=>j.includes(qc)))return 1;
+  // mitten im Wort nur bei längeren Eingaben oder mehreren Wörtern („uber“ soll nicht Rothenburg ob der Tauber finden)
+  if((qt.length>1?qc.length>=4:qc.length>=5)&&joined.some(j=>j.includes(qc)))return 1;
   let sum=0;for(const w of qt){let best=9;for(const t of flat){const h=fzTokHit(w,t);if(h<best)best=h;if(!best)break}
     if(best===9){ // zusammengeschriebene Wörter: „wiener stadthalle“ in „wienerstadthalle“
       if(w.length>=5&&joined.some(j=>j.includes(w)))best=1;else return Infinity}
@@ -657,10 +658,17 @@ function msugLocal(q){
   // passt eine Stadt genau, keine Tippfehler-Treffer daneben zeigen („hamburg“ → nicht Homburg)
   if(cities.some(c=>c.r<=1))cities=cities.filter(c=>c.r<=1);
   cities.sort((a,b)=>a.r-b.r||a.name.length-b.name.length);
+  // gängige Städte-Kürzel: „ffm“, „hh“, „nyc“ …
+  const ca=CITY_ABBR[norm(q).trim()];if(ca){const g=msugCityList().find(x=>norm(x.city)===norm(ca));if(g&&!cities.some(c=>norm(c.name)===norm(ca)))cities.unshift({k:"city",name:g.city,sub:g.country,lat:g.lat,lng:g.lng,r:0})}
   // eigene Produktionen/Touren: „lets dance“ → Tour öffnen
   const prods=q.length>=3?allProductions().map(p=>({k:"prod",name:p.name,sub:`${p.isTour?"Tour":"Produktion"} · ${p.gigs.length} ${p.gigs.length===1?"Einsatz":"Einsätze"}`,r:fzScore(q,[p.name])})).filter(x=>x.r<Infinity).sort((a,b)=>a.r-b.r).slice(0,2):[];
-  return [...countryMatches(q).slice(0,2),...cities.slice(0,3),...mine,...prods,...oth];
+  // nach Trefferqualität mischen: eigene Venues bekommen einen Vorsprung, aber ein genauer Treffer
+  // bei den Kollegen („3arena“) steht vor einem Tippfehler-Treffer bei den eigenen
+  const adj=x=>x.r-(x.k==="mine"?1:x.k==="city"?1.5:x.k==="prod"?.5:0);
+  const rest=[...cities.slice(0,3),...mine,...prods,...oth].map((x,i)=>({x,i})).sort((a,b)=>adj(a.x)-adj(b.x)||a.i-b.i).map(o=>o.x);
+  return [...countryMatches(q).slice(0,2),...rest];
 }
+const CITY_ABBR={ffm:"Frankfurt am Main",hh:"Hamburg",muc:"München",cgn:"Köln",dus:"Düsseldorf",nyc:"New York",ny:"New York",la:"Los Angeles",sf:"San Francisco"};
 /* zuletzt gesucht (bei leerem Suchfeld) */
 const msugRecentKey=()=>"vt-msrecent-"+(state.user?state.user.id:"");
 function msugRemember(x){if(!x||x.k==="load")return;const it={k:x.k,name:x.name,sub:x.sub||"",lat:x.lat,lng:x.lng,id:x.id||null,cid:x.c?x.c.id:null};
@@ -2466,8 +2474,9 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if
 document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle("on",b.dataset.lang===LANG));
 
 /* ---------- Version & Neuigkeiten ---------- */
-const APP_VERSION="0.10.23";
+const APP_VERSION="0.10.24";
 const CHANGELOG=[
+ {v:"0.10.24",d:"30.12.2026",items:["Bessere Suche: genaue Treffer zuerst, keine Zufallstreffer mitten im Wort, Kürzel wie FFM, HH oder NYC"]},
  {v:"0.10.23",d:"27.12.2026",items:["Errungenschaft im Profil schließen führt zurück ins Profil"]},
  {v:"0.10.22",d:"27.12.2026",items:["Verschiedene Hallen am selben Ort (z. B. Stadthalle D und F) werden nicht mehr zusammengelegt"]},
  {v:"0.10.21",d:"27.12.2026",items:["Einstellungen: Auswahl der Mitteilungen zum Ausklappen"]},
