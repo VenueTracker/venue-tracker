@@ -425,8 +425,11 @@ async function loadAtlas(){
     // Schatten um die Küsten: zwei weiche dunkle Ränder direkt mitgezeichnet statt CSS-Unschärfe über die ganze Fläche (spart auf dem Handy viel Grafikspeicher)
     const rend=L.canvas({padding:.3,pane:"atlas"});
     const halo=(wt,op)=>L.geoJSON(geo,{interactive:false,pane:"atlas",renderer:rend,style:{fill:false,color:"#000",weight:wt,opacity:op}});
+    // Flächen (eigene Länder heller) ohne Linien, die Grenzen kommen danach als eigene Ebene obendrauf –
+    // so sehen sie überall genau gleich aus wie vor der Einfärbung
     atlasLand=L.geoJSON(geo,{interactive:false,pane:"atlas",renderer:rend,style:atlasStyle});
-    atlasLayer=L.layerGroup([halo(12,.10),halo(6,.16),atlasLand]);
+    const borders=L.geoJSON(geo,{interactive:false,pane:"atlas",renderer:rend,style:{fill:false,color:"#3b5168",weight:.8,opacity:1}});
+    atlasLayer=L.layerGroup([halo(12,.10),halo(6,.16),atlasLand,borders]);
     applyMapLayers();
   }catch(e){console.warn("Atlas-Karte nicht geladen",e);if(mapStyle==="atlas")setMapStyle("streets")}
 }
@@ -443,7 +446,7 @@ function myCountries(){const key=state.venues.length+":"+state.venues.reduce((a,
   for(const v of state.venues){const n=(v.gigs||[]).length;if(!n||!v.country)continue;const k=neName(v.country);m.set(k,(m.get(k)||0)+n)}
   _myCountries=m;_myCountriesKey=key;return m}
 function showCountries(){return lsGet("vt-showcountries",true)!==false}
-function atlasStyle(f){const base={fillColor:"#1d2e41",fillOpacity:1,color:"#3b5168",weight:.8,opacity:1};
+function atlasStyle(f){const base={fillColor:"#1d2e41",fillOpacity:1,stroke:false};
   if(!showCountries())return base;const m=myCountries();const n=m.get(norm(f.properties.name||""));if(!n)return base;
   const max=Math.max(...m.values());const t=Math.sqrt(n/max);const a=[44,58,86],b=[76,68,128]; // heller, leicht lila
   const c=`rgb(${a.map((x,i)=>Math.round(x+(b[i]-x)*t)).join(",")})`;return {...base,fillColor:c}} // Grenze als normaler dünner Strich wie bei allen Ländern
@@ -2496,9 +2499,9 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if
 document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle("on",b.dataset.lang===LANG));
 
 /* ---------- Version & Neuigkeiten ---------- */
-const APP_VERSION="0.10.27";
+const APP_VERSION="0.10.28";
 const CHANGELOG=[
- {v:"0.10.27",d:"01.01.2027",items:["Karte: hervorgehobene Länder mit normaler, dünner Grenzlinie"]},
+ {v:"0.10.28",d:"01.01.2027",items:["Karte: Ländergrenzen wieder wie vorher, auch bei hervorgehobenen Ländern"]},
  {v:"0.10.25",d:"01.01.2027",items:["Karte: Länder, in denen du gearbeitet hast, leuchten heller – je mehr Einsätze, desto heller (abschaltbar in den Einstellungen)"]},
  {v:"0.10.24",d:"30.12.2026",items:["Bessere Suche: genaue Treffer zuerst, keine Zufallstreffer mitten im Wort, Kürzel wie FFM, HH oder NYC"]},
  {v:"0.10.23",d:"27.12.2026",items:["Errungenschaft im Profil schließen führt zurück ins Profil"]},
