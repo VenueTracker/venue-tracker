@@ -153,7 +153,7 @@ let _laAt=Date.now();
 const sheetBusy=()=>{const sh=document.getElementById("sheet");return !!(sh&&sh.classList.contains("on"))};
 document.addEventListener("visibilitychange",()=>{if(document.hidden||!state.user||!navigator.onLine)return;
   if(Date.now()-_laAt>5*60e3&&!sheetBusy()){_laAt=Date.now();loadAll()}});
-setInterval(()=>{if(state.user&&!document.hidden&&navigator.onLine&&!sheetBusy()){loadCatalog();loadReview(true);if(typeof loadHalls==="function")loadHallsFlag().finally(loadHalls)}},10*60e3);
+setInterval(()=>{if(state.user&&!document.hidden&&navigator.onLine&&!sheetBusy()){loadCatalog();loadReview(true);if(typeof loadHalls==="function"){loadHalls();loadHallsFlag().then(ch=>{if(ch)loadHalls()})}}},10*60e3);
 window.addEventListener("offline",countStatus);
 
 async function fetchAll(kind){
@@ -185,7 +185,9 @@ const reviewTag=v=>venueReview[v.id]==="pending"?`<span class="revtag" title="An
 /* ---------- Venues der Kollegen (nur Name & Ort, keine Einsätze) ---------- */
 // Kommt aus der Datenbank-Ansicht public.venue_catalog. Fehlt sie noch, bleibt die Liste einfach leer.
 async function loadCatalog(){
-  const uidk=state.user.id+"-h";const c=lsGet("vt-catalog-"+uidk,null);if(c&&!state.catalog.length){state.catalog=c;renderMap();renderLegend()}
+  const seq=window._catSeq=(window._catSeq||0)+1; // läuft gleichzeitig ein neuerer Ladevorgang, gewinnt der
+  const unl=typeof catUnlinked==="function"&&catUnlinked(); // nur Einträge ohne Halle (Hallen kommen extra)
+  const uidk=state.user.id+(unl?"-u":"-h");const c=lsGet("vt-catalog-"+uidk,null);if(c&&(!state.catalog.length||state._catKey!==uidk)){state.catalog=c;state._catKey=uidk;renderMap();renderLegend()}
   const catSel=()=>"id,mine,name,city,country,address,lat,lng"+(window._catNoFormer?"":",former")+",hall_id";
   const keep=x=>!x.mine&&x.lat!=null&&x.name;
   try{
@@ -194,7 +196,7 @@ async function loadCatalog(){
     // Fällt auf das komplette Laden zurück, wenn etwas nicht passt (erster Start, SQL fehlt, jeder 25. Start zur Sicherheit).
     const oldIdx=lsGet("vt-catidx-"+uidk,null);const starts=(lsGet("vt-catstarts",0)||0)+1;lsSet("vt-catstarts",starts);
     let idx=null;
-    try{const r=await sb.rpc("venue_catalog_index");if(!r.error&&typeof r.data==="string"){idx={};if(r.data)for(const p of r.data.split(",")){const k=p.lastIndexOf(":");idx[p.slice(0,k)]=p.slice(k+1)}}}catch(_){}
+    try{const r=unl?await sb.rpc("venue_catalog_index2",{p_unlinked:true}):await sb.rpc("venue_catalog_index");if(!r.error&&typeof r.data==="string"){idx={};if(r.data)for(const p of r.data.split(",")){const k=p.lastIndexOf(":");idx[p.slice(0,k)]=p.slice(k+1)}}}catch(_){}
     if(idx&&c&&oldIdx&&starts%25!==0){
       const changed=Object.keys(idx).filter(id=>oldIdx[id]!==idx[id]);
       const byId=new Map(c.map(x=>[String(x.id),x]));
@@ -205,11 +207,12 @@ async function loadCatalog(){
       let ok=true;for(const r of rs){if(r.error){ok=false;break}for(const x of r.data)if(keep(x))byId.set(String(x.id),x)}
       if(ok&&byId.size===Object.keys(idx).length){list=[...byId.values()];rows=list.length;window._catDelta=changed.length}
     }
-    if(!list){list=(await loadCatalogFull(c)).filter(keep);rows=list.length;window._catDelta=null}
+    if(!list){list=(await loadCatalogFull(c,unl)).filter(keep);rows=list.length;window._catDelta=null}
     // Ladezeit: Mittel der letzten 5 Starts, damit ein einzelner langsamer Moment im Netz keinen Alarm auslöst
     {const ms=Math.round(performance.now()-t0);const h=lsGet("vt-catms",[]).concat(ms).slice(-5);lsSet("vt-catms",h);const so=[...h].sort((a,b)=>a-b);window._catLoadMs=so[Math.floor(so.length/2)];window._catLoadLast=ms}
     window._catRows=rows+state.venues.length;
-    const t1=performance.now();state.catalog=list;try{localStorage.setItem("vt-catalog-"+uidk,JSON.stringify(list))}catch(_){idx=null} // Katalog nicht gespeichert → Kurzliste auch nicht, sonst passt beides nicht zusammen
+    if(seq!==window._catSeq)return;
+    const t1=performance.now();state.catalog=list;state._catKey=uidk;try{localStorage.setItem("vt-catalog-"+uidk,JSON.stringify(list))}catch(_){idx=null} // Katalog nicht gespeichert → Kurzliste auch nicht, sonst passt beides nicht zusammen
     try{if(idx)lsSet("vt-catidx-"+uidk,idx);else localStorage.removeItem("vt-catidx-"+uidk)}catch(_){} // erst nach dem Katalog speichern
     renderMap();renderLegend();
     window._mapRenderMs=Math.round(performance.now()-t1);
@@ -217,13 +220,14 @@ async function loadCatalog(){
   }catch(e){console.warn("Kollegen-Venues nicht geladen",e)}
 }
 // alle Kollegen-Venues komplett laden (erster Start / Sicherheitsabgleich)
-async function loadCatalogFull(c){
+async function loadCatalogFull(c,unl){
   const out=[];let from=0;
   // „former“ (frühere Namen) gibt es erst nach supabase/venue_rename.sql – sonst ohne laden
   const sel=()=>"id,mine,name,city,country,address,lat,lng"+(window._catNoFormer?"":",former")+",hall_id";
-  const page=f=>sb.from("venue_catalog").select(sel()).order("id").range(f,f+999); // ohne feste Reihenfolge fehlen ab 1000 Venues sonst einzelne
+  const q0=()=>{const q=sb.from("venue_catalog").select(sel());return unl?q.is("hall_id",null):q};
+  const page=f=>q0().order("id").range(f,f+999); // ohne feste Reihenfolge fehlen ab 1000 Venues sonst einzelne
   // Seite 1 und die Gesamtzahl gleichzeitig holen, danach alle restlichen Seiten auf einmal (statt Seite für Seite)
-  const cnt=sb.from("venue_catalog").select("id",{count:"exact",head:true});
+  const cnt=(()=>{const q=sb.from("venue_catalog").select("id",{count:"exact",head:true});return unl?q.is("hall_id",null):q})();
   let first=await page(0);
   if(first.error&&!window._catNoFormer&&/former/i.test(first.error.message||"")){window._catNoFormer=true;first=await page(0)}
   if(first.error)throw first.error;out.push(...first.data);
@@ -321,7 +325,7 @@ async function loadAll(){
     await flushOutbox();
     const [p,v]=await Promise.all([fetchAll("places"),fetchAll("venues")]);
     state.places=p;state.venues=v;window._dataLoaded=true;cacheSave();renderAll();countStatus();
-    _laAt=Date.now();loadCatalog();loadDirectory();loadReview();if(typeof loadHalls==="function")loadHallsFlag().finally(loadHalls);
+    _laAt=Date.now();loadCatalog();loadDirectory();loadReview();if(typeof loadHalls==="function"){loadHalls();loadHallsFlag().then(ch=>{if(ch)loadHalls()})}
   }catch(e){console.warn(e);setStatus(/permission|denied|42501/i.test((e&&(e.message||e.code))||"")?"Keine Datenbank-Rechte – siehe Chat-Anleitung":"Server nicht erreichbar – zeige gespeicherte Daten",true)}
 }
 
@@ -559,7 +563,7 @@ function startPick(cb,city,country){pickCb=cb;closeSheet();setTab("map");$("#pic
 async function pickZoomTo(city,country){
   if(!city||!String(city).trim())return;
   const n=norm(city);
-  const m=findCity(city)||(state.catalog||[]).find(c=>norm(c.city)===n&&c.lat!=null);
+  const m=findCity(city)||(state.catalog||[]).find(c=>norm(c.city)===n&&c.lat!=null)||otherVenues().find(c=>norm(c.city)===n&&c.lat!=null);
   if(m){setTimeout(()=>flyTo({lat:m.lat,lng:m.lng},14),60);return}
   try{const r=await withTimeout(nomiFetch(`${NOMI}/search?format=jsonv2&limit=1&accept-language=de&q=${encodeURIComponent([city,country].filter(Boolean).join(", "))}`),8000);
     const d=await r.json();const x=Array.isArray(d)&&d[0];
@@ -833,7 +837,7 @@ function renderLegend(){
   const used=new Set((SHOW_PLACES?state.places:[]).map(p=>p.cat));
   let h=Object.entries(CATS).filter(([k])=>used.has(k)).map(([k,c])=>`<span><i style="background:${c.color}"></i>${c.label}</span>`).join("");
   h+=`<span><i style="background:${VENUE_COLOR}"></i>Venue</span>`;
-  if(map&&map.getZoom()>=GREY_MIN_ZOOM&&state.catalog.length&&otherVenues().some(c=>c.src!=="dir"))h+=`<span><i style="background:#7d8a97"></i>Hier waren Kollegen</span>`;
+  if(map&&map.getZoom()>=GREY_MIN_ZOOM&&(state.catalog.length||(typeof _halls!=="undefined"&&_halls&&_halls.length))&&otherVenues().some(c=>c.src!=="dir"))h+=`<span><i style="background:#7d8a97"></i>Hier waren Kollegen</span>`;
   $("#legend").innerHTML=h;
 }
 
@@ -2477,8 +2481,9 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if
 document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle("on",b.dataset.lang===LANG));
 
 /* ---------- Version & Neuigkeiten ---------- */
-const APP_VERSION="0.10.40";
+const APP_VERSION="0.10.41";
 const CHANGELOG=[
+ {v:"0.10.41",d:"01.01.2027",items:["Schnellerer Start: Die Karte lädt die Hallen nur noch neu, wenn sich etwas geändert hat, und braucht dafür deutlich weniger Daten – gut bei schlechtem Netz auf Tour"]},
  {v:"0.10.40",d:"01.01.2027",items:["„Halle hat einen neuen Namen?“ geht jetzt bei jeder Halle auf der Karte – auch wenn du selbst noch nicht dort warst"]},
  {v:"0.10.39",d:"01.01.2027",items:["Karte aufgeräumt: Jede Halle erscheint jetzt nur noch einmal – statt mehrfach für jede Kollegin und jeden Kollegen, die dort waren. Deine eigenen Venues und Einsätze bleiben unverändert"]},
  {v:"0.10.37",d:"01.01.2027",items:["Neu: Crew-Notizen – Ladezone, Strom, Nightliner, Rigging-Höhe und Tipps von Kolleg*innen, die in der Halle gearbeitet haben. Mit „stimmt“/„stimmt nicht“, Quatsch verschwindet automatisch","Venues öffnen sich jetzt in einem eigenen Fenster mit drei Reitern: Einsätze, Crew-Notizen und Private Notizen","Nach dem Eintragen eines Einsatzes: kurz 2 Fragen für die nächste Crew (überspringbar)"]},

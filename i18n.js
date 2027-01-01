@@ -241,6 +241,7 @@ const ONBOARD_EN=[
  {i:"camera",t:"Almost done!",d:"Quickly fill in your <b>profile</b> – picture, trade and qualifications. The full guide is always available in the settings."}
 ];
 const CHANGELOG_EN={
+ "0.10.41":["Faster start: the map only reloads venues when something has changed and needs much less data – handy with bad reception on tour"],
  "0.10.40":["“Venue has a new name?” now works for every venue on the map – even if you haven’t been there yourself"],
  "0.10.39":["Cleaner map: every venue now appears only once – instead of once for every colleague who worked there. Your own venues and gigs stay unchanged"],
  "0.10.37":["New: crew notes – loading dock, power, nightliner, rigging height and tips from colleagues who worked in the venue. With “correct”/“not correct”, nonsense disappears automatically","Venues now open in their own window with three tabs: Gigs, Crew notes and Private notes","After adding a gig: 2 quick questions for the next crew (skippable)"],
