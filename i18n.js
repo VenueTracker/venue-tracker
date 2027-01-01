@@ -240,7 +240,7 @@ const ONBOARD_EN=[
  {i:"camera",t:"Almost done!",d:"Quickly fill in your <b>profile</b> – picture, trade and qualifications. The full guide is always available in the settings."}
 ];
 const CHANGELOG_EN={
- "0.10.26":["Map: highlighted countries without outline"],
+ "0.10.27":["Map: highlighted countries with a normal thin border line"],
  "0.10.25":["Map: countries you have worked in are highlighted – the more shows, the brighter (can be turned off in settings)"],
  "0.10.24":["Better search: exact matches first, no random mid-word hits, abbreviations like FFM, HH or NYC"],
  "0.10.23":["Closing an achievement in a profile takes you back to the profile"],

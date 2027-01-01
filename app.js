@@ -446,7 +446,7 @@ function showCountries(){return lsGet("vt-showcountries",true)!==false}
 function atlasStyle(f){const base={fillColor:"#1d2e41",fillOpacity:1,color:"#3b5168",weight:.8,opacity:1};
   if(!showCountries())return base;const m=myCountries();const n=m.get(norm(f.properties.name||""));if(!n)return base;
   const max=Math.max(...m.values());const t=Math.sqrt(n/max);const a=[44,58,86],b=[76,68,128]; // heller, leicht lila
-  const c=`rgb(${a.map((x,i)=>Math.round(x+(b[i]-x)*t)).join(",")})`;return {...base,fillColor:c,color:c}} // ohne sichtbaren Rand
+  const c=`rgb(${a.map((x,i)=>Math.round(x+(b[i]-x)*t)).join(",")})`;return {...base,fillColor:c}} // Grenze als normaler dünner Strich wie bei allen Ländern
 function atlasRestyle(){if(atlasLand)atlasLand.setStyle(atlasStyle)}
 function setShowCountries(on){lsSet("vt-showcountries",!!on);tglSet($("#cntTgl"),on);atlasRestyle()}
 document.addEventListener("click",e=>{const b=e.target.closest("#cntTgl");if(b)setShowCountries(!b.classList.contains("on"))});
@@ -2496,9 +2496,9 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if
 document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle("on",b.dataset.lang===LANG));
 
 /* ---------- Version & Neuigkeiten ---------- */
-const APP_VERSION="0.10.26";
+const APP_VERSION="0.10.27";
 const CHANGELOG=[
- {v:"0.10.26",d:"01.01.2027",items:["Karte: hervorgehobene Länder ohne Rand"]},
+ {v:"0.10.27",d:"01.01.2027",items:["Karte: hervorgehobene Länder mit normaler, dünner Grenzlinie"]},
  {v:"0.10.25",d:"01.01.2027",items:["Karte: Länder, in denen du gearbeitet hast, leuchten heller – je mehr Einsätze, desto heller (abschaltbar in den Einstellungen)"]},
  {v:"0.10.24",d:"30.12.2026",items:["Bessere Suche: genaue Treffer zuerst, keine Zufallstreffer mitten im Wort, Kürzel wie FFM, HH oder NYC"]},
  {v:"0.10.23",d:"27.12.2026",items:["Errungenschaft im Profil schließen führt zurück ins Profil"]},
