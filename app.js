@@ -153,7 +153,7 @@ let _laAt=Date.now();
 const sheetBusy=()=>{const sh=document.getElementById("sheet");return !!(sh&&sh.classList.contains("on"))};
 document.addEventListener("visibilitychange",()=>{if(document.hidden||!state.user||!navigator.onLine)return;
   if(Date.now()-_laAt>5*60e3&&!sheetBusy()){_laAt=Date.now();loadAll()}});
-setInterval(()=>{if(state.user&&!document.hidden&&navigator.onLine&&!sheetBusy()){loadCatalog();loadReview(true)}},10*60e3);
+setInterval(()=>{if(state.user&&!document.hidden&&navigator.onLine&&!sheetBusy()){loadCatalog();loadReview(true);if(typeof loadHalls==="function")loadHalls()}},10*60e3);
 window.addEventListener("offline",countStatus);
 
 async function fetchAll(kind){
@@ -185,8 +185,8 @@ const reviewTag=v=>venueReview[v.id]==="pending"?`<span class="revtag" title="An
 /* ---------- Venues der Kollegen (nur Name & Ort, keine Einsätze) ---------- */
 // Kommt aus der Datenbank-Ansicht public.venue_catalog. Fehlt sie noch, bleibt die Liste einfach leer.
 async function loadCatalog(){
-  const uidk=state.user.id;const c=lsGet("vt-catalog-"+uidk,null);if(c&&!state.catalog.length){state.catalog=c;renderMap();renderLegend()}
-  const catSel=()=>"id,mine,name,city,country,address,lat,lng"+(window._catNoFormer?"":",former");
+  const uidk=state.user.id+(typeof hallsMode==="function"&&hallsMode()?"-h":"");const c=lsGet("vt-catalog-"+uidk,null);if(c&&!state.catalog.length){state.catalog=c;renderMap();renderLegend()}
+  const catSel=()=>"id,mine,name,city,country,address,lat,lng"+(window._catNoFormer?"":",former")+(typeof hallsMode==="function"&&hallsMode()?",hall_id":"");
   const keep=x=>!x.mine&&x.lat!=null&&x.name;
   try{
     const t0=performance.now();let list=null,rows=0;
@@ -220,7 +220,7 @@ async function loadCatalog(){
 async function loadCatalogFull(c){
   const out=[];let from=0;
   // „former“ (frühere Namen) gibt es erst nach supabase/venue_rename.sql – sonst ohne laden
-  const sel=()=>"id,mine,name,city,country,address,lat,lng"+(window._catNoFormer?"":",former");
+  const sel=()=>"id,mine,name,city,country,address,lat,lng"+(window._catNoFormer?"":",former")+(typeof hallsMode==="function"&&hallsMode()?",hall_id":"");
   const page=f=>sb.from("venue_catalog").select(sel()).order("id").range(f,f+999); // ohne feste Reihenfolge fehlen ab 1000 Venues sonst einzelne
   // Seite 1 und die Gesamtzahl gleichzeitig holen, danach alle restlichen Seiten auf einmal (statt Seite für Seite)
   const cnt=sb.from("venue_catalog").select("id",{count:"exact",head:true});
@@ -289,7 +289,7 @@ function openOtherVenue(c){
     <div class="othernote">${ic("dot","muted")} ${c.src==="dir"?"Hier warst du noch nicht.":"Hier war schon ein Kollege – du noch nicht."}</div>
     <div class="formbtns"><a class="btn" href="${esc(mapsLink(c.name,c.address,c.city,c.country))}" target="_blank" rel="noopener">↗ Maps</a>${state.user&&state.user.id===ADMIN_ID&&c.src!=="dir"?`<button class="btn" data-act="venueAdmin" data-q="${esc(c.name)}">Admin: bearbeiten</button>`:""}<button class="btn v" data-act="trackOther" data-id="${esc(c.id)}">+ Einsatz hier eintragen</button></div>
     ${typeof crewBtnHtml==="function"?crewBtnHtml(`data-crew-oid="${esc(c.id)}"`):""}
-    ${c.src!=="dir"?(renameNote(c.id)||`<button type="button" class="vren-link" data-act="renameOther" data-id="${esc(c.id)}">Halle hat einen neuen Namen?</button>`):""}`,"other");
+    ${c.src!=="dir"&&c.src!=="hall"?(renameNote(c.id)||`<button type="button" class="vren-link" data-act="renameOther" data-id="${esc(c.id)}">Halle hat einen neuen Namen?</button>`):""}`,"other");
 }
 
 /* ---------- Halle hat einen neuen Namen → für alle melden, der Admin bestätigt ---------- */
@@ -319,7 +319,7 @@ async function loadAll(){
     await flushOutbox();
     const [p,v]=await Promise.all([fetchAll("places"),fetchAll("venues")]);
     state.places=p;state.venues=v;window._dataLoaded=true;cacheSave();renderAll();countStatus();
-    _laAt=Date.now();loadCatalog();loadDirectory();loadReview();
+    _laAt=Date.now();loadCatalog();loadDirectory();loadReview();if(typeof loadHalls==="function")loadHalls();
   }catch(e){console.warn(e);setStatus(/permission|denied|42501/i.test((e&&(e.message||e.code))||"")?"Keine Datenbank-Rechte – siehe Chat-Anleitung":"Server nicht erreichbar – zeige gespeicherte Daten",true)}
 }
 
@@ -1116,7 +1116,7 @@ async function openTrackForm(opt,me,pre){
   if(opt.kind==="known")v=opt.v;
   else{const o=opt.o;let city=o.city,country=o.country||"",address=o.address;
     try{const rg=await reverseGeocode(o.lat,o.lng);city=city||rg.city;country=country||rg.country;address=hasStreet(address)?address:(rg.address||address)}catch(_){}
-    v={id:uid(),name:o.name,city:city||"",country:country||"",address:address||"",notes:"",gigs:[],lat:o.lat,lng:o.lng,coordSrc:"geo",createdAt:Date.now(),_new:true,_cat:!!o.cat}}
+    v={id:uid(),name:o.name,city:city||"",country:country||"",address:address||"",notes:"",gigs:[],lat:o.lat,lng:o.lng,coordSrc:"geo",createdAt:Date.now(),_new:true,_cat:!!o.cat,...(o.hallId?{hallId:o.hallId}:{})}}
   const t=pre.date||today();const dup=(v.gigs||[]).some(g=>g.date===t);
   openSheet("Einsatz tracken",`<form id="tf" autocomplete="off">
     <div class="trk-head"><div class="ico" style="background:#7b3fd11f">${ic("arena")}</div><div><b>${esc(v.name)}</b><small>${esc([v.address,v.city,v.country].filter(Boolean).join(", "))}${v._new?" · neue Venue":` · bisher ${(v.gigs||[]).length}×`}</small></div></div>
@@ -2475,7 +2475,7 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if
 document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle("on",b.dataset.lang===LANG));
 
 /* ---------- Version & Neuigkeiten ---------- */
-const APP_VERSION="0.10.37";
+const APP_VERSION="0.10.38";
 const CHANGELOG=[
  {v:"0.10.37",d:"01.01.2027",items:["Neu: Crew-Notizen – Ladezone, Strom, Nightliner, Rigging-Höhe und Tipps von Kolleg*innen, die in der Halle gearbeitet haben. Mit „stimmt“/„stimmt nicht“, Quatsch verschwindet automatisch","Venues öffnen sich jetzt in einem eigenen Fenster mit drei Reitern: Einsätze, Crew-Notizen und Private Notizen","Nach dem Eintragen eines Einsatzes: kurz 2 Fragen für die nächste Crew (überspringbar)"]},
  {v:"0.10.30",d:"01.01.2027",items:["Karte wieder in der gewohnten Optik (Länder-Einfärbung entfernt)"]},

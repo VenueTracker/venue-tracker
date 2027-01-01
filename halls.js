@@ -1,0 +1,27 @@
+/* Gemeinsame Hallen – Testphase, nur für den Admin sichtbar.
+   Statt der vielen Kopien der Kollegen zeigt die Karte jede Halle genau einmal (Tabelle „halls“).
+   Eigene Venues und Einsätze bleiben unverändert. */
+function hallsMode(){return !!(state.user&&typeof ADMIN_ID!=="undefined"&&state.user.id===ADMIN_ID)}
+let _halls=null,_myHallIds=new Set(),_hallsCat=null;
+async function loadHalls(){if(!hallsMode())return;
+  try{const all=[];for(let f=0;;f+=1000){const {data,error}=await sb.from("halls").select("id,name,city,country,address,lat,lng,former_names,approved").eq("approved",true).order("id").range(f,f+999);if(error)throw error;all.push(...data);if(data.length<1000)break}
+    const {data:mine,error:e2}=await sb.from("venues").select("id,hall_id").eq("user_id",state.user.id);if(e2)throw e2;
+    _myHallIds=new Set((mine||[]).map(x=>x.hall_id).filter(Boolean));_halls=all;_hallsCat=null;
+    if(typeof _ovMemo!=="undefined")_ovMemo={key:null,out:[]};if(typeof renderMap==="function")renderMap()}
+  catch(e){console.warn("halls",e);_halls=null}}
+// Katalog für die Karte: Hallen (ohne die, zu denen ich selbst eine Venue habe) + noch nicht zugeordnete Venues der Kollegen
+function hallsCatalog(){
+  const halls=_halls.filter(h=>!_myHallIds.has(h.id)).map(h=>({id:"h_"+h.id,hallId:h.id,name:h.name,city:h.city,country:h.country,address:h.address,lat:h.lat,lng:h.lng,former:h.former_names||[],src:"hall",mine:false}));
+  const unlinked=state.catalog.filter(c=>!c.hall_id);
+  return [...halls,...unlinked]}
+// otherVenues() im Hallen-Modus mit den Hallen füttern – die bestehende Logik (Abgleich mit eigenen Venues) bleibt gleich
+const _ovOrig=otherVenues;
+otherVenues=function(){if(!hallsMode()||!_halls)return _ovOrig();
+  const sc=state.catalog,sd=state.directory;
+  if(!_hallsCat||_hallsCat._src!==sc||_hallsCat._n!==_halls.length){_hallsCat=hallsCatalog();_hallsCat._src=sc;_hallsCat._n=_halls.length}
+  state.catalog=_hallsCat;state.directory=[];try{return _ovOrig()}finally{state.catalog=sc;state.directory=sd}};
+// Katalog-Zeilen brauchen hall_id, damit zugeordnete Kollegen-Venues nicht doppelt erscheinen
+function hallsFind(id){return typeof id==="string"&&id.startsWith("h_")&&_hallsCat?_hallsCat.find(x=>x.id===id):null}
+document.addEventListener("click",e=>{if(!hallsMode())return;
+  const b=e.target.closest('[data-act="trackOther"]');if(b){const c=hallsFind(b.dataset.id);if(c){e.stopImmediatePropagation();e.preventDefault();
+    openTrackForm({kind:"osm",o:{name:c.name,lat:c.lat,lng:c.lng,address:c.address||"",city:c.city||"",country:c.country||"",cat:true,hallId:c.hallId},d:0},null)}}},true);
