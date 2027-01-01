@@ -427,9 +427,11 @@ async function loadAtlas(){
     const halo=(wt,op)=>L.geoJSON(geo,{interactive:false,pane:"atlas",renderer:rend,style:{fill:false,color:"#000",weight:wt,opacity:op}});
     // Flächen (eigene Länder heller) ohne Linien, die Grenzen kommen danach als eigene Ebene obendrauf –
     // so sehen sie überall genau gleich aus wie vor der Einfärbung
+    // Reihenfolge beim Anlegen = Reihenfolge beim Zeichnen: Küstenschatten zuerst, sonst liegen sie über den Grenzen
+    const h1=halo(12,.10),h2=halo(6,.16);
     atlasLand=L.geoJSON(geo,{interactive:false,pane:"atlas",renderer:rend,style:atlasStyle});
     const borders=L.geoJSON(geo,{interactive:false,pane:"atlas",renderer:rend,style:{fill:false,color:"#3b5168",weight:.8,opacity:1}});
-    atlasLayer=L.layerGroup([halo(12,.10),halo(6,.16),atlasLand,borders]);
+    atlasLayer=L.layerGroup([h1,h2,atlasLand,borders]);
     applyMapLayers();
   }catch(e){console.warn("Atlas-Karte nicht geladen",e);if(mapStyle==="atlas")setMapStyle("streets")}
 }
@@ -2499,9 +2501,9 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if
 document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle("on",b.dataset.lang===LANG));
 
 /* ---------- Version & Neuigkeiten ---------- */
-const APP_VERSION="0.10.28";
+const APP_VERSION="0.10.29";
 const CHANGELOG=[
- {v:"0.10.28",d:"01.01.2027",items:["Karte: Ländergrenzen wieder wie vorher, auch bei hervorgehobenen Ländern"]},
+ {v:"0.10.29",d:"01.01.2027",items:["Karte: Ländergrenzen wieder scharf wie vorher, ohne Schatten"]},
  {v:"0.10.25",d:"01.01.2027",items:["Karte: Länder, in denen du gearbeitet hast, leuchten heller – je mehr Einsätze, desto heller (abschaltbar in den Einstellungen)"]},
  {v:"0.10.24",d:"30.12.2026",items:["Bessere Suche: genaue Treffer zuerst, keine Zufallstreffer mitten im Wort, Kürzel wie FFM, HH oder NYC"]},
  {v:"0.10.23",d:"27.12.2026",items:["Errungenschaft im Profil schließen führt zurück ins Profil"]},
