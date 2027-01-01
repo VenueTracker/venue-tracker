@@ -1,7 +1,15 @@
-/* Gemeinsame Hallen – Testphase, nur für den Admin sichtbar.
+/* Gemeinsame Hallen – für den Admin immer, für alle über den Schalter app_flags.halls_all.
    Statt der vielen Kopien der Kollegen zeigt die Karte jede Halle genau einmal (Tabelle „halls“).
    Eigene Venues und Einsätze bleiben unverändert. */
-function hallsMode(){return !!(state.user&&typeof ADMIN_ID!=="undefined"&&state.user.id===ADMIN_ID)}
+// Schalter: Admin immer; alle anderen erst, wenn in der Datenbank app_flags.halls_all = true steht.
+// So lässt sich der Hallen-Modus ohne neue App-Version für alle ein- und sofort wieder ausschalten.
+let _hallsAll=(()=>{try{return localStorage.getItem("vt-halls-all")==="1"}catch(_){return false}})();
+function hallsMode(){return !!(state.user&&((typeof ADMIN_ID!=="undefined"&&state.user.id===ADMIN_ID)||_hallsAll))}
+async function loadHallsFlag(){try{const {data,error}=await sb.from("app_flags").select("value").eq("key","halls_all").maybeSingle();
+  if(error)return; // Tabelle fehlt → Schalter bleibt aus
+  const on=!!(data&&data.value===true);if(on!==_hallsAll){_hallsAll=on;try{localStorage.setItem("vt-halls-all",on?"1":"0")}catch(_){}
+    if(!on){_halls=null;_hallsCat=null;if(typeof _ovMemo!=="undefined")_ovMemo={key:null,out:[]};if(typeof renderMap==="function")renderMap()}
+    return true}}catch(_){}return false}
 let _halls=null,_myHallIds=new Set(),_hallsCat=null;
 async function loadHalls(){if(!hallsMode())return;
   try{const all=[];for(let f=0;;f+=1000){const {data,error}=await sb.from("halls").select("id,name,city,country,address,lat,lng,former_names,approved").eq("approved",true).order("id").range(f,f+999);if(error)throw error;all.push(...data);if(data.length<1000)break}

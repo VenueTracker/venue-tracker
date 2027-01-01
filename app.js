@@ -153,7 +153,7 @@ let _laAt=Date.now();
 const sheetBusy=()=>{const sh=document.getElementById("sheet");return !!(sh&&sh.classList.contains("on"))};
 document.addEventListener("visibilitychange",()=>{if(document.hidden||!state.user||!navigator.onLine)return;
   if(Date.now()-_laAt>5*60e3&&!sheetBusy()){_laAt=Date.now();loadAll()}});
-setInterval(()=>{if(state.user&&!document.hidden&&navigator.onLine&&!sheetBusy()){loadCatalog();loadReview(true);if(typeof loadHalls==="function")loadHalls()}},10*60e3);
+setInterval(()=>{if(state.user&&!document.hidden&&navigator.onLine&&!sheetBusy()){loadCatalog();loadReview(true);if(typeof loadHalls==="function")loadHallsFlag().finally(loadHalls)}},10*60e3);
 window.addEventListener("offline",countStatus);
 
 async function fetchAll(kind){
@@ -185,8 +185,8 @@ const reviewTag=v=>venueReview[v.id]==="pending"?`<span class="revtag" title="An
 /* ---------- Venues der Kollegen (nur Name & Ort, keine Einsätze) ---------- */
 // Kommt aus der Datenbank-Ansicht public.venue_catalog. Fehlt sie noch, bleibt die Liste einfach leer.
 async function loadCatalog(){
-  const uidk=state.user.id+(typeof hallsMode==="function"&&hallsMode()?"-h":"");const c=lsGet("vt-catalog-"+uidk,null);if(c&&!state.catalog.length){state.catalog=c;renderMap();renderLegend()}
-  const catSel=()=>"id,mine,name,city,country,address,lat,lng"+(window._catNoFormer?"":",former")+(typeof hallsMode==="function"&&hallsMode()?",hall_id":"");
+  const uidk=state.user.id+"-h";const c=lsGet("vt-catalog-"+uidk,null);if(c&&!state.catalog.length){state.catalog=c;renderMap();renderLegend()}
+  const catSel=()=>"id,mine,name,city,country,address,lat,lng"+(window._catNoFormer?"":",former")+",hall_id";
   const keep=x=>!x.mine&&x.lat!=null&&x.name;
   try{
     const t0=performance.now();let list=null,rows=0;
@@ -220,7 +220,7 @@ async function loadCatalog(){
 async function loadCatalogFull(c){
   const out=[];let from=0;
   // „former“ (frühere Namen) gibt es erst nach supabase/venue_rename.sql – sonst ohne laden
-  const sel=()=>"id,mine,name,city,country,address,lat,lng"+(window._catNoFormer?"":",former")+(typeof hallsMode==="function"&&hallsMode()?",hall_id":"");
+  const sel=()=>"id,mine,name,city,country,address,lat,lng"+(window._catNoFormer?"":",former")+",hall_id";
   const page=f=>sb.from("venue_catalog").select(sel()).order("id").range(f,f+999); // ohne feste Reihenfolge fehlen ab 1000 Venues sonst einzelne
   // Seite 1 und die Gesamtzahl gleichzeitig holen, danach alle restlichen Seiten auf einmal (statt Seite für Seite)
   const cnt=sb.from("venue_catalog").select("id",{count:"exact",head:true});
@@ -319,7 +319,7 @@ async function loadAll(){
     await flushOutbox();
     const [p,v]=await Promise.all([fetchAll("places"),fetchAll("venues")]);
     state.places=p;state.venues=v;window._dataLoaded=true;cacheSave();renderAll();countStatus();
-    _laAt=Date.now();loadCatalog();loadDirectory();loadReview();if(typeof loadHalls==="function")loadHalls();
+    _laAt=Date.now();loadCatalog();loadDirectory();loadReview();if(typeof loadHalls==="function")loadHallsFlag().finally(loadHalls);
   }catch(e){console.warn(e);setStatus(/permission|denied|42501/i.test((e&&(e.message||e.code))||"")?"Keine Datenbank-Rechte – siehe Chat-Anleitung":"Server nicht erreichbar – zeige gespeicherte Daten",true)}
 }
 
@@ -1072,7 +1072,7 @@ async function trackHere(){
   try{
     let me;try{me=await getPos(10000)}catch(_){openVenueForm();return}
     const known=state.venues.filter(v=>v.lat!=null&&isFinite(v.lat)).map(v=>({v,d:distKm(me,v)})).filter(x=>x.d<=TRACK_RADIUS_KM).sort((a,b)=>a.d-b.d);
-    const coll=otherVenues().filter(c=>!c.mine).map(c=>({name:c.name,lat:c.lat,lng:c.lng,address:c.address||"",city:c.city||"",country:c.country||"",cat:true,d:distKm(me,c)})).filter(c=>c.d<=TRACK_RADIUS_KM);
+    const coll=otherVenues().filter(c=>!c.mine).map(c=>({name:c.name,lat:c.lat,lng:c.lng,address:c.address||"",city:c.city||"",country:c.country||"",cat:true,...(c.hallId?{hallId:c.hallId}:{}),d:distKm(me,c)})).filter(c=>c.d<=TRACK_RADIUS_KM);
     const st=trackState={me,known,osm:[],shown:false,myCity:""};
     const add=list=>{if(trackState!==st)return;st.osm=[...st.osm,...list];const opts=mergeTrackOpts(st.known,st.osm);
       if(opts.length){if(!st.shown){st.shown=true;showTrackPop(opts,me)}else if($("#trackPop").classList.contains("on"))updateTrackAlts(opts)}};
