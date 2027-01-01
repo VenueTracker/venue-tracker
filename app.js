@@ -289,7 +289,7 @@ function openOtherVenue(c){
     <div class="othernote">${ic("dot","muted")} ${c.src==="dir"?"Hier warst du noch nicht.":"Hier war schon ein Kollege – du noch nicht."}</div>
     <div class="formbtns"><a class="btn" href="${esc(mapsLink(c.name,c.address,c.city,c.country))}" target="_blank" rel="noopener">↗ Maps</a>${state.user&&state.user.id===ADMIN_ID&&c.src!=="dir"?`<button class="btn" data-act="venueAdmin" data-q="${esc(c.name)}">Admin: bearbeiten</button>`:""}<button class="btn v" data-act="trackOther" data-id="${esc(c.id)}">+ Einsatz hier eintragen</button></div>
     ${typeof crewBtnHtml==="function"?crewBtnHtml(`data-crew-oid="${esc(c.id)}"`):""}
-    ${c.src!=="dir"&&c.src!=="hall"?(renameNote(c.id)||`<button type="button" class="vren-link" data-act="renameOther" data-id="${esc(c.id)}">Halle hat einen neuen Namen?</button>`):""}`,"other");
+    ${(String(c.id).startsWith("h_")||(c.src!=="dir"&&c.src!=="hall"))?(renameNote(c.id)||`<button type="button" class="vren-link" data-act="renameOther" data-id="${esc(c.id)}">Halle hat einen neuen Namen?</button>`):""}`,"other");
 }
 
 /* ---------- Halle hat einen neuen Namen → für alle melden, der Admin bestätigt ---------- */
@@ -305,8 +305,10 @@ function openRenameVenue(o,back){
     if(nn.length<2){toast("Bitte den neuen Namen eingeben");return}
     if(norm(nn)===norm(o.name)){toast("Das ist schon der aktuelle Name");return}
     const b=f.querySelector('[type="submit"]');b.disabled=true;
-    const {error}=await sb.rpc("request_venue_rename",{p_venue_id:o.id,p_new_name:nn,p_note:f.note.value.trim()});
-    if(error){b.disabled=false;toast(/request_venue_rename|function|schema cache/i.test(error.message)?"Diese Funktion ist gleich verfügbar – bitte später noch einmal probieren":error.message);return}
+    const {error}=String(o.id).startsWith("h_")
+      ?await sb.rpc("request_hall_rename",{p_hall_id:String(o.id).slice(2),p_new_name:nn,p_note:f.note.value.trim()})
+      :await sb.rpc("request_venue_rename",{p_venue_id:o.id,p_new_name:nn,p_note:f.note.value.trim()});
+    if(error){b.disabled=false;toast(/request_venue_rename|request_hall_rename|function|schema cache/i.test(error.message)?"Diese Funktion ist gleich verfügbar – bitte später noch einmal probieren":error.message);return}
     renameOpen[o.id]=nn;toast("Danke! Der neue Name wird geprüft.");back?back():closeSheet();if(tab==="venues")renderVenues()};
 }
 async function loadAll(){
@@ -1367,7 +1369,7 @@ document.addEventListener("click",async e=>{
   else if(act==="editProfile"){openProfileEdit()}
   else if(act==="backProfile"){openProfile(state.user.id)}
   else if(act==="deleteAccount")openDeleteAccount();
-  else if(act==="renameOther"){const c=state.catalog.find(x=>x.id===id);if(c)openRenameVenue(c,()=>openOtherVenue(c))}
+  else if(act==="renameOther"){const c=state.catalog.find(x=>x.id===id)||(String(id).startsWith("h_")?otherVenues().find(x=>x.id===id):null);if(c)openRenameVenue(c,()=>openOtherVenue(c))}
   else if(act==="renameOwn"){const v=state.venues.find(x=>x.id===id);if(v)openRenameVenue(v,()=>openVenueForm(v))}
   else if(act==="trackOther"){const c=state.catalog.find(x=>x.id===id);if(c)openTrackForm({kind:"osm",o:{name:c.name,lat:c.lat,lng:c.lng,address:c.address||"",city:c.city||"",country:c.country||"",cat:true},d:0},null)}
   else if(act==="addGig"){
@@ -2475,8 +2477,9 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if
 document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle("on",b.dataset.lang===LANG));
 
 /* ---------- Version & Neuigkeiten ---------- */
-const APP_VERSION="0.10.39";
+const APP_VERSION="0.10.40";
 const CHANGELOG=[
+ {v:"0.10.40",d:"01.01.2027",items:["„Halle hat einen neuen Namen?“ geht jetzt bei jeder Halle auf der Karte – auch wenn du selbst noch nicht dort warst"]},
  {v:"0.10.39",d:"01.01.2027",items:["Karte aufgeräumt: Jede Halle erscheint jetzt nur noch einmal – statt mehrfach für jede Kollegin und jeden Kollegen, die dort waren. Deine eigenen Venues und Einsätze bleiben unverändert"]},
  {v:"0.10.37",d:"01.01.2027",items:["Neu: Crew-Notizen – Ladezone, Strom, Nightliner, Rigging-Höhe und Tipps von Kolleg*innen, die in der Halle gearbeitet haben. Mit „stimmt“/„stimmt nicht“, Quatsch verschwindet automatisch","Venues öffnen sich jetzt in einem eigenen Fenster mit drei Reitern: Einsätze, Crew-Notizen und Private Notizen","Nach dem Eintragen eines Einsatzes: kurz 2 Fragen für die nächste Crew (überspringbar)"]},
  {v:"0.10.30",d:"01.01.2027",items:["Karte wieder in der gewohnten Optik (Länder-Einfärbung entfernt)"]},
