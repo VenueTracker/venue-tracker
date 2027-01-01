@@ -2475,7 +2475,7 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if
 document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle("on",b.dataset.lang===LANG));
 
 /* ---------- Version & Neuigkeiten ---------- */
-const APP_VERSION="0.10.35";
+const APP_VERSION="0.10.36";
 const CHANGELOG=[
  {v:"0.10.30",d:"01.01.2027",items:["Karte wieder in der gewohnten Optik (Länder-Einfärbung entfernt)"]},
  {v:"0.10.24",d:"30.12.2026",items:["Bessere Suche: genaue Treffer zuerst, keine Zufallstreffer mitten im Wort, Kürzel wie FFM, HH oder NYC"]},

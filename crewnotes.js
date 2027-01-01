@@ -117,7 +117,7 @@ function openCrewForm(only){
     <p class="hint">Nur was du selbst gesehen hast. Dein Name und das Datum stehen dabei. Nichts ausgewählt = bleibt wie es ist.</p>`}
     <div class="formbtns"><button type="button" class="btn" data-crback>${only?"Überspringen":"Abbrechen"}</button><button type="submit" class="btn v">Speichern</button></div>
     ${only?`<button type="button" class="vren-link" data-crfull>Mehr eintragen …</button>`:""}</form>`,"form");
-  const backTo=_crewCtx==="venue"&&_vs.id?(()=>{const id=_vs.id,b=_vs.back;return()=>openVenueSheet(id,"c",b)})():()=>openCrewNotes(p);
+  const backTo=_crewCtx==="venue"&&_vs.id?(()=>{const id=_vs.id,b=_vs.back,tb=only?"e":"c";return()=>openVenueSheet(id,tb,b)})():()=>openCrewNotes(p);
   $("#sheet")._back=backTo;window._crewFormBack=backTo;
   const f=$("#crf");
   f.querySelectorAll(".crunit button").forEach(b=>b.onclick=()=>{const box=b.closest(".crnum");box.querySelectorAll(".crunit button").forEach(x=>x.classList.toggle("on",x===b));

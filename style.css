@@ -1162,3 +1162,4 @@ header .status{display:none}
 .vtabs button.on i{background:rgba(255,255,255,.25)}.vtabs i.dot{min-width:7px;width:7px;height:7px;padding:0;background:#c9a7ff}
 .cempty{display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px;padding:20px 10px 14px}.cempty .ic{width:30px;height:30px;color:#c9a7ff}.cempty b{font-size:15px}.cempty span{color:#9fb0c2;font-size:13.5px;line-height:1.45}
 @media(max-width:400px){.vtabs button{font-size:12px}}
+.vpanel .vnote-add{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;padding:12px;border-radius:12px;background:#1c2b3a;border:1px solid rgba(255,255,255,.08);color:#eef3f7;font:600 14px "DM Sans",sans-serif}
