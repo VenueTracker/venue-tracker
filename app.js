@@ -2481,7 +2481,7 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if
 document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle("on",b.dataset.lang===LANG));
 
 /* ---------- Version & Neuigkeiten ---------- */
-const APP_VERSION="0.10.44";
+const APP_VERSION="0.10.45";
 const CHANGELOG=[
  {v:"0.10.42",d:"01.01.2027",items:["Crew-Notizen gehören jetzt fest zu genau einer Halle – auch wenn direkt daneben eine andere Halle liegt (z. B. Wiener Stadthalle D und F)"]},
  {v:"0.10.41",d:"01.01.2027",items:["Schnellerer Start: Die Karte lädt die Hallen nur noch neu, wenn sich etwas geändert hat, und braucht dafür deutlich weniger Daten – gut bei schlechtem Netz auf Tour"]},
@@ -3290,7 +3290,7 @@ function maybeMovedWelcome(){if(!lsGet("vt-moved-welcome",null))return;try{local
   // nur ein einziges Mal pro Gerät – auch wenn jemand weiter das alte Symbol benutzt (das leitet jedes Mal mit ?moved=1 um)
   if(lsGet("vt-moved-shown",null))return;lsSet("vt-moved-shown",1);
   const el=document.getElementById("authMoved");if(el)el.innerHTML="";
-  if(matchMedia("(display-mode: standalone)").matches||navigator.standalone)return;
+  if(matchMedia("(display-mode: standalone)").matches||navigator.standalone||window.VT_NATIVE)return;
   mvSheet(mvEn()?"Welcome to venuetracker.de":"Willkommen auf venuetracker.de",(mvEn()
     ?`<p>Done – you're on the new address. Please add the app to your home screen once more so it opens as an app again:</p>`
     :`<p>Geschafft – du bist auf der neuen Adresse. Füg die App bitte noch einmal zum Home-Bildschirm hinzu, damit sie wieder als App startet:</p>`)+homeHowto())}

@@ -33,6 +33,7 @@ async function pushDisable(){
 /* Einstellungen-Abschnitt */
 async function renderPushBox(){
   const box=document.getElementById("pushBox");if(!box)return;const en=pushEN();
+  if(window.VT_NATIVE){box.innerHTML=`<p class="hint">${en?"Notifications in the iPhone app are coming with the next update. Until then you can get them on your computer or in the browser.":"Mitteilungen in der iPhone-App kommen mit dem nächsten Update. Bis dahin bekommst du sie am Computer oder im Browser."}</p>`;return}
   if(!pushSupported()){box.innerHTML=`<p class="hint">${en?"This browser can't receive notifications.":"Dieser Browser kann keine Mitteilungen empfangen."}</p>`;return}
   if(pushIOS()&&!pushStandalone()){box.innerHTML=`<p class="hint">${en?"On iPhone this only works if Venue Tracker is installed: in Safari tap Share → Add to Home Screen, then open it from there.":"Auf dem iPhone geht das nur, wenn Venue Tracker installiert ist: in Safari auf Teilen → Zum Home-Bildschirm, dann von dort öffnen."}</p>`;return}
   box.innerHTML=`<p class="hint">${en?"Loading …":"Lade …"}</p>`;
