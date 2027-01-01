@@ -26,3 +26,6 @@ exception when others then return new; -- darf nie das Speichern blockieren
 end $$;
 drop trigger if exists venues_hall_from_data on public.venues;
 create trigger venues_hall_from_data before insert or update on public.venues for each row execute function public.venues_hall_from_data();
+
+grant select on public.halls to authenticated;
+revoke all on public.halls from anon;
