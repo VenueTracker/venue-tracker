@@ -240,8 +240,7 @@ const ONBOARD_EN=[
  {i:"camera",t:"Almost done!",d:"Quickly fill in your <b>profile</b> – picture, trade and qualifications. The full guide is always available in the settings."}
 ];
 const CHANGELOG_EN={
- "0.10.29":["Map: country borders sharp again, without shadow"],
- "0.10.25":["Map: countries you have worked in are highlighted – the more shows, the brighter (can be turned off in settings)"],
+ "0.10.30":["Map back to its familiar look (country highlighting removed)"],
  "0.10.24":["Better search: exact matches first, no random mid-word hits, abbreviations like FFM, HH or NYC"],
  "0.10.23":["Closing an achievement in a profile takes you back to the profile"],
  "0.10.22":["Different halls at the same place (e.g. Stadthalle D and F) are no longer merged"],
@@ -377,4 +376,3 @@ Object.assign(I18N_EN,{"Profil-Banner":"Profile banner","„Automatisch“ passt
 Object.assign(I18N_EN,{"Melden":"Report","Blockieren":"Block","Blockierte Nutzer":"Blocked users","Blockierung aufheben":"Unblock","Aufheben":"Unblock","Was ist los?":"What's wrong?","Details":"Details","Was ist passiert?":"What happened?","Meldung senden":"Send report","Beleidigung oder Belästigung":"Insults or harassment","Unangemessenes Profilbild oder Text":"Inappropriate profile picture or text","Fake-Profil oder Spam":"Fake profile or spam","Etwas anderes":"Something else","Du hast niemanden blockiert.":"You haven't blocked anyone.","Dieses Profil ist nicht verfügbar.":"This profile is not available.","Bitte einen Grund auswählen":"Please choose a reason","Danke für deine Meldung – wir schauen uns das an.":"Thanks for your report – we'll look into it.","Diese Personen sehen dich nicht in der Suche und können dir keine Anfragen schicken.":"These people don't see you in search and can't send you requests."});
 Object.assign(I18N_EN,{"Nutzungsbedingungen":"Terms of use"});
 Object.assign(I18N_EN,{"Mit „Registrieren“ akzeptierst du die":"By tapping “Sign up” you accept the","und die":"and the","Datenschutzerklärung":"privacy policy"});
-Object.assign(I18N_EN,{"Meine Länder auf der Karte hervorheben":"Highlight my countries on the map"});

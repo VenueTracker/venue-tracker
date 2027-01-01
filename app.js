@@ -425,36 +425,11 @@ async function loadAtlas(){
     // Schatten um die Küsten: zwei weiche dunkle Ränder direkt mitgezeichnet statt CSS-Unschärfe über die ganze Fläche (spart auf dem Handy viel Grafikspeicher)
     const rend=L.canvas({padding:.3,pane:"atlas"});
     const halo=(wt,op)=>L.geoJSON(geo,{interactive:false,pane:"atlas",renderer:rend,style:{fill:false,color:"#000",weight:wt,opacity:op}});
-    // Flächen (eigene Länder heller) ohne Linien, die Grenzen kommen danach als eigene Ebene obendrauf –
-    // so sehen sie überall genau gleich aus wie vor der Einfärbung
-    // Reihenfolge beim Anlegen = Reihenfolge beim Zeichnen: Küstenschatten zuerst, sonst liegen sie über den Grenzen
-    const h1=halo(12,.10),h2=halo(6,.16);
-    atlasLand=L.geoJSON(geo,{interactive:false,pane:"atlas",renderer:rend,style:atlasStyle});
-    const borders=L.geoJSON(geo,{interactive:false,pane:"atlas",renderer:rend,style:{fill:false,color:"#3b5168",weight:.8,opacity:1}});
-    atlasLayer=L.layerGroup([h1,h2,atlasLand,borders]);
+    atlasLayer=L.layerGroup([halo(12,.10),halo(6,.16),L.geoJSON(geo,{interactive:false,pane:"atlas",renderer:rend,
+      style:{fillColor:"#1d2e41",fillOpacity:1,color:"#3b5168",weight:.8,opacity:1}})]);
     applyMapLayers();
   }catch(e){console.warn("Atlas-Karte nicht geladen",e);if(mapStyle==="atlas")setMapStyle("streets")}
 }
-/* Länder, in denen du gearbeitet hast, heller einfärben (je mehr Einsätze, desto heller) */
-let atlasLand=null,_myCountries=null,_myCountriesKey="";
-const NE_ALIAS={"united states":"United States of America","vereinigte staaten":"United States of America","vereinigte staaten von amerika":"United States of America","usa":"United States of America",
-  "uae":"United Arab Emirates","vae":"United Arab Emirates","czech republic":"Czechia","bosnien und herzegowina":"Bosnia and Herz.","nordmazedonien":"North Macedonia",
-  "argentinien":"Argentina","indien":"India","neuseeland":"New Zealand","russland":"Russia","katar":"Qatar","saudi arabien":"Saudi Arabia","kolumbien":"Colombia",
-  "marokko":"Morocco","agypten":"Egypt","zypern":"Cyprus","albanien":"Albania","weissrussland":"Belarus","moldau":"Moldova","georgien":"Georgia","armenien":"Armenia",
-  "aserbaidschan":"Azerbaijan","kasachstan":"Kazakhstan","philippinen":"Philippines","indonesien":"Indonesia","dominikanische republik":"Dominican Rep.","kuba":"Cuba","jordanien":"Jordan","libanon":"Lebanon","tunesien":"Tunisia"};
-function neName(c){const n=norm(c||"").replace(/-/g," ").trim();return norm(NE_ALIAS[n]||(typeof COUNTRY_EN!=="undefined"&&COUNTRY_EN[c])||c||"")}
-function myCountries(){const key=state.venues.length+":"+state.venues.reduce((a,v)=>a+(v.gigs||[]).length,0);
-  if(_myCountries&&_myCountriesKey===key)return _myCountries;const m=new Map();
-  for(const v of state.venues){const n=(v.gigs||[]).length;if(!n||!v.country)continue;const k=neName(v.country);m.set(k,(m.get(k)||0)+n)}
-  _myCountries=m;_myCountriesKey=key;return m}
-function showCountries(){return lsGet("vt-showcountries",true)!==false}
-function atlasStyle(f){const base={fillColor:"#1d2e41",fillOpacity:1,stroke:false};
-  if(!showCountries())return base;const m=myCountries();const n=m.get(norm(f.properties.name||""));if(!n)return base;
-  const max=Math.max(...m.values());const t=Math.sqrt(n/max);const a=[44,58,86],b=[76,68,128]; // heller, leicht lila
-  const c=`rgb(${a.map((x,i)=>Math.round(x+(b[i]-x)*t)).join(",")})`;return {...base,fillColor:c}} // Grenze als normaler dünner Strich wie bei allen Ländern
-function atlasRestyle(){if(atlasLand)atlasLand.setStyle(atlasStyle)}
-function setShowCountries(on){lsSet("vt-showcountries",!!on);tglSet($("#cntTgl"),on);atlasRestyle()}
-document.addEventListener("click",e=>{const b=e.target.closest("#cntTgl");if(b)setShowCountries(!b.classList.contains("on"))});
 function setMapStyle(st){
   mapStyle=st;lsSet("vt-mapstyle",st);
   if(!map)return;
@@ -529,7 +504,6 @@ function itemMarker(it,kind,pos){
 let _rmBand=null,_rmBounds=null;
 function renderMap(reason){
   if(!map)return;
-  if(reason!=="view"&&atlasLand){const k=_myCountriesKey;myCountries();if(k!==_myCountriesKey)atlasRestyle()}
   const z=map.getZoom();
   const band=[z>=6,z>=GREY_MIN_ZOOM,z>=LABEL_ZOOM,z>=DIR_MIN_ZOOM,z>=DETAIL_ZOOM,z>=14,tourFilter,!!pickCb].join();
   if(reason==="view"&&band===_rmBand&&(!_rmBounds||_rmBounds.contains(map.getBounds())))return;
@@ -2290,7 +2264,6 @@ $("#settingsBtn").onclick=()=>{
     <div class="secttl">Darstellung</div>
     <div class="langrow"><span>Sprache</span><div class="seg" id="langSeg"><button type="button" data-lang="de" class="${LANG==="de"?"on":""}" data-noi18n>Deutsch</button><button type="button" data-lang="en" class="${LANG==="en"?"on":""}" data-noi18n>English</button></div></div>
     <div class="langrow"><span>Tourroute auf der Karte</span>${tglHtml("routeTgl",showRoute(),"Tourroute auf der Karte")}</div>
-    <div class="langrow"><span>Meine Länder auf der Karte hervorheben</span>${tglHtml("cntTgl",showCountries(),"Meine Länder auf der Karte hervorheben")}</div>
     <div class="secttl">Mitteilungen aufs Handy</div>
     <div id="pushBox"></div>
     <div class="secttl">Hilfe</div>
@@ -2501,10 +2474,9 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if
 document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle("on",b.dataset.lang===LANG));
 
 /* ---------- Version & Neuigkeiten ---------- */
-const APP_VERSION="0.10.29";
+const APP_VERSION="0.10.30";
 const CHANGELOG=[
- {v:"0.10.29",d:"01.01.2027",items:["Karte: Ländergrenzen wieder scharf wie vorher, ohne Schatten"]},
- {v:"0.10.25",d:"01.01.2027",items:["Karte: Länder, in denen du gearbeitet hast, leuchten heller – je mehr Einsätze, desto heller (abschaltbar in den Einstellungen)"]},
+ {v:"0.10.30",d:"01.01.2027",items:["Karte wieder in der gewohnten Optik (Länder-Einfärbung entfernt)"]},
  {v:"0.10.24",d:"30.12.2026",items:["Bessere Suche: genaue Treffer zuerst, keine Zufallstreffer mitten im Wort, Kürzel wie FFM, HH oder NYC"]},
  {v:"0.10.23",d:"27.12.2026",items:["Errungenschaft im Profil schließen führt zurück ins Profil"]},
  {v:"0.10.22",d:"27.12.2026",items:["Verschiedene Hallen am selben Ort (z. B. Stadthalle D und F) werden nicht mehr zusammengelegt"]},
