@@ -241,6 +241,7 @@ const ONBOARD_EN=[
  {i:"camera",t:"Almost done!",d:"Quickly fill in your <b>profile</b> – picture, trade and qualifications. The full guide is always available in the settings."}
 ];
 const CHANGELOG_EN={
+ "0.10.42":["Crew notes now belong to exactly one venue – even if another venue is right next door (e.g. Wiener Stadthalle D and F)"],
  "0.10.41":["Faster start: the map only reloads venues when something has changed and needs much less data – handy with bad reception on tour"],
  "0.10.40":["“Venue has a new name?” now works for every venue on the map – even if you haven’t been there yourself"],
  "0.10.39":["Cleaner map: every venue now appears only once – instead of once for every colleague who worked there. Your own venues and gigs stay unchanged"],

@@ -19,8 +19,17 @@ const cic=k=>`<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentCol
 function crewEnabled(){return !!state.user}
 function crewBtnHtml(attrs){return crewEnabled()?`<button type="button" class="btn crewbtn" ${attrs}>${cic("tip")} Crew-Notizen</button>`:""}
 // eigene Venue mit Einsatz in der Nähe → darf schreiben und abstimmen
-function crewWasThere(p){let best=null;for(const v of state.venues){if(v.lat==null||!isFinite(v.lat)||!(v.gigs||[]).length)continue;
-  if(distKm(v,p)<0.25){const d=(v.gigs||[]).map(g=>g.date||"").sort().pop();if(!best||d>best)best=d}}return best}
+// Crew-Notizen gehören fest zu EINER Halle – nie zu einer anderen in der Nähe.
+// Welche Halle gehört zu meinen Venues? (aus der Datenbank, Spalte hall_id)
+let _crewOwnHall=new Map(),_crewOwnAt=0;
+async function crewOwnHalls(force){if(!state.user)return _crewOwnHall;if(!force&&Date.now()-_crewOwnAt<5*60e3)return _crewOwnHall;
+  try{const {data,error}=await sb.from("venues").select("id,hall_id").eq("user_id",state.user.id);
+    if(!error){_crewOwnHall=new Map((data||[]).filter(x=>x.hall_id).map(x=>[x.id,x.hall_id]));_crewOwnAt=Date.now()}}catch(_){}
+  return _crewOwnHall}
+// eigene Venue mit Einsatz in GENAU dieser Halle → darf schreiben und abstimmen
+function crewWasThere(p){if(!p||!p.hallId)return null;let best=null;
+  for(const v of state.venues){if(!(v.gigs||[]).length||_crewOwnHall.get(v.id)!==p.hallId)continue;
+    const d=(v.gigs||[]).map(g=>g.date||"").sort().pop();if(!best||d>best)best=d}return best}
 function crewSamePlace(f,p){return distKm(f,p)<0.2&&!(dupHallLetter(f.name||"",p.name||"")||dupDigits(f.name||"")!==dupDigits(p.name||""))}
 const m2ft=m=>{let tin=Math.round(m/0.0254);return `${Math.floor(tin/12)}′ ${tin%12}″`};
 const crewVal=f=>{if(f.field!=="rig_hoehe")return f.value;const m=+f.value;const ms=(Math.round(m*100)/100).toLocaleString("de-DE")+" m";return LANG==="en"?`${m2ft(m)} (${ms})`:`${ms} (${m2ft(m)})`};
@@ -34,10 +43,11 @@ const crewMon=d=>{const x=new Date(d);return x.toLocaleDateString(LANG==="en"?"e
 
 /* ---------- Laden & Darstellen ---------- */
 let _crewPlace=null,_crewBack=null,_crewCache=new Map(),_crewCtx="sheet"; // _crewCtx: "sheet" (eigenes Fenster) oder "venue" (Reiter)
-const crewPKey=p=>(+p.lat).toFixed(4)+","+(+p.lng).toFixed(4)+","+norm(p.name||"");
+const crewPKey=p=>"h:"+(p.hallId||"");
 async function crewLoad(p,force){const k=crewPKey(p);if(!force&&_crewCache.has(k))return _crewCache.get(k);
-  const {data,error}=await sb.rpc("crew_facts_near",{p_lat:+p.lat,p_lng:+p.lng});if(error)throw error;
-  const facts=(data||[]).filter(f=>crewSamePlace(f,p));_crewCache.set(k,facts);return facts}
+  if(!p.hallId)return [];
+  const {data,error}=await sb.rpc("crew_facts_hall",{p_hall:p.hallId});if(error)throw error;
+  const facts=data||[];_crewCache.set(k,facts);return facts}
 function crewCount(facts){return new Set(facts.filter(f=>f.field!=="tip").map(f=>f.field)).size+facts.filter(f=>f.field==="tip").length}
 function crewHtml(p,facts){
   const there=crewWasThere(p);
@@ -59,10 +69,10 @@ function crewHtml(p,facts){
   return h}
 // eigenes Fenster (Hallen von Kollegen)
 async function openCrewNotes(p,back){
-  _crewPlace={name:p.name,city:p.city||"",lat:+p.lat,lng:+p.lng};_crewCtx="sheet";if(back!==undefined)_crewBack=back;
-  if(!isFinite(_crewPlace.lat)){toast("Diese Venue hat keinen Kartenpunkt");return}
+  _crewPlace={name:p.name,city:p.city||"",lat:+p.lat,lng:+p.lng,hallId:p.hallId||p.hall_id||null};_crewCtx="sheet";if(back!==undefined)_crewBack=back;
   openSheet(p.name,`<div class="fempty">Lade …</div>`,"form");$("#sheet")._back=_crewBack;
-  try{const facts=await crewLoad(_crewPlace,true);window._crewFacts=facts;$("#sheetBody").innerHTML=crewHtml(_crewPlace,facts)}catch(e){$("#sheetBody").innerHTML=`<div class="empty">Fehler: ${esc(e.message||e)}</div>`}
+  if(!_crewPlace.hallId){$("#sheetBody").innerHTML=`<div class="cempty">${cic("tip")}<b>Noch keine Crew-Notizen zu dieser Halle.</b><span>Crew-Notizen gibt es, sobald die Halle geprüft und freigegeben ist.</span></div>`;return}
+  try{await crewOwnHalls();const facts=await crewLoad(_crewPlace,true);window._crewFacts=facts;$("#sheetBody").innerHTML=crewHtml(_crewPlace,facts)}catch(e){$("#sheetBody").innerHTML=`<div class="empty">Fehler: ${esc(e.message||e)}</div>`}
 }
 function crewRefresh(){if(_crewCtx==="venue"&&sheetMode==="venue3")vsRender(true);else openCrewNotes(_crewPlace)}
 
@@ -71,7 +81,8 @@ let _vs={id:null,tab:"e",back:null};
 function openVenueSheet(id,tab,back){const v=state.venues.find(x=>x.id===id);if(!v)return;
   _vs={id,tab:tab||"e",back:back===undefined?_vs.back:back};openSheet(v.name,`<div id="vsWrap"></div>`,"venue3");$("#sheet")._back=_vs.back;vsRender()}
 async function vsRender(reloadCrew){const v=state.venues.find(x=>x.id===_vs.id);if(!v){closeSheet();return}
-  const p={name:v.name,city:v.city,lat:+v.lat,lng:+v.lng};const hasPt=isFinite(p.lat);
+  if(!_crewOwnHall.has(v.id)&&!_vs._hallAsked){_vs._hallAsked=v.id;crewOwnHalls(true).then(()=>{if(sheetMode==="venue3"&&_vs.id===v.id)vsRender("keep")})}
+  const p={name:v.name,city:v.city,lat:+v.lat,lng:+v.lng,hallId:_crewOwnHall.get(v.id)||null};const hasPt=!!p.hallId;
   const k=crewPKey(p);let facts=_crewCache.get(k)||null;
   const cnt=facts?crewCount(facts):null;const hasNote=!!(v.notes||"").trim();
   const sub=[v.city,v.country].filter(Boolean).join(", ")+` · ${(v.gigs||[]).length} ${(v.gigs||[]).length===1?"Einsatz":"Einsätze"}`;
@@ -80,7 +91,7 @@ async function vsRender(reloadCrew){const v=state.venues.find(x=>x.id===_vs.id);
     <button type="button" data-vtab="p" class="${_vs.tab==="p"?"on":""}">Private Notizen${hasNote?` <i class="dot"></i>`:""}</button></div>`;
   let body="";
   if(_vs.tab==="e")body=venueBodyInner(v).replace(/<button type="button" class="vnote-add"[^]*?<\/button>|<details class="vnote">[^]*?<\/details>/,"");
-  else if(_vs.tab==="c")body=!hasPt?`<div class="cempty"><b>Diese Venue hat noch keinen Kartenpunkt.</b><span>Setz ihn unter „Bearbeiten“, dann gibt es hier Crew-Notizen.</span></div>`:facts?crewHtml(p,facts):`<div class="fempty">Lade …</div>`;
+  else if(_vs.tab==="c")body=!hasPt?(_vs._hallAsked===v.id&&_crewOwnAt?`<div class="cempty"><b>Noch keine Crew-Notizen möglich.</b><span>Crew-Notizen gehören fest zu einer Halle. Sobald deine Venue geprüft und freigegeben ist, kannst du hier welche eintragen.</span></div>`:`<div class="fempty">Lade …</div>`):facts?crewHtml(p,facts):`<div class="fempty">Lade …</div>`;
   else body=`<div class="cfhint">${ic("edit")} Nur für dich sichtbar – niemand sonst sieht diese Notizen.</div>${venueNoteHtml(v).replace('<details class="vnote">','<details class="vnote" open>')}`;
   const w=$("#vsWrap");if(!w)return;const st=$("#sheetBody").scrollTop;
   w.innerHTML=`<div class="vsub">${esc(sub)}</div>${tabs}<div class="vpanel">${body}</div>`;
@@ -134,7 +145,7 @@ function openCrewForm(only){
       const val=String(Math.round(m*100)/100);if(val!==box.dataset.cur)todo.push([box.dataset.crn,val])}
     if(tip)todo.push(["tip",tip]);if(!todo.length){backTo();return}
     const btn=f.querySelector("[type=submit]");btn.disabled=true;let bad=0;
-    for(const [k,v] of todo){const {data,error}=await sb.rpc("crew_fact_add",{p_lat:p.lat,p_lng:p.lng,p_name:p.name,p_city:p.city,p_field:k,p_value:v});
+    for(const [k,v] of todo){const {data,error}=await sb.rpc("crew_fact_add_hall",{p_hall:p.hallId,p_field:k,p_value:v});
       if(error||!["ok","same"].includes(data)){bad++;if(data==="not_there"){toast("Du hast hier keinen Einsatz eingetragen");break}if(data==="limit"){toast("Für heute genug eingetragen");break}}}
     _crewCache.delete(crewPKey(p));if(!bad)toast("Danke – die nächste Crew freut sich!");backTo()};
 }
@@ -144,7 +155,8 @@ const CREW_ASK_ORDER=["ladezone","strom","nl_park","rig_hoehe","docks","nl_strom
 async function crewAskAfterGig(v){try{
   if(!crewEnabled()||!v||v.lat==null||!isFinite(v.lat))return;
   const key="vt-crewask-"+v.id+"-"+today();if(lsGet(key,null))return;
-  const p={name:v.name,city:v.city||"",lat:+v.lat,lng:+v.lng};if(!crewWasThere(p))return;
+  await crewOwnHalls(true);const hid=_crewOwnHall.get(v.id);if(!hid)return; // neue Venue ohne Halle (noch in Prüfung) → nicht fragen
+  const p={name:v.name,city:v.city||"",lat:+v.lat,lng:+v.lng,hallId:hid};if(!crewWasThere(p))return;
   const facts=await crewLoad(p,true);const have=new Set(facts.map(f=>f.field));
   const miss=CREW_ASK_ORDER.filter(k=>!have.has(k)).slice(0,2);if(!miss.length)return;lsSet(key,1);
   setTimeout(()=>{if(sheetMode==="form"&&$("#sheet").classList.contains("on"))return; // nicht mitten in ein anderes Formular
