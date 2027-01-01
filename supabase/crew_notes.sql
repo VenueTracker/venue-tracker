@@ -33,7 +33,7 @@ create or replace function public.crew_field_ok(f text, v text) returns boolean 
     when 'nl_strom' then v = any(array['Keiner','16 A','32 A','63 A'])
     when 'strom' then v = any(array['32 A','63 A','125 A','250 A','Powerlock'])
     when 'rigging' then v = any(array['Ja','Nein'])
-    when 'rig_hoehe' then v = any(array['bis 8 m','8–12 m','12–16 m','16–20 m','über 20 m'])
+    when 'rig_hoehe' then case when v ~ '^\d{1,2}(\.\d)?$' then v::numeric between 2 and 60 else false end
     when 'catering' then v = any(array['Vor Ort','Extern','Keins'])
     when 'duschen' then v = any(array['Ja','Nein'])
     when 'wlan' then v = any(array['Ja','Nein'])

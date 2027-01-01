@@ -7,7 +7,7 @@ const CREW_FIELDS=[
   {k:"nl_strom",g:"nl",l:"Stromanschlüsse für Nightliner",o:["Keiner","16 A","32 A","63 A"]},
   {k:"strom",g:"strom",l:"Größter Stromanschluss",o:["32 A","63 A","125 A","250 A","Powerlock"]},
   {k:"rigging",g:"strom",l:"Rigging-Punkte",o:["Ja","Nein"]},
-  {k:"rig_hoehe",g:"strom",l:"Max. Rigging-Höhe",o:["bis 8 m","8–12 m","12–16 m","16–20 m","über 20 m"]},
+  {k:"rig_hoehe",g:"strom",l:"Max. Rigging-Höhe",num:true},
   {k:"catering",g:"crew",l:"Catering",o:["Vor Ort","Extern","Keins"]},
   {k:"duschen",g:"crew",l:"Duschen",o:["Ja","Nein"]},
   {k:"wlan",g:"crew",l:"WLAN für die Crew",o:["Ja","Nein"]}];
@@ -22,6 +22,7 @@ function crewBtnHtml(attrs){return crewEnabled()?`<button type="button" class="b
 function crewWasThere(p){let best=null;for(const v of state.venues){if(v.lat==null||!isFinite(v.lat)||!(v.gigs||[]).length)continue;
   if(distKm(v,p)<0.25){const d=(v.gigs||[]).map(g=>g.date||"").sort().pop();if(!best||d>best)best=d}}return best}
 function crewSamePlace(f,p){return distKm(f,p)<0.2&&!(dupHallLetter(f.name||"",p.name||"")||dupDigits(f.name||"")!==dupDigits(p.name||""))}
+const crewVal=f=>f.field==="rig_hoehe"?String(f.value).replace(".",",")+" m":f.value;
 const crewMon=d=>{const x=new Date(d);return x.toLocaleDateString(LANG==="en"?"en-GB":"de-DE",{month:"short",year:"numeric"})};
 let _crewPlace=null,_crewBack=null;
 async function openCrewNotes(p,back){
@@ -34,7 +35,7 @@ async function openCrewNotes(p,back){
   const there=crewWasThere(_crewPlace);
   const votes=f=>f.mine?`<button type="button" class="vb del" data-crdel="${f.id}">Löschen</button>`
     :`<button type="button" class="vb up${f.my_vote===1?" on":""}" data-crv="${f.id}" data-v="1" ${there?"":"disabled"}>${cic("check")}<em>${f.ok}</em></button><button type="button" class="vb dn${f.my_vote===-1?" on":""}" data-crv="${f.id}" data-v="-1" ${there?"":"disabled"}>${ic("x")}<em>${f.no}</em></button>`;
-  const row=(lab,f)=>`<div class="cfact${f.no>=2&&f.no>f.ok?" warn":""}"><div class="cfl"><span class="lab">${esc(lab)}</span><b>${esc(f.value)}</b><small><span class="cwho">${esc(f.username||"?")}</span> · ${crewMon(f.created_at)}</small></div><div class="cvote">${votes(f)}</div></div>`;
+  const row=(lab,f)=>`<div class="cfact${f.no>=2&&f.no>f.ok?" warn":""}"><div class="cfl"><span class="lab">${esc(lab)}</span><b>${esc(crewVal(f))}</b><small><span class="cwho">${esc(f.username||"?")}</span> · ${crewMon(f.created_at)}</small></div><div class="cvote">${votes(f)}</div></div>`;
   let h=`<div class="cfhint">${cic("lock")} Von Kolleg*innen, die hier gearbeitet haben. Deine privaten Notizen sieht nur du.</div>`;
   let any=false;
   for(const [g,icn,title] of CREW_GROUPS){const rows=CREW_FIELDS.filter(x=>x.g===g).map(x=>{const f=facts.find(y=>y.field===x.k);return f?row(x.l,f):""}).join("");
@@ -51,7 +52,8 @@ function openCrewForm(){
   const mine=k=>{const f=facts.find(y=>y.field===k&&y.mine);return f?f.value:""};
   openSheet("Crew-Notiz ergänzen",`<form id="crf" autocomplete="off"><div class="sub2">${esc(p.name)}${p.city?` · ${esc(p.city)}`:""}</div>
     <div class="cfhint ok">${cic("check")} Du warst hier${there?` am ${fmtDate(there)}`:""} – deshalb darfst du Crew-Notizen ergänzen.</div>
-    ${CREW_FIELDS.map(x=>`<label class="f">${esc(x.l)}</label><div class="crchips" data-crf="${x.k}" data-cur="${esc(mine(x.k))}">${x.o.map(o=>`<button type="button" class="cchip2${mine(x.k)===o?" on":""}" data-o="${esc(o)}">${esc(o)}</button>`).join("")}</div>`).join("")}
+    ${CREW_FIELDS.map(x=>x.num?`<label class="f">${esc(x.l)}</label><div class="crnum"><input class="in" type="text" inputmode="decimal" data-crn="${x.k}" data-cur="${esc(mine(x.k))}" value="${esc(String(mine(x.k)).replace(".",","))}" placeholder="z. B. 14,5" maxlength="4"><span>Meter</span></div>`
+      :`<label class="f">${esc(x.l)}</label><div class="crchips" data-crf="${x.k}" data-cur="${esc(mine(x.k))}">${x.o.map(o=>`<button type="button" class="cchip2${mine(x.k)===o?" on":""}" data-o="${esc(o)}">${esc(o)}</button>`).join("")}</div>`).join("")}
     <label class="f">Tipp <small class="pfhint" style="display:inline">(optional, max. 200 Zeichen)</small></label>
     <textarea class="in" name="tip" maxlength="200" rows="3" placeholder="z. B. Dock 2 ist steiler – Cases mit Bremse nehmen."></textarea>
     <p class="hint">Nur was du selbst gesehen hast. Dein Name und das Datum stehen dabei. Nichts ausgewählt = bleibt wie es ist.</p>
@@ -62,6 +64,9 @@ function openCrewForm(){
   f.onsubmit=async e=>{e.preventDefault();const tip=(f.tip.value||"").trim();
     if(tip&&typeof offensive==="function"&&offensive(tip)){toast("Bitte ohne Beleidigungen");return}
     const todo=[];f.querySelectorAll("[data-crf]").forEach(box=>{const on=box.querySelector(".cchip2.on");if(on&&on.dataset.o!==box.dataset.cur)todo.push([box.dataset.crf,on.dataset.o])});
+    for(const inp of f.querySelectorAll("[data-crn]")){const raw=inp.value.trim().replace(",",".");if(!raw)continue;
+      if(!/^\d{1,2}(\.\d)?$/.test(raw)||+raw<2||+raw>60){toast("Rigging-Höhe bitte in Metern, z. B. 14,5");inp.focus();return}
+      const val=String(+raw);if(val!==inp.dataset.cur)todo.push([inp.dataset.crn,val])}
     if(tip)todo.push(["tip",tip]);if(!todo.length){openCrewNotes(p);return}
     const btn=f.querySelector("[type=submit]");btn.disabled=true;let bad=0;
     for(const [k,v] of todo){const {data,error}=await sb.rpc("crew_fact_add",{p_lat:p.lat,p_lng:p.lng,p_name:p.name,p_city:p.city,p_field:k,p_value:v});
