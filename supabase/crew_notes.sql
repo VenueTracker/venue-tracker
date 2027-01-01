@@ -26,13 +26,14 @@ alter table public.crew_votes enable row level security;
 -- erlaubte Felder und Antworten (Freitext nur beim Tipp)
 create or replace function public.crew_field_ok(f text, v text) returns boolean language sql immutable as $$
   select case f
-    when 'ladezone' then v = any(array['Rampe','Ebenerdig','Lastenaufzug','Kran'])
+    when 'ladezone' then v = any(array['Rampe','LKW-Docks','Ebenerdig','Lastenaufzug','Kran'])
     when 'docks' then v = any(array['1','2','3','4+'])
     when 'sattelzug' then v = any(array['Ja','Nein'])
     when 'nl_park' then v = any(array['Ja','Nein','Nur nach Absprache'])
     when 'nl_strom' then v = any(array['Keiner','16 A','32 A','63 A'])
     when 'strom' then v = any(array['32 A','63 A','125 A','250 A','Powerlock'])
     when 'rigging' then v = any(array['Ja','Nein'])
+    when 'rig_hoehe' then v = any(array['bis 8 m','8–12 m','12–16 m','16–20 m','über 20 m'])
     when 'catering' then v = any(array['Vor Ort','Extern','Keins'])
     when 'duschen' then v = any(array['Ja','Nein'])
     when 'wlan' then v = any(array['Ja','Nein'])
@@ -100,8 +101,8 @@ begin
   else insert into public.crew_votes (fact_id, user_id, vote) values (p_id, auth.uid(), p_vote)
        on conflict (fact_id, user_id) do update set vote = excluded.vote, created_at = now(); end if;
   select count(*) filter (where vote = 1), count(*) filter (where vote = -1) into okc, noc from public.crew_votes where fact_id = p_id;
-  -- deutlich „stimmt nicht“ → ausblenden (kommt später in die Admin-Prüfung)
-  if noc >= 3 and noc >= okc * 2 then update public.crew_facts set hidden = true where id = p_id; return 'hidden'; end if;
+  -- deutlich „stimmt nicht“ → automatisch gelöscht, keine Prüfung durch den Admin
+  if noc >= 3 and noc >= okc * 2 then delete from public.crew_facts where id = p_id; return 'deleted'; end if;
   return 'ok';
 end $$;
 

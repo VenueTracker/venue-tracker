@@ -1148,3 +1148,4 @@ header .status{display:none}
 .ctip{padding:10px;border-radius:12px;background:rgba(255,255,255,.035);margin-bottom:5px}.ctip p{margin:0 0 6px;font-size:14px;line-height:1.4;white-space:pre-wrap}.ctipf{display:flex;justify-content:space-between;align-items:center;gap:8px}.ctipf small{font-size:11px;color:#6f8296}
 .crewadd{width:100%;margin-top:6px;display:flex;gap:6px;justify-content:center;align-items:center}
 .crchips{display:flex;flex-wrap:wrap;gap:6px}.cchip2{padding:7px 12px;border-radius:999px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);font:600 13.5px "DM Sans",sans-serif;color:#c3cfdb;cursor:pointer}.cchip2.on{background:#7d47e6;border-color:#a678ff;color:#fff}
+.cwho{color:#c9a7ff;font-weight:600}

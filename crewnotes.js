@@ -1,12 +1,13 @@
 /* Crew-Notizen: Infos von Kolleg*innen für Kolleg*innen (Testphase: nur für den Admin sichtbar) */
 const CREW_FIELDS=[
-  {k:"ladezone",g:"laden",l:"Ladezone",o:["Rampe","Ebenerdig","Lastenaufzug","Kran"]},
+  {k:"ladezone",g:"laden",l:"Ladezone",o:["Rampe","LKW-Docks","Ebenerdig","Lastenaufzug","Kran"]},
   {k:"docks",g:"laden",l:"Anzahl Docks",o:["1","2","3","4+"]},
   {k:"sattelzug",g:"laden",l:"Sattelzug bis ans Tor",o:["Ja","Nein"]},
   {k:"nl_park",g:"nl",l:"Nightliner-Parkplatz",o:["Ja","Nein","Nur nach Absprache"]},
-  {k:"nl_strom",g:"nl",l:"Landstrom für Nightliner",o:["Keiner","16 A","32 A","63 A"]},
+  {k:"nl_strom",g:"nl",l:"Stromanschlüsse für Nightliner",o:["Keiner","16 A","32 A","63 A"]},
   {k:"strom",g:"strom",l:"Größter Stromanschluss",o:["32 A","63 A","125 A","250 A","Powerlock"]},
   {k:"rigging",g:"strom",l:"Rigging-Punkte",o:["Ja","Nein"]},
+  {k:"rig_hoehe",g:"strom",l:"Max. Rigging-Höhe",o:["bis 8 m","8–12 m","12–16 m","16–20 m","über 20 m"]},
   {k:"catering",g:"crew",l:"Catering",o:["Vor Ort","Extern","Keins"]},
   {k:"duschen",g:"crew",l:"Duschen",o:["Ja","Nein"]},
   {k:"wlan",g:"crew",l:"WLAN für die Crew",o:["Ja","Nein"]}];
@@ -33,13 +34,13 @@ async function openCrewNotes(p,back){
   const there=crewWasThere(_crewPlace);
   const votes=f=>f.mine?`<button type="button" class="vb del" data-crdel="${f.id}">Löschen</button>`
     :`<button type="button" class="vb up${f.my_vote===1?" on":""}" data-crv="${f.id}" data-v="1" ${there?"":"disabled"}>${cic("check")}<em>${f.ok}</em></button><button type="button" class="vb dn${f.my_vote===-1?" on":""}" data-crv="${f.id}" data-v="-1" ${there?"":"disabled"}>${ic("x")}<em>${f.no}</em></button>`;
-  const row=(lab,f)=>`<div class="cfact${f.no>=2&&f.no>f.ok?" warn":""}"><div class="cfl"><span class="lab">${esc(lab)}</span><b>${esc(f.value)}</b><small>${esc(f.username||"?")} · ${crewMon(f.created_at)}</small></div><div class="cvote">${votes(f)}</div></div>`;
+  const row=(lab,f)=>`<div class="cfact${f.no>=2&&f.no>f.ok?" warn":""}"><div class="cfl"><span class="lab">${esc(lab)}</span><b>${esc(f.value)}</b><small><span class="cwho">${esc(f.username||"?")}</span> · ${crewMon(f.created_at)}</small></div><div class="cvote">${votes(f)}</div></div>`;
   let h=`<div class="cfhint">${cic("lock")} Von Kolleg*innen, die hier gearbeitet haben. Deine privaten Notizen sieht nur du.</div>`;
   let any=false;
   for(const [g,icn,title] of CREW_GROUPS){const rows=CREW_FIELDS.filter(x=>x.g===g).map(x=>{const f=facts.find(y=>y.field===x.k);return f?row(x.l,f):""}).join("");
     if(rows){any=true;h+=`<div class="csec"><div class="csh">${cic(icn)}<span>${title}</span></div>${rows}</div>`}}
   const tips=facts.filter(f=>f.field==="tip").sort((a,b)=>(b.ok-b.no)-(a.ok-a.no)||(b.created_at>a.created_at?1:-1));
-  if(tips.length){any=true;h+=`<div class="csec"><div class="csh">${cic("tip")}<span>Tipps</span></div>${tips.map(f=>`<div class="ctip"><p>${esc(f.value)}</p><div class="ctipf"><small>${esc(f.username||"?")} · ${crewMon(f.created_at)}</small><div class="cvote">${votes(f)}</div></div></div>`).join("")}</div>`}
+  if(tips.length){any=true;h+=`<div class="csec"><div class="csh">${cic("tip")}<span>Tipps</span></div>${tips.map(f=>`<div class="ctip"><p>${esc(f.value)}</p><div class="ctipf"><small><span class="cwho">${esc(f.username||"?")}</span> · ${crewMon(f.created_at)}</small><div class="cvote">${votes(f)}</div></div></div>`).join("")}</div>`}
   if(!any)h+=`<div class="empty" style="padding:18px 6px">Noch keine Crew-Notizen zu dieser Halle.</div>`;
   h+=there?`<button type="button" class="btn v crewadd" data-cradd>${ic("plus")} Crew-Notiz ergänzen</button>`
     :`<p class="hint" style="text-align:center">Crew-Notizen ergänzen und bewerten kann, wer hier einen Einsatz eingetragen hat.</p>`;
@@ -74,7 +75,7 @@ document.addEventListener("click",async e=>{
   if(e.target.closest("[data-crback]")){openCrewNotes(_crewPlace);return}
   const v=e.target.closest("[data-crv]");if(v){const f=(window._crewFacts||[]).find(x=>x.id==v.dataset.crv);const want=+v.dataset.v;
     const {data,error}=await sb.rpc("crew_fact_vote",{p_id:+v.dataset.crv,p_vote:f&&f.my_vote===want?0:want});
-    if(error){toast("Hat nicht geklappt");return}if(data==="hidden")toast("Ausgeblendet – zu viele „stimmt nicht“");openCrewNotes(_crewPlace);return}
+    if(error){toast("Hat nicht geklappt");return}if(data==="deleted")toast("Gelöscht – zu viele „stimmt nicht“");openCrewNotes(_crewPlace);return}
   const d=e.target.closest("[data-crdel]");if(d){if(!await confirmDlg("Diese Crew-Notiz löschen?","Löschen"))return;
     await sb.rpc("crew_fact_delete",{p_id:+d.dataset.crdel});openCrewNotes(_crewPlace)}
 });
