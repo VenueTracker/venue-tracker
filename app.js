@@ -2475,8 +2475,9 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if
 document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle("on",b.dataset.lang===LANG));
 
 /* ---------- Version & Neuigkeiten ---------- */
-const APP_VERSION="0.10.38";
+const APP_VERSION="0.10.39";
 const CHANGELOG=[
+ {v:"0.10.39",d:"01.01.2027",items:["Karte aufgeräumt: Jede Halle erscheint jetzt nur noch einmal – statt mehrfach für jede Kollegin und jeden Kollegen, die dort waren. Deine eigenen Venues und Einsätze bleiben unverändert"]},
  {v:"0.10.37",d:"01.01.2027",items:["Neu: Crew-Notizen – Ladezone, Strom, Nightliner, Rigging-Höhe und Tipps von Kolleg*innen, die in der Halle gearbeitet haben. Mit „stimmt“/„stimmt nicht“, Quatsch verschwindet automatisch","Venues öffnen sich jetzt in einem eigenen Fenster mit drei Reitern: Einsätze, Crew-Notizen und Private Notizen","Nach dem Eintragen eines Einsatzes: kurz 2 Fragen für die nächste Crew (überspringbar)"]},
  {v:"0.10.30",d:"01.01.2027",items:["Karte wieder in der gewohnten Optik (Länder-Einfärbung entfernt)"]},
  {v:"0.10.24",d:"30.12.2026",items:["Bessere Suche: genaue Treffer zuerst, keine Zufallstreffer mitten im Wort, Kürzel wie FFM, HH oder NYC"]},

@@ -19,7 +19,10 @@ async function loadHalls(){if(!hallsMode())return;
   catch(e){console.warn("halls",e);_halls=null}}
 // Katalog für die Karte: Hallen (ohne die, zu denen ich selbst eine Venue habe) + noch nicht zugeordnete Venues der Kollegen
 function hallsCatalog(){
-  const halls=_halls.filter(h=>!_myHallIds.has(h.id)).map(h=>({id:"h_"+h.id,hallId:h.id,name:h.name,city:h.city,country:h.country,address:h.address,lat:h.lat,lng:h.lng,former:h.former_names||[],src:"hall",mine:false}));
+  // Hallen, in denen noch kein Kollege war (nur aus dem Verzeichnis), verhalten sich wie bisher Verzeichnis-Einträge
+  // (erst bei näherem Zoom, Text „Hier warst du noch nicht.“)
+  const withColl=new Set(state.catalog.filter(c=>!c.mine&&c.hall_id).map(c=>c.hall_id));
+  const halls=_halls.filter(h=>!_myHallIds.has(h.id)).map(h=>({id:"h_"+h.id,hallId:h.id,name:h.name,city:h.city,country:h.country,address:h.address,lat:h.lat,lng:h.lng,former:h.former_names||[],src:withColl.has(h.id)?"hall":"dir",mine:false}));
   const unlinked=state.catalog.filter(c=>!c.hall_id);
   return [...halls,...unlinked]}
 // otherVenues() im Hallen-Modus mit den Hallen füttern – die bestehende Logik (Abgleich mit eigenen Venues) bleibt gleich
