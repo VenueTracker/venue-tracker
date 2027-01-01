@@ -22,7 +22,14 @@ function crewBtnHtml(attrs){return crewEnabled()?`<button type="button" class="b
 function crewWasThere(p){let best=null;for(const v of state.venues){if(v.lat==null||!isFinite(v.lat)||!(v.gigs||[]).length)continue;
   if(distKm(v,p)<0.25){const d=(v.gigs||[]).map(g=>g.date||"").sort().pop();if(!best||d>best)best=d}}return best}
 function crewSamePlace(f,p){return distKm(f,p)<0.2&&!(dupHallLetter(f.name||"",p.name||"")||dupDigits(f.name||"")!==dupDigits(p.name||""))}
-const crewVal=f=>f.field==="rig_hoehe"?String(f.value).replace(".",",")+" m":f.value;
+const m2ft=m=>{let tin=Math.round(m/0.0254);return `${Math.floor(tin/12)}′ ${tin%12}″`};
+const crewVal=f=>{if(f.field!=="rig_hoehe")return f.value;const m=+f.value;const ms=(Math.round(m*100)/100).toLocaleString("de-DE")+" m";return LANG==="en"?`${m2ft(m)} (${ms})`:`${ms} (${m2ft(m)})`};
+// gleiche Angaben zusammenfassen (Höhen bis 10 cm Unterschied gelten als gleich)
+const crewKey=f=>f.field==="rig_hoehe"?String(Math.round(+f.value*10)):f.value;
+function crewGroups(list){const m=new Map();for(const f of list){const k=crewKey(f);if(!m.has(k))m.set(k,[]);m.get(k).push(f)}
+  return [...m.values()].map(fs=>{const ok=fs.reduce((a,f)=>a+f.ok,0),no=fs.reduce((a,f)=>a+f.no,0);const newest=fs.reduce((a,f)=>f.created_at>a.created_at?f:a);
+    const mine=fs.find(f=>f.mine);const rep=fs.filter(f=>!f.mine).sort((a,b)=>b.ok-a.ok)[0]||mine;
+    return {fs,ok,no,score:ok+fs.length-no,newest,mine,rep,my:fs.find(f=>f.my_vote)?.my_vote||0}}).sort((a,b)=>b.score-a.score||(b.newest.created_at>a.newest.created_at?1:-1))}
 const crewMon=d=>{const x=new Date(d);return x.toLocaleDateString(LANG==="en"?"en-GB":"de-DE",{month:"short",year:"numeric"})};
 let _crewPlace=null,_crewBack=null;
 async function openCrewNotes(p,back){
@@ -35,10 +42,15 @@ async function openCrewNotes(p,back){
   const there=crewWasThere(_crewPlace);
   const votes=f=>f.mine?`<button type="button" class="vb del" data-crdel="${f.id}">Löschen</button>`
     :`<button type="button" class="vb up${f.my_vote===1?" on":""}" data-crv="${f.id}" data-v="1" ${there?"":"disabled"}>${cic("check")}<em>${f.ok}</em></button><button type="button" class="vb dn${f.my_vote===-1?" on":""}" data-crv="${f.id}" data-v="-1" ${there?"":"disabled"}>${ic("x")}<em>${f.no}</em></button>`;
-  const row=(lab,f)=>`<div class="cfact${f.no>=2&&f.no>f.ok?" warn":""}"><div class="cfl"><span class="lab">${esc(lab)}</span><b>${esc(crewVal(f))}</b><small><span class="cwho">${esc(f.username||"?")}</span> · ${crewMon(f.created_at)}</small></div><div class="cvote">${votes(f)}</div></div>`;
+  const who=g=>{const names=[...new Set(g.fs.map(f=>f.username||"?"))];return `<span class="cwho">${esc(names[0])}</span>${names.length>1?` + ${names.length-1} weitere`:""}`};
+  const gvotes=g=>g.mine&&g.fs.length===1?`<button type="button" class="vb del" data-crdel="${g.mine.id}">Löschen</button>`
+    :`<button type="button" class="vb up${g.my===1?" on":""}" data-crv="${g.rep.id}" data-v="1" ${there&&!g.mine?"":"disabled"}>${cic("check")}<em>${g.ok+g.fs.length-1}</em></button><button type="button" class="vb dn${g.my===-1?" on":""}" data-crv="${g.rep.id}" data-v="-1" ${there&&!g.mine?"":"disabled"}>${ic("x")}<em>${g.no}</em></button>${g.mine?`<button type="button" class="vb del" data-crdel="${g.mine.id}" title="Deine Angabe löschen">${ic("x")}</button>`:""}`;
+  const row=(lab,list)=>{const gs=crewGroups(list);const t=gs[0];
+    return `<div class="cfact${t.no>=2&&t.no>t.ok?" warn":""}"><div class="cfl"><span class="lab">${esc(lab)}</span><b>${esc(crewVal(t.newest))}</b><small>${who(t)} · ${crewMon(t.newest.created_at)}${t.mine?" · inkl. dir":""}</small></div><div class="cvote">${gvotes(t)}</div></div>`
+      +gs.slice(1).map(g=>`<div class="cfact alt"><div class="cfl"><span class="lab">Andere Angabe</span><b>${esc(crewVal(g.newest))}</b><small>${who(g)} · ${crewMon(g.newest.created_at)}</small></div><div class="cvote">${gvotes(g)}</div></div>`).join("")};
   let h=`<div class="cfhint">${cic("lock")} Von Kolleg*innen, die hier gearbeitet haben. Deine privaten Notizen sieht nur du.</div>`;
   let any=false;
-  for(const [g,icn,title] of CREW_GROUPS){const rows=CREW_FIELDS.filter(x=>x.g===g).map(x=>{const f=facts.find(y=>y.field===x.k);return f?row(x.l,f):""}).join("");
+  for(const [g,icn,title] of CREW_GROUPS){const rows=CREW_FIELDS.filter(x=>x.g===g).map(x=>{const l=facts.filter(y=>y.field===x.k);return l.length?row(x.l,l):""}).join("");
     if(rows){any=true;h+=`<div class="csec"><div class="csh">${cic(icn)}<span>${title}</span></div>${rows}</div>`}}
   const tips=facts.filter(f=>f.field==="tip").sort((a,b)=>(b.ok-b.no)-(a.ok-a.no)||(b.created_at>a.created_at?1:-1));
   if(tips.length){any=true;h+=`<div class="csec"><div class="csh">${cic("tip")}<span>Tipps</span></div>${tips.map(f=>`<div class="ctip"><p>${esc(f.value)}</p><div class="ctipf"><small><span class="cwho">${esc(f.username||"?")}</span> · ${crewMon(f.created_at)}</small><div class="cvote">${votes(f)}</div></div></div>`).join("")}</div>`}
@@ -52,7 +64,10 @@ function openCrewForm(){
   const mine=k=>{const f=facts.find(y=>y.field===k&&y.mine);return f?f.value:""};
   openSheet("Crew-Notiz ergänzen",`<form id="crf" autocomplete="off"><div class="sub2">${esc(p.name)}${p.city?` · ${esc(p.city)}`:""}</div>
     <div class="cfhint ok">${cic("check")} Du warst hier${there?` am ${fmtDate(there)}`:""} – deshalb darfst du Crew-Notizen ergänzen.</div>
-    ${CREW_FIELDS.map(x=>x.num?`<label class="f">${esc(x.l)}</label><div class="crnum"><input class="in" type="text" inputmode="decimal" data-crn="${x.k}" data-cur="${esc(mine(x.k))}" value="${esc(String(mine(x.k)).replace(".",","))}" placeholder="z. B. 14,5" maxlength="4"><span>Meter</span></div>`
+    ${CREW_FIELDS.map(x=>x.num?`<label class="f">${esc(x.l)}</label><div class="crnum" data-crn="${x.k}" data-cur="${esc(mine(x.k))}">
+        <div class="crunit"><button type="button" class="on" data-u="m">Meter</button><button type="button" data-u="ft">Fuß &amp; Zoll</button></div>
+        <div class="cru-m"><input class="in" type="text" inputmode="decimal" name="rm" value="${esc(String(mine(x.k)).replace(".",","))}" placeholder="z. B. 14,5" maxlength="5"><span>m</span></div>
+        <div class="cru-ft" hidden><input class="in" type="text" inputmode="numeric" name="rft" placeholder="47" maxlength="3"><span>ft</span><input class="in" type="text" inputmode="numeric" name="rin" placeholder="7" maxlength="2"><span>in</span></div></div>`
       :`<label class="f">${esc(x.l)}</label><div class="crchips" data-crf="${x.k}" data-cur="${esc(mine(x.k))}">${x.o.map(o=>`<button type="button" class="cchip2${mine(x.k)===o?" on":""}" data-o="${esc(o)}">${esc(o)}</button>`).join("")}</div>`).join("")}
     <label class="f">Tipp <small class="pfhint" style="display:inline">(optional, max. 200 Zeichen)</small></label>
     <textarea class="in" name="tip" maxlength="200" rows="3" placeholder="z. B. Dock 2 ist steiler – Cases mit Bremse nehmen."></textarea>
@@ -60,13 +75,18 @@ function openCrewForm(){
     <div class="formbtns"><button type="button" class="btn" data-crback>Abbrechen</button><button type="submit" class="btn v">Speichern</button></div></form>`,"form");
   $("#sheet")._back=()=>openCrewNotes(p);
   const f=$("#crf");
+  f.querySelectorAll(".crunit button").forEach(b=>b.onclick=()=>{const box=b.closest(".crnum");box.querySelectorAll(".crunit button").forEach(x=>x.classList.toggle("on",x===b));
+    box.querySelector(".cru-m").hidden=b.dataset.u!=="m";box.querySelector(".cru-ft").hidden=b.dataset.u!=="ft"});
   f.querySelectorAll(".cchip2").forEach(b=>b.onclick=()=>{const box=b.parentElement;const was=b.classList.contains("on");box.querySelectorAll(".cchip2").forEach(x=>x.classList.remove("on"));if(!was)b.classList.add("on")});
   f.onsubmit=async e=>{e.preventDefault();const tip=(f.tip.value||"").trim();
     if(tip&&typeof offensive==="function"&&offensive(tip)){toast("Bitte ohne Beleidigungen");return}
     const todo=[];f.querySelectorAll("[data-crf]").forEach(box=>{const on=box.querySelector(".cchip2.on");if(on&&on.dataset.o!==box.dataset.cur)todo.push([box.dataset.crf,on.dataset.o])});
-    for(const inp of f.querySelectorAll("[data-crn]")){const raw=inp.value.trim().replace(",",".");if(!raw)continue;
-      if(!/^\d{1,2}(\.\d)?$/.test(raw)||+raw<2||+raw>60){toast("Rigging-Höhe bitte in Metern, z. B. 14,5");inp.focus();return}
-      const val=String(+raw);if(val!==inp.dataset.cur)todo.push([inp.dataset.crn,val])}
+    for(const box of f.querySelectorAll("[data-crn]")){const ft=box.querySelector(".crunit .on").dataset.u==="ft";let m=null;
+      if(ft){const a=box.querySelector("[name=rft]").value.trim(),b=box.querySelector("[name=rin]").value.trim();if(!a&&!b)continue;
+        if(!/^\d{1,3}$/.test(a||"0")||!/^\d{1,2}$/.test(b||"0")||+(b||0)>11){toast("Fuß als ganze Zahl, Zoll 0–11");return}m=(+(a||0)*12+ +(b||0))*0.0254}
+      else{const raw=box.querySelector("[name=rm]").value.trim().replace(",",".");if(!raw)continue;if(!/^\d{1,2}(\.\d{1,2})?$/.test(raw)){toast("Rigging-Höhe in Metern, z. B. 14,5");return}m=+raw}
+      if(m<2||m>60){toast("Rigging-Höhe zwischen 2 und 60 m (ca. 7–196 ft)");return}
+      const val=String(Math.round(m*100)/100);if(val!==box.dataset.cur)todo.push([box.dataset.crn,val])}
     if(tip)todo.push(["tip",tip]);if(!todo.length){openCrewNotes(p);return}
     const btn=f.querySelector("[type=submit]");btn.disabled=true;let bad=0;
     for(const [k,v] of todo){const {data,error}=await sb.rpc("crew_fact_add",{p_lat:p.lat,p_lng:p.lng,p_name:p.name,p_city:p.city,p_field:k,p_value:v});

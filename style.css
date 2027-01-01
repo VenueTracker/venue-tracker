@@ -1150,3 +1150,6 @@ header .status{display:none}
 .crchips{display:flex;flex-wrap:wrap;gap:6px}.cchip2{padding:7px 12px;border-radius:999px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);font:600 13.5px "DM Sans",sans-serif;color:#c3cfdb;cursor:pointer}.cchip2.on{background:#7d47e6;border-color:#a678ff;color:#fff}
 .cwho{color:#c9a7ff;font-weight:600}
 .crnum{display:flex;align-items:center;gap:8px}.crnum .in{width:110px}.crnum span{color:#9fb0c2;font-weight:600}
+.crnum{display:block}.crunit{display:inline-flex;background:rgba(255,255,255,.06);border-radius:999px;padding:3px;margin-bottom:8px}.crunit button{border:0;background:none;color:#9fb0c2;font:600 12.5px "DM Sans",sans-serif;padding:6px 12px;border-radius:999px;cursor:pointer}.crunit button.on{background:#7d47e6;color:#fff}
+.cru-m,.cru-ft{display:flex;align-items:center;gap:8px}.cru-m[hidden],.cru-ft[hidden]{display:none}.cru-m .in{width:110px}.cru-ft .in{width:74px}.cru-m span,.cru-ft span{color:#9fb0c2;font-weight:600}
+.cfact.alt{margin-left:14px;background:rgba(255,255,255,.02);padding:7px 10px}.cfact.alt .cfl b{font-size:13.5px;color:#c3cfdb}
