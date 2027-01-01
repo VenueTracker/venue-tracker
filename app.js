@@ -994,7 +994,7 @@ function venueBodyInner(v){
   // Produktionen zugeklappt – bei vielen Shows in einer Halle sonst eine lange Chip-Wand
   const op=k=>vbOpen.has(v.id+":"+k)?" open":"";
   // Reihenfolge: Notiz → Produktionen (zugeklappt) → Einsätze (zugeklappt) → Eintragen
-  return `      ${renameNote(v.id)}${venueNoteHtml(v)}${typeof crewBtnHtml==="function"?crewBtnHtml(`data-crew-vid="${v.id}"`):""}
+  return `      ${renameNote(v.id)}${venueNoteHtml(v)}
       ${prodChips?`<details class="vprods" data-vbk="${v.id}:p"${op("p")}><summary>${ic("ticket")}<span>Vergangene Produktionen</span><b>${np}</b></summary><div class="prods">${prodChips}</div></details>`:""}
       ${gigs.length?`<details class="vprods vgigs" data-vbk="${v.id}:g"${op("g")}><summary>${ic("clock")}<span>Einsätze</span><b>${gigs.length}</b></summary><ul class="gigs">${gigs.map(g=>`<li><span class="d">${g.date?fmtDate(g.date):"–"}</span><span class="p">${esc(g.production||"–")}${g.note?`<small>${esc(g.note)}</small>`:""}${crewText(g)?`<small class="crew">${ic("users")} ${esc(crewText(g))}</small>`:""}</span><button data-act="gigEdit" data-id="${v.id}" data-gid="${g.id}" aria-label="Einsatz bearbeiten" title="Datum, Halle oder Produktion ändern">${ic("edit")}</button><button data-act="editCrew" data-id="${v.id}" data-gid="${g.id}" aria-label="Kollegen bearbeiten" title="Kollegen hinzufügen">${ic("users")}</button><button data-act="delGig" data-id="${v.id}" data-gid="${g.id}" aria-label="Einsatz löschen">✕</button></li>`).join("")}</ul></details>`:`<div class="meta" style="color:var(--muted);font-size:13px">Noch keine Einsätze eingetragen.</div>`}
       <details class="vprods vadd" data-vbk="${v.id}:a"${op("a")||(gigs.length?"":" open")}><summary>${ic("plus")}<span>Einsatz eintragen</span></summary>
@@ -1382,7 +1382,7 @@ document.addEventListener("click",async e=>{
     if(!add.length){toast("Diesen Einsatz gibt es schon");return}
     const n={...v,gigs:[...(v.gigs||[]),...add]};
     afterGigSaved(kind,production,crew,add[add.length-1].date);
-    try{await save("venues",n);notifyCrew(n,add[0]);toast(`${v.name}: ${add.length>1?add.length+" Tage eingetragen · ":""}jetzt ${n.gigs.length}×`)}catch(_){}
+    try{await save("venues",n);notifyCrew(n,add[0]);toast(`${v.name}: ${add.length>1?add.length+" Tage eingetragen · ":""}jetzt ${n.gigs.length}×`);if(typeof crewAskAfterGig==="function")crewAskAfterGig(n)}catch(_){}
   }
   else if(act==="delGig"){
     const v=state.venues.find(x=>x.id===id);if(!v)return;
@@ -2475,7 +2475,7 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if
 document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle("on",b.dataset.lang===LANG));
 
 /* ---------- Version & Neuigkeiten ---------- */
-const APP_VERSION="0.10.34";
+const APP_VERSION="0.10.35";
 const CHANGELOG=[
  {v:"0.10.30",d:"01.01.2027",items:["Karte wieder in der gewohnten Optik (Länder-Einfärbung entfernt)"]},
  {v:"0.10.24",d:"30.12.2026",items:["Bessere Suche: genaue Treffer zuerst, keine Zufallstreffer mitten im Wort, Kürzel wie FFM, HH oder NYC"]},

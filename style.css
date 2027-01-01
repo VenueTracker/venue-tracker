@@ -1153,3 +1153,12 @@ header .status{display:none}
 .crnum{display:block}.crunit{display:inline-flex;background:rgba(255,255,255,.06);border-radius:999px;padding:3px;margin-bottom:8px}.crunit button{border:0;background:none;color:#9fb0c2;font:600 12.5px "DM Sans",sans-serif;padding:6px 12px;border-radius:999px;cursor:pointer}.crunit button.on{background:#7d47e6;color:#fff}
 .cru-m,.cru-ft{display:flex;align-items:center;gap:8px}.cru-m[hidden],.cru-ft[hidden]{display:none}.cru-m .in{width:110px}.cru-ft .in{width:74px}.cru-m span,.cru-ft span{color:#9fb0c2;font-weight:600}
 .cfact.alt{margin-left:14px;background:rgba(255,255,255,.02);padding:7px 10px}.cfact.alt .cfl b{font-size:13.5px;color:#c3cfdb}
+/* Venue-Fenster mit Reitern (Test) */
+.vsub{color:#8fa0b2;font-size:13.5px;margin:0 0 12px}
+.vtabs{display:flex;gap:4px;background:rgba(255,255,255,.05);border-radius:999px;padding:3px;margin:0 0 14px}
+.vtabs button{flex:1;border:0;background:none;color:#9fb0c2;font:600 13px "DM Sans",sans-serif;padding:8px 4px;border-radius:999px;cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;gap:5px}
+.vtabs button.on{background:#7d47e6;color:#fff}
+.vtabs i{font-style:normal;font-size:11px;font-weight:700;min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:rgba(255,255,255,.12);display:inline-grid;place-items:center}
+.vtabs button.on i{background:rgba(255,255,255,.25)}.vtabs i.dot{min-width:7px;width:7px;height:7px;padding:0;background:#c9a7ff}
+.cempty{display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px;padding:20px 10px 14px}.cempty .ic{width:30px;height:30px;color:#c9a7ff}.cempty b{font-size:15px}.cempty span{color:#9fb0c2;font-size:13.5px;line-height:1.45}
+@media(max-width:400px){.vtabs button{font-size:12px}}
