@@ -209,7 +209,7 @@ async function openVenueAdmin(q){
   if(!isAdmin())return;vaNotLoad();vaOkLoad();vaCityOkLoad();
   _va.q=q||"";_va.sel=new Set();
   openSheet("Admin: Venues",`<div class="vahead"><input class="in" id="vaQ" placeholder="Venue oder Stadt suchen …" value="${esc(_va.q)}"><button class="btn v" id="vaGo">Suchen</button></div>
-    <div class="seg" id="vaMode" style="margin:0 0 8px"><button type="button" data-va-mode="dup" class="${_va.mode==="dup"?"on":""}">Doppelte</button><button type="button" data-va-mode="spot" class="${_va.mode==="spot"?"on":""}">Gleicher Ort</button><button type="button" data-va-mode="addr" class="${_va.mode==="addr"?"on":""}">Ohne genaue Adresse</button><button type="button" data-va-mode="merge" class="${_va.mode==="merge"?"on":""}">Von Hand zusammenführen</button><button type="button" data-va-mode="dir" class="${_va.mode==="dir"?"on":""}">Verzeichnis</button><button type="button" data-va-mode="spell" class="${_va.mode==="spell"?"on":""}">Schreibweise</button><button type="button" data-va-mode="rename" class="${_va.mode==="rename"?"on":""}">Neue Namen${window._renameCount?` (${window._renameCount})`:""}</button><button type="button" data-va-mode="review" class="${_va.mode==="review"?"on":""}">Zu prüfen${window._reviewCount?` (${window._reviewCount})`:""}</button></div>
+    <div class="seg" id="vaMode" style="margin:0 0 8px"><button type="button" data-va-mode="halls" class="${_va.mode==="halls"?"on":""}">Hallen</button><button type="button" data-va-mode="dup" class="${_va.mode==="dup"?"on":""}">Doppelte</button><button type="button" data-va-mode="spot" class="${_va.mode==="spot"?"on":""}">Gleicher Ort</button><button type="button" data-va-mode="addr" class="${_va.mode==="addr"?"on":""}">Ohne genaue Adresse</button><button type="button" data-va-mode="merge" class="${_va.mode==="merge"?"on":""}">Von Hand zusammenführen</button><button type="button" data-va-mode="dir" class="${_va.mode==="dir"?"on":""}">Verzeichnis</button><button type="button" data-va-mode="spell" class="${_va.mode==="spell"?"on":""}">Schreibweise</button><button type="button" data-va-mode="rename" class="${_va.mode==="rename"?"on":""}">Neue Namen${window._renameCount?` (${window._renameCount})`:""}</button><button type="button" data-va-mode="review" class="${_va.mode==="review"?"on":""}">Zu prüfen${window._reviewCount?` (${window._reviewCount})`:""}</button></div>
     <div class="vasort"><label class="f" style="margin:0">Sortieren</label><select class="in" id="vaSort">
       <option value="rel" ${_va.sort==="rel"?"selected":""}>Relevanz (meiste Einsätze/Nutzer)</option>
       <option value="user" ${_va.sort==="user"?"selected":""}>Angelegt von (Nutzer A–Z)</option>
@@ -218,15 +218,17 @@ async function openVenueAdmin(q){
     ${healthHtml()}
     <p class="hint" id="vaInfo">Lade alle Venues …</p><div id="vaBody"></div>`,"vadmin");
   $("#vaSort").onchange=e=>{_va.sort=e.target.value;lsSet("vt-vasort",_va.sort);vaRender()};
-  const go=()=>_va.mode==="merge"?vaRender():openVenueAdmin($("#vaQ").value.trim());
+  const go=()=>_va.mode==="merge"?vaRender():_va.mode==="halls"?(_vh.q=$("#vaQ").value.trim(),vaRender()):openVenueAdmin($("#vaQ").value.trim());
   $("#vaGo").onclick=go;
   $("#vaQ").onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();go()}};
-  $("#vaQ").oninput=()=>{if(_va.mode==="merge")vaRender()};
+  $("#vaQ").oninput=()=>{if(_va.mode==="merge")vaRender();else if(_va.mode==="halls"){_vh.q=$("#vaQ").value.trim();vaRender()}};
+  if(_va.mode==="halls"){_va.q="";vaRender();return} // Hallen brauchen die Nutzer-Liste nicht
   try{_va.rows=await vaLoad(_va.mode==="merge"?"":_va.q)}catch(e){$("#vaInfo").textContent="Fehler: "+(e.message||e)+" – ist supabase/admin_venues.sql schon ausgeführt?";return}
   if(sheetMode!=="vadmin")return;
   vaRender();
 }
 function vaRender(){
+  if(_va.mode==="halls"&&typeof vaHallsRender==="function"){vaHallsRender();return}
   const rows=_va.rows;const body=$("#vaBody");if(!body)return;
   if(rows.length&&"approved" in rows[0]){window._reviewCount=rows.filter(r=>r.approved===false&&!r.rejected).length; // Zähler im Reiter immer frisch
     const tb=document.querySelector('[data-va-mode="review"]');if(tb)tb.textContent=window._reviewCount?`Zu prüfen (${window._reviewCount})`:"Zu prüfen"}
@@ -417,7 +419,7 @@ document.addEventListener("click",e=>{
   const rno=t.closest("[data-rn-no]");if(rno){vaRenameReject(+rno.dataset.rnNo);return}
   const cf=t.closest("[data-va-cityfix]");if(cf){const x=(_va.spell||[])[+cf.dataset.vaCityfix];if(x)vaEdit(cf.dataset.id,{city:x.fix});return}
   const co=t.closest("[data-va-cityok]");if(co){const x=(_va.spell||[])[+co.dataset.vaCityok];if(x){vaCityApprove(x.city);vaRender();toast(`„${x.city}“ wird nicht mehr angezeigt`)}return}
-  const md=t.closest("[data-va-mode]");if(md){_va.mode=md.dataset.vaMode;document.querySelectorAll("#vaMode [data-va-mode]").forEach(b=>b.classList.toggle("on",b===md));if(_va.q){openVenueAdmin("")}else vaRender();return}
+  const md=t.closest("[data-va-mode]");if(md){const was=_va.mode;_va.mode=md.dataset.vaMode;document.querySelectorAll("#vaMode [data-va-mode]").forEach(b=>b.classList.toggle("on",b===md));if(_va.q||(was==="halls"&&!_va.rows.length)){openVenueAdmin("")}else{if(was==="halls"&&$("#vaQ"))$("#vaQ").value="";vaRender()}return}
   const ad=t.closest("[data-act='venueAdmin']");if(ad){if(!ad.dataset.q&&window._reviewCount>0)_va.mode="review";openVenueAdmin(ad.dataset.q||"")} // offene Prüfungen → gleich dort öffnen
 });
 document.addEventListener("change",e=>{const c=e.target.closest&&e.target.closest("[data-va-sel]");if(!c)return;c.dataset.vaSel.split(",").forEach(x=>c.checked?_va.sel.add(x):_va.sel.delete(x))});
