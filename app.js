@@ -2481,7 +2481,7 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if
 document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle("on",b.dataset.lang===LANG));
 
 /* ---------- Version & Neuigkeiten ---------- */
-const APP_VERSION="0.10.43";
+const APP_VERSION="0.10.44";
 const CHANGELOG=[
  {v:"0.10.42",d:"01.01.2027",items:["Crew-Notizen gehören jetzt fest zu genau einer Halle – auch wenn direkt daneben eine andere Halle liegt (z. B. Wiener Stadthalle D und F)"]},
  {v:"0.10.41",d:"01.01.2027",items:["Schnellerer Start: Die Karte lädt die Hallen nur noch neu, wenn sich etwas geändert hat, und braucht dafür deutlich weniger Daten – gut bei schlechtem Netz auf Tour"]},

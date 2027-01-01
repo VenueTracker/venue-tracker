@@ -4,7 +4,9 @@
    Einsätze und Namen der Nutzer-Einträge werden dabei nie verändert. */
 let _vh={list:null,basket:[],q:""};
 async function vhLoad(force){if(_vh.list&&!force)return _vh.list;
-  const {data,error}=await sb.rpc("admin_hall_list");if(error)throw error;_vh.list=data||[];return _vh.list}
+  const out=[];for(let f=0;;f+=1000){const {data,error}=await sb.rpc("admin_hall_list").range(f,f+999); // Server liefert höchstens 1000 auf einmal
+    if(error)throw error;out.push(...(data||[]));if(!data||data.length<1000)break}
+  _vh.list=out;return _vh.list}
 function vhAfterChange(){_vh.list=null;
   try{if(typeof _hallsSt!=="undefined")_hallsSt=null;if(typeof loadHalls==="function")loadHalls()}catch(_){}
   try{if(typeof _crewCache!=="undefined")_crewCache.clear();if(typeof _crewOwnAt!=="undefined")_crewOwnAt=0}catch(_){}}
