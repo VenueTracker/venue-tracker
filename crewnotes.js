@@ -1,4 +1,4 @@
-/* Crew-Notizen: Infos von Kolleg*innen für Kolleg*innen (Testphase: nur für den Admin sichtbar) */
+/* Crew-Notizen: Infos von Kolleg*innen für Kolleg*innen */
 const CREW_FIELDS=[
   {k:"ladezone",g:"laden",l:"Ladezone",o:["Rampe","LKW-Docks","Ebenerdig","Lastenaufzug","Kran"]},
   {k:"docks",g:"laden",l:"Anzahl Docks",o:["1","2","3","4+"]},
@@ -16,8 +16,8 @@ const CREW_IC={truck:'<path d="M3 7h11v9H3zM14 10h4l3 3v3h-7"/><circle cx="7" cy
   bolt:'<path d="M13 3 5 14h6l-1 7 8-11h-6z"/>',cup:'<path d="M5 8h11v6a5 5 0 0 1-10 0z"/><path d="M16 10h2a2 2 0 0 1 0 4h-2M8 3v2M11 3v2"/>',tip:'<path d="M9 18h6M10 21h4M12 3a6 6 0 0 1 3.5 10.9V16h-7v-2.1A6 6 0 0 1 12 3z"/>',
   check:'<path d="M5 12l4 4 10-10"/>',lock:'<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>'};
 const cic=k=>`<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${CREW_IC[k]||""}</svg>`;
-function crewEnabled(){return !!(state.user&&typeof ADMIN_ID!=="undefined"&&state.user.id===ADMIN_ID)}
-function crewBtnHtml(attrs){return crewEnabled()?`<button type="button" class="btn crewbtn" ${attrs}>${cic("tip")} Crew-Notizen <span class="crewtest">Test</span></button>`:""}
+function crewEnabled(){return !!state.user}
+function crewBtnHtml(attrs){return crewEnabled()?`<button type="button" class="btn crewbtn" ${attrs}>${cic("tip")} Crew-Notizen</button>`:""}
 // eigene Venue mit Einsatz in der Nähe → darf schreiben und abstimmen
 function crewWasThere(p){let best=null;for(const v of state.venues){if(v.lat==null||!isFinite(v.lat)||!(v.gigs||[]).length)continue;
   if(distKm(v,p)<0.25){const d=(v.gigs||[]).map(g=>g.date||"").sort().pop();if(!best||d>best)best=d}}return best}

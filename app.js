@@ -2475,8 +2475,9 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if
 document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle("on",b.dataset.lang===LANG));
 
 /* ---------- Version & Neuigkeiten ---------- */
-const APP_VERSION="0.10.36";
+const APP_VERSION="0.10.37";
 const CHANGELOG=[
+ {v:"0.10.37",d:"01.01.2027",items:["Neu: Crew-Notizen – Ladezone, Strom, Nightliner, Rigging-Höhe und Tipps von Kolleg*innen, die in der Halle gearbeitet haben. Mit „stimmt“/„stimmt nicht“, Quatsch verschwindet automatisch","Venues öffnen sich jetzt in einem eigenen Fenster mit drei Reitern: Einsätze, Crew-Notizen und Private Notizen","Nach dem Eintragen eines Einsatzes: kurz 2 Fragen für die nächste Crew (überspringbar)"]},
  {v:"0.10.30",d:"01.01.2027",items:["Karte wieder in der gewohnten Optik (Länder-Einfärbung entfernt)"]},
  {v:"0.10.24",d:"30.12.2026",items:["Bessere Suche: genaue Treffer zuerst, keine Zufallstreffer mitten im Wort, Kürzel wie FFM, HH oder NYC"]},
  {v:"0.10.23",d:"27.12.2026",items:["Errungenschaft im Profil schließen führt zurück ins Profil"]},
@@ -2696,7 +2697,8 @@ const HELP=[
  {i:"bell",t:"Benachrichtigungen",d:"Die Glocke oben zeigt Freundschaftsanfragen, wenn dich jemand als „mit dabei“ einträgt, neue Errungenschaften und Antworten auf dein Feedback. Einzelne Hinweise löschst du mit ✕."},
  {i:"inbox",t:"Feedback & Neuigkeiten",d:"Über den <b>Feedback</b>-Knopf auf der Karte schickst du Ideen oder Fehler, gern mit Screenshot – ist es erledigt, bekommst du eine Nachricht. Was neu ist, siehst du über die <b>Versionsnummer</b> oben neben dem Namen."},
  {i:"camera",t:"Profil",d:"Tippe oben auf deinen Namen: Profilbild, Gewerk, Qualifikationen, Beschäftigung (selbstständig, Firma oder beides), Herkunft, Instagram und „Über mich“. Der Balken zeigt, was noch fehlt. Freunde sehen dein Profil, deine Zahlen und eure gemeinsamen Touren – Fremde nur Name und Bild."},
- {i:"settings",t:"Privatsphäre & Daten",d:"Andere sehen von deinen Venues nur Name und Ort als grauen Punkt. Einsätze, Produktionen und Notizen sehen nur bestätigte Freunde (Freunde unterwegs, gemeinsame Einsätze) – Notizen niemand. In den Einstellungen kannst du ein Backup herunterladen."},
+ {i:"users",t:"Crew-Notizen",d:"Tippe eine Venue an → Reiter <b>Crew-Notizen</b>: Ladezone, Strom, Nightliner, Rigging-Höhe und Tipps von Kolleg*innen, die dort gearbeitet haben. Ergänzen und mit ✓/✗ bewerten kann, wer dort einen Einsatz eingetragen hat – dein Benutzername steht dabei. Einträge mit vielen „stimmt nicht“ werden automatisch gelöscht. Deine <b>Privaten Notizen</b> sieht weiterhin nur du."},
+ {i:"settings",t:"Privatsphäre & Daten",d:"Andere sehen von deinen Venues nur Name und Ort als grauen Punkt. Einsätze, Produktionen und Notizen sehen nur bestätigte Freunde (Freunde unterwegs, gemeinsame Einsätze) – private Notizen niemand. Crew-Notizen sind für alle sichtbar, mit deinem Benutzernamen. In den Einstellungen kannst du ein Backup herunterladen."},
  {i:"globe",t:"Als App installieren",d:"iPhone: in Safari auf <b>Teilen → Zum Home-Bildschirm</b>. Android: im Chrome-Menü <b>App installieren</b>. Die App funktioniert auch offline – Einträge werden gespeichert, sobald du wieder Netz hast."}
 ];
 function openHelp(){
