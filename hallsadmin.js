@@ -73,7 +73,7 @@ function vhPick(i){const v=(_vh.entries||[])[i],h=_vh.cur;if(!v||!h)return;
     l=qw.length?l.filter(x=>qw.every(w=>norm([x.name,x.city,x.country,...(x.former_names||[])].join(" ")).includes(w))).sort((a,b)=>distKm(a,h)-distKm(b,h)).slice(0,40)
       :l.map(x=>({x,d:distKm(x,h)})).sort((a,b)=>a.d-b.d).slice(0,8).map(o=>o.x);
     $("#vhPl").innerHTML=(qw.length?"":`<p class="hint" style="margin:2px 0">In der Nähe:</p>`)+(l.length?l.map(x=>{const d=distKm(x,h);
-      return `<div class="varow"><span class="vat"><b>${esc(x.name)}</b><small>${esc([x.city,d<1?Math.round(d*1000)+" m entfernt":(d<10?d.toFixed(1).replace(".",","):Math.round(d))+" km entfernt",`${x.entries} Einträge`].filter(Boolean).join(" · "))}</small></span><button type="button" class="btn sm v" data-vh-to="${x.id}">Zuordnen</button></div>`}).join(""):`<div class="empty">Keine Halle gefunden.</div>`)};
+      return `<div class="varow"><span class="vat"><b>${esc(x.name)}</b><small>${esc([x.city,d<1?Math.round(d*1000)+" m entfernt":(d<10?d.toFixed(1).replace(".",","):Math.round(d))+" km entfernt",`${x.entries} ${x.entries===1?"Eintrag":"Einträge"}`].filter(Boolean).join(" · "))}</small></span><button type="button" class="btn sm v" data-vh-to="${x.id}">Zuordnen</button></div>`}).join(""):`<div class="empty">Keine Halle gefunden.</div>`)};
   $("#vhPq").oninput=draw;draw();
   const go=async(tid,label)=>{if(!await confirmDlg(`Eintrag von ${v.username||"?"} ${label}?`,"Zuordnen"))return;
     const {error}=await sb.rpc("admin_venue_set_hall",{p_venue:v.id,p_hall:tid});
