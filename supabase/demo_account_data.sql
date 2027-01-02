@@ -1,0 +1,11 @@
+-- Venue Tracker: Inhalte des Demo-Kontos „DemoCrew“ (für Apples App-Prüfung), eingespielt am 02.01.2027.
+-- Alles erfunden (Produktionen, Einsätze, Notizen); die Hallen sind öffentlich bekannte Veranstaltungsorte.
+-- Das Konto steht in public.hidden_accounts und ist für echte Nutzer unsichtbar (siehe hidden_accounts.sql).
+-- 10 Venues (demo-v1 … demo-v10) mit 12 Einsätzen:
+--   „Nordlicht – Arena Tour 2026“ (März 2026): Hamburg ×2, Köln, Frankfurt, München, Wien, Zürich, Berlin
+--   „Midnight Echo Live 2025“ (Nov 2025): Mannheim, Stuttgart, Berlin
+--   „Stadtklang Gala“ (12.06.2026): Dortmund
+-- 7 Crew-Notizen (Barclays Arena, Westfalenhalle), Profil: Licht Techniker / Licht Operator, Hamburg.
+-- Entfernen (falls nötig):
+--   delete from public.crew_facts where user_id = '9446cf29-1e24-42d8-9693-97ea842ff1b4';
+--   delete from public.venues where user_id = '9446cf29-1e24-42d8-9693-97ea842ff1b4' and id like 'demo-v%';
