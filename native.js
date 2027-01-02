@@ -31,6 +31,6 @@
   window.vtHaptic=function(style){try{P.Haptics&&P.Haptics.impact({style:style||"LIGHT"})}catch(_){}};
   document.addEventListener("DOMContentLoaded",()=>{
     if(typeof window.toast==="function"&&!window.toast._hap){const t=window.toast;window.toast=function(){window.vtHaptic("LIGHT");return t.apply(this,arguments)};window.toast._hap=1}
-    try{P.SplashScreen&&P.SplashScreen.hide()}catch(_){}
+    // Startbildschirm blendet die App selbst aus (2 s, weich ausgeblendet) – hier nicht vorzeitig ausblenden
   });
 })();
