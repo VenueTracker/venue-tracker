@@ -31,6 +31,13 @@
   window.vtHaptic=function(style){try{P.Haptics&&P.Haptics.impact({style:style||"LIGHT"})}catch(_){}};
   document.addEventListener("DOMContentLoaded",()=>{
     if(typeof window.toast==="function"&&!window.toast._hap){const t=window.toast;window.toast=function(){window.vtHaptic("LIGHT");return t.apply(this,arguments)};window.toast._hap=1}
+    // Karte nach dem Startbildschirm und beim Zurückkehren in die App neu vermessen und zeichnen
+    // (solange der Startbildschirm darüber liegt, misst die Karte ihre Größe manchmal falsch → leere Karte)
+    const fixMap=()=>{try{if(typeof map!=="undefined"&&map){map.invalidateSize();if(typeof renderMap==="function")renderMap()}}catch(_){}};
+    [400,1500,2300,2800,4000].forEach(t=>setTimeout(fixMap,t));
+    window.addEventListener("resize",()=>setTimeout(fixMap,60));
+    document.addEventListener("visibilitychange",()=>{if(!document.hidden)setTimeout(fixMap,250)});
+    if(P.App&&P.App.addListener)try{P.App.addListener("resume",()=>setTimeout(fixMap,250))}catch(_){}
     // Startbildschirm blendet die App selbst aus (2 s, weich ausgeblendet) – hier nicht vorzeitig ausblenden
   });
 })();
