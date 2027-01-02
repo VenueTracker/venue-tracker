@@ -9,3 +9,12 @@
 -- Entfernen (falls nötig):
 --   delete from public.crew_facts where user_id = '9446cf29-1e24-42d8-9693-97ea842ff1b4';
 --   delete from public.venues where user_id = '9446cf29-1e24-42d8-9693-97ea842ff1b4' and id like 'demo-v%';
+
+-- Zweites Demo-Konto „DemoFreund“ (f02f13a1-2401-4494-9e2c-705395a55bf1), ebenfalls versteckt, mit DemoCrew befreundet.
+-- Versteckte Konten sehen sich untereinander (hidden_accounts.sql), echte Nutzer sehen keins von beiden.
+-- 8 Venues (demof-v1 … demof-v8), 9 Einsätze: 6 gemeinsame auf „Nordlicht – Arena Tour 2026“ (Hamburg ×2, Köln,
+-- Frankfurt, München, Berlin) + „Polarstern Tour 2027“ (08.–13.01.2027: Zenith München, Porsche-Arena, Westfalenhalle).
+-- 1 Crew-Notiz (LANXESS arena: Catering Ja). Profil: Audio FOH, Köln.
+-- Blockiert der Prüfer DemoFreund, wird die Freundschaft gelöscht; wiederherstellen:
+--   delete from public.user_blocks where blocker in ('9446cf29-1e24-42d8-9693-97ea842ff1b4','f02f13a1-2401-4494-9e2c-705395a55bf1');
+--   insert into public.friendships (requester, addressee, status) values ('9446cf29-1e24-42d8-9693-97ea842ff1b4','f02f13a1-2401-4494-9e2c-705395a55bf1','accepted');
