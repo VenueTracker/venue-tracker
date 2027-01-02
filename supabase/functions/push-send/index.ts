@@ -1,4 +1,5 @@
-// Venue Tracker – Dienst „push-send“: verschickt Glocken-Nachrichten als Push-Mitteilung aufs Handy.
+// Venue Tracker – Dienst „push-send“: verschickt Glocken-Nachrichten als Push-Mitteilung aufs Handy
+// (Web-Push für Browser/Home-Bildschirm und APNs für die iPhone-App).
 // GET  …/push-send?op=key  → öffentlicher Schlüssel für die App (erzeugt das Schlüsselpaar beim ersten Mal selbst)
 // POST …/push-send {id}    → wird von der Datenbank bei jeder neuen Glocken-Nachricht aufgerufen
 // Einstellung im Dashboard: „Enforce JWT verification“ AUS (die Datenbank ruft ohne Anmeldung auf).
@@ -16,6 +17,53 @@ console.log("env", ["SUPABASE_SERVICE_ROLE_KEY", "SUPABASE_SECRET_KEY", "SUPABAS
 const sb = createClient(Deno.env.get("SUPABASE_URL")!, secretKey());
 const APP = "https://venuetracker.de/";
 const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "content-type" };
+
+// ---------- iPhone-App: Apple Push Notification service (APNs) ----------
+// Secrets im Dashboard: APNS_KEY_P8 (Inhalt der .p8-Datei), APNS_KEY_ID, APNS_TEAM_ID, APNS_BUNDLE_ID.
+// Fehlt eins davon, werden iPhones einfach übersprungen – Web-Push läuft unverändert weiter.
+const APNS = {
+  p8: Deno.env.get("APNS_KEY_P8") || "", kid: Deno.env.get("APNS_KEY_ID") || "",
+  team: Deno.env.get("APNS_TEAM_ID") || "", topic: Deno.env.get("APNS_BUNDLE_ID") || "de.venuetracker.app",
+};
+const apnsReady = () => !!(APNS.p8 && APNS.kid && APNS.team);
+const b64url = (b: ArrayBuffer | Uint8Array | string) => {
+  const bytes = typeof b === "string" ? new TextEncoder().encode(b) : new Uint8Array(b as ArrayBuffer);
+  let s = ""; for (const x of bytes) s += String.fromCharCode(x);
+  return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+};
+let apnsJwt: { token: string; at: number } | null = null;
+async function apnsToken(): Promise<string> {
+  // Apple erlaubt einen Schlüssel bis 60 Minuten; wir erneuern nach 45
+  if (apnsJwt && Date.now() - apnsJwt.at < 45 * 60e3) return apnsJwt.token;
+  const pem = APNS.p8.replace(/-----[^-]+-----/g, "").replace(/\s+/g, "");
+  const der = Uint8Array.from(atob(pem), (c) => c.charCodeAt(0));
+  const key = await crypto.subtle.importKey("pkcs8", der, { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]);
+  const iat = Math.floor(Date.now() / 1000);
+  const unsigned = b64url(JSON.stringify({ alg: "ES256", kid: APNS.kid })) + "." + b64url(JSON.stringify({ iss: APNS.team, iat }));
+  const sig = await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, key, new TextEncoder().encode(unsigned));
+  apnsJwt = { token: unsigned + "." + b64url(sig), at: Date.now() };
+  return apnsJwt.token;
+}
+// schickt an ein iPhone; probiert bei Bedarf die andere Umgebung (Xcode-Test = sandbox, TestFlight/App Store = production)
+async function apnsSend(dev: { token: string; env: string }, t: { title: string; body: string; url: string }, tag: string): Promise<"ok" | "gone" | "error"> {
+  const body = JSON.stringify({ aps: { alert: { title: t.title, body: t.body }, sound: "default", "thread-id": tag.split("-")[0] }, url: t.url, tag });
+  const envs = dev.env === "sandbox" ? ["sandbox", "production"] : ["production", "sandbox"];
+  for (const env of envs) {
+    const host = env === "sandbox" ? "https://api.sandbox.push.apple.com" : "https://api.push.apple.com";
+    const r = await fetch(`${host}/3/device/${dev.token}`, {
+      method: "POST", body,
+      headers: { authorization: "bearer " + await apnsToken(), "apns-topic": APNS.topic, "apns-push-type": "alert",
+        "apns-priority": "10", "apns-expiration": String(Math.floor(Date.now() / 1000) + 86400), "content-type": "application/json" },
+    });
+    if (r.ok) { if (env !== dev.env) await sb.from("push_apns").update({ env }).eq("token", dev.token); return "ok"; }
+    const reason = (await r.json().catch(() => ({})))?.reason || "";
+    if (r.status === 410 || reason === "Unregistered") return "gone";
+    if (reason === "BadDeviceToken" || reason === "DeviceTokenNotForTopic") continue; // andere Umgebung probieren
+    console.error("apns", r.status, reason);
+    return "error";
+  }
+  return "gone";
+}
 
 async function vapid() {
   const r = await sb.from("push_vapid").select("public_key,private_key").eq("id", 1).maybeSingle();
@@ -69,8 +117,11 @@ Deno.serve(async (req) => {
 
     const { data: pref } = await sb.from("push_prefs").select("enabled,types,lang").eq("user_id", n.user_id).maybeSingle();
     if (!pref || !pref.enabled || !(pref.types || []).includes(cat(n.type))) return new Response("off", { headers: cors });
-    const { data: subs } = await sb.from("push_subscriptions").select("endpoint,p256dh,auth").eq("user_id", n.user_id);
-    if (!subs || !subs.length) return new Response("nosub", { headers: cors });
+    const { data: subs0 } = await sb.from("push_subscriptions").select("endpoint,p256dh,auth").eq("user_id", n.user_id);
+    const subs = subs0 || [];
+    const { data: apns0 } = apnsReady() ? await sb.from("push_apns").select("token,env").eq("user_id", n.user_id) : { data: [] };
+    const apns = apns0 || [];
+    if (!subs.length && !apns.length) return new Response("nosub", { headers: cors });
 
     const { data: p } = await sb.from("profiles").select("username").eq("id", n.actor).maybeSingle();
     const t = text(n, (p && p.username) || "Jemand", pref.lang === "en");
@@ -87,6 +138,13 @@ Deno.serve(async (req) => {
         if (e && (e.statusCode === 404 || e.statusCode === 410)) await sb.from("push_subscriptions").delete().eq("endpoint", s.endpoint);
         else console.error("push", e && e.statusCode, e && e.body);
       }
+    }
+    for (const d of apns) {
+      try {
+        const res = await apnsSend(d, t, n.type + "-" + n.id);
+        if (res === "ok") sent++;
+        else if (res === "gone") await sb.from("push_apns").delete().eq("token", d.token);
+      } catch (e) { console.error("apns", e); }
     }
     return new Response(JSON.stringify({ sent }), { headers: { ...cors, "Content-Type": "application/json" } });
   } catch (e) {
