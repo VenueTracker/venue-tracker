@@ -2280,7 +2280,7 @@ $("#settingsBtn").onclick=()=>{
     <div class="secttl">Konto</div>
     <div class="formbtns" style="margin:0 0 6px"><button class="btn" data-act="changeName">Benutzernamen ändern</button><button class="btn" data-safety="list">${ic("ban")} Blockierte Nutzer</button></div>
     ${state.user&&state.user.id===ADMIN_ID?`<div class="formbtns" style="margin:0 0 6px"><button class="btn" data-act="fbInbox">${ic("inbox")} Feedback-Postfach</button><button class="btn" data-act="venueAdmin">${ic("arena")} Admin: Venues${window._reviewCount?` <span class="revcount">${window._reviewCount}</span>`:""}</button></div>`:""}
-    <details class="more"><summary>Mehr: Backup, App installieren</summary>
+    <details class="more"><summary>${window.VT_NATIVE?"Mehr: Backup":"Mehr: Backup, App installieren"}</summary>
     <div class="secttl">Backup-Datei einspielen</div>
     <p class="hint">Füge hier die Daten aus deinem alten Tour-Atlas ein (Text kopieren & einfügen) oder wähle eine Backup-Datei.</p>
     <textarea class="in" id="impText" placeholder='{"venues":[…],"places":[…]}' style="min-height:90px;font-family:monospace;font-size:12px"></textarea>
@@ -2481,7 +2481,7 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if
 document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle("on",b.dataset.lang===LANG));
 
 /* ---------- Version & Neuigkeiten ---------- */
-const APP_VERSION="0.10.47";
+const APP_VERSION="0.10.48";
 const CHANGELOG=[
  {v:"0.10.42",d:"01.01.2027",items:["Crew-Notizen gehören jetzt fest zu genau einer Halle – auch wenn direkt daneben eine andere Halle liegt (z. B. Wiener Stadthalle D und F)"]},
  {v:"0.10.41",d:"01.01.2027",items:["Schnellerer Start: Die Karte lädt die Hallen nur noch neu, wenn sich etwas geändert hat, und braucht dafür deutlich weniger Daten – gut bei schlechtem Netz auf Tour"]},
