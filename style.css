@@ -1165,3 +1165,4 @@ header .status{display:none}
 .vpanel .vnote-add{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;padding:12px;border-radius:12px;background:#1c2b3a;border:1px solid rgba(255,255,255,.08);color:#eef3f7;font:600 14px "DM Sans",sans-serif}
 
 .vat .vhfn{display:block;opacity:.65;font-size:.76em;margin-top:1px}
+.native .noapp{display:none!important}

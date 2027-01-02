@@ -2289,8 +2289,8 @@ $("#settingsBtn").onclick=()=>{
     <div class="secttl">Backup</div>
     <p class="hint">Lädt alle deine Venues und Orte als Datei herunter.</p>
     <div class="formbtns"><button class="btn" id="expGo">${ic("download")} Backup herunterladen</button></div>
-    <div class="secttl">App installieren</div>
-    <p class="hint">iPhone: In Safari auf „Teilen“ → „Zum Home-Bildschirm“. Android: Im Chrome-Menü „App installieren“.</p>
+    <div class="secttl noapp">App installieren</div>
+    <p class="hint noapp">iPhone: In Safari auf „Teilen“ → „Zum Home-Bildschirm“. Android: Im Chrome-Menü „App installieren“.</p>
     </details>
     <div class="formbtns" style="margin-top:14px"><button class="btn danger" id="logoutGo">Abmelden</button></div>
     <div class="legalrow"><a href="impressum.html" target="_blank" rel="noopener">Impressum</a><a href="privacy.html" target="_blank" rel="noopener">Datenschutz</a><a href="terms.html" target="_blank" rel="noopener">Nutzungsbedingungen</a><button type="button" class="linkbtn" data-act="deleteAccount">Konto löschen</button></div>`,"settings");
@@ -2481,7 +2481,7 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if
 document.querySelectorAll(".authlang [data-lang]").forEach(b=>b.classList.toggle("on",b.dataset.lang===LANG));
 
 /* ---------- Version & Neuigkeiten ---------- */
-const APP_VERSION="0.10.46";
+const APP_VERSION="0.10.47";
 const CHANGELOG=[
  {v:"0.10.42",d:"01.01.2027",items:["Crew-Notizen gehören jetzt fest zu genau einer Halle – auch wenn direkt daneben eine andere Halle liegt (z. B. Wiener Stadthalle D und F)"]},
  {v:"0.10.41",d:"01.01.2027",items:["Schnellerer Start: Die Karte lädt die Hallen nur noch neu, wenn sich etwas geändert hat, und braucht dafür deutlich weniger Daten – gut bei schlechtem Netz auf Tour"]},
@@ -2713,7 +2713,7 @@ const HELP=[
 ];
 function openHelp(){
   try{if(state.user){lsSet("vt-help-"+state.user.id,1);if(typeof renderStarter==="function")renderStarter()}}catch(_){}
-  openSheet("Anleitung",`<div class="helplist" data-noi18n>${(LANG==="en"?HELP_EN:HELP).map((h,k)=>`<details class="helpitem" ${k===0?"open":""}><summary><span class="stic">${ic(h.i)}</span><b>${h.t}</b></summary><p>${h.d}</p></details>`).join("")}</div>
+  openSheet("Anleitung",`<div class="helplist" data-noi18n>${(LANG==="en"?HELP_EN:HELP).filter(h=>!(window.VT_NATIVE&&h.i==="globe")).map((h,k)=>`<details class="helpitem" ${k===0?"open":""}><summary><span class="stic">${ic(h.i)}</span><b>${h.t}</b></summary><p>${h.d}</p></details>`).join("")}</div>
     <div class="formbtns"><button class="btn" data-act="openOnboard">Einführung nochmal ansehen</button></div>`,"help");
 }
 const ONBOARD=[

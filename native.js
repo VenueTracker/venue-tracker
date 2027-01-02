@@ -21,11 +21,34 @@
     try{Object.defineProperty(navigator,"geolocation",{value:geo,configurable:true})}catch(_){}
   }
 
-  // Teilen: Text und Links über das iOS-Teilen-Menü, falls die Webansicht es selbst nicht anbietet
-  if(P.Share&&!navigator.share){
-    try{Object.defineProperty(navigator,"share",{configurable:true,value:d=>P.Share.share({title:d&&d.title,text:d&&d.text,url:d&&d.url}).catch(e=>{
-      if(/cancel/i.test(String(e&&e.message||"")))throw Object.assign(new Error("Abgebrochen"),{name:"AbortError"});throw e})})}catch(_){}
+  // Teilen und Speichern: Text, Links UND Dateien (Bilder, Backup) über das iOS-Teilen-Menü.
+  // Von dort kann man in Fotos sichern, in „Dateien“ speichern, per WhatsApp schicken oder bei Instagram posten.
+  const has=n=>{try{return C.isPluginAvailable(n)}catch(_){return false}};
+  const abort=()=>Object.assign(new Error("Abgebrochen"),{name:"AbortError"});
+  const b64=b=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(",")[1]||"");r.onerror=rej;r.readAsDataURL(b)});
+  async function shareFiles(files,title,text){
+    const uris=[];
+    for(const f of files){const name=String(f.name||"datei").replace(/[^\w.\-]+/g,"_");
+      const r=await P.Filesystem.writeFile({path:name,data:await b64(f),directory:"CACHE"});uris.push(r.uri)}
+    try{await P.Share.share({title:title||undefined,text:text||undefined,files:uris})}
+    catch(e){if(/cancel/i.test(String(e&&e.message||"")))throw abort();throw e}
   }
+  window.vtShareFiles=shareFiles;
+  const webShare=navigator.share?navigator.share.bind(navigator):null;
+  const canFiles=()=>has("Filesystem")&&has("Share");
+  try{Object.defineProperty(navigator,"canShare",{configurable:true,value:d=>!!d&&(!(d.files&&d.files.length)||canFiles())})}catch(_){}
+  try{Object.defineProperty(navigator,"share",{configurable:true,value:async d=>{d=d||{};
+    if(d.files&&d.files.length){if(!canFiles())throw new Error("Teilen von Dateien nicht möglich");return shareFiles(d.files,d.title,d.text)}
+    if(has("Share"))return P.Share.share({title:d.title,text:d.text,url:d.url}).catch(e=>{if(/cancel/i.test(String(e&&e.message||"")))throw abort();throw e});
+    if(webShare)return webShare(d);throw new Error("Teilen nicht möglich")}})}catch(_){}
+  // Downloads (Backup, Bilder): Links mit download-Attribut laufen in der App ins Leere → stattdessen Teilen-Menü
+  const aClick=HTMLAnchorElement.prototype.click;
+  HTMLAnchorElement.prototype.click=function(){
+    if(this.download&&/^(blob|data):/.test(this.href)&&canFiles()){const name=this.download;
+      fetch(this.href).then(r=>r.blob()).then(b=>shareFiles([new File([b],name,{type:b.type||"application/octet-stream"})],name))
+        .catch(e=>{if(!e||e.name!=="AbortError")try{window.toast("Speichern hat nicht geklappt")}catch(_){}});
+      return}
+    return aClick.call(this)};
 
   // leichtes Vibrieren (Haptik) bei Rückmeldungen der App
   window.vtHaptic=function(style){try{P.Haptics&&P.Haptics.impact({style:style||"LIGHT"})}catch(_){}};
